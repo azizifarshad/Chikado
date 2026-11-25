@@ -1,0 +1,258 @@
+@import 'tailwindcss';
+
+
+@font-face {
+  font-family: "Vazir";
+  src: url("/fonts/Vazirmatn-Regular.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+
+/* =========================
+   TAILWIND V4 THEME TOKENS
+========================= */
+
+@theme inline {
+  /* PRIMARY */
+  --color-primary-50: var(--theme-primary-50);
+  --color-primary-100: var(--theme-primary-100);
+  --color-primary-200: var(--theme-primary-200);
+  --color-primary-250: var(--theme-primary-250);
+  --color-primary-300: var(--theme-primary-300);
+  --color-primary-350: var(--theme-primary-350);
+  --color-primary-400: var(--theme-primary-400);
+  --color-primary-450: var(--theme-primary-450);
+  --color-primary-500: var(--theme-primary-500);
+  --color-primary-600: var(--theme-primary-600);
+  --color-primary-700: var(--theme-primary-700);
+  --color-primary-800: var(--theme-primary-800);
+
+  /* SECONDARY */
+  --color-secondary-100: var(--theme-secondary-100);
+  --color-secondary-200: var(--theme-secondary-200);
+  --color-secondary-250: var(--theme-secondary-250);
+  --color-secondary-300: var(--theme-secondary-300);
+  --color-secondary-350: var(--theme-secondary-350);
+  --color-secondary-400: var(--theme-secondary-400);
+  --color-secondary-450: var(--theme-secondary-450);
+  --color-secondary-500: var(--theme-secondary-500);
+  --color-secondary-600: var(--theme-secondary-600);
+  --color-secondary-700: var(--theme-secondary-700);
+  --color-secondary-800: var(--theme-secondary-800);
+
+  /* BACKGROUND */
+  --color-background-primary: var(--theme-background-primary);
+  --color-background-secondary: var(--theme-background-secondary);
+
+  /* BOX */
+  --color-box-100: var(--theme-box-100);
+  --color-box-200: var(--theme-box-200);
+  --color-box-300: var(--theme-box-300);
+  --color-box-primary: var(--theme-box-primary);
+  --color-box-secondary: var(--theme-box-secondary);
+  --color-box-tertiary: var(--theme-box-tertiary);
+
+  /* BLUE */
+  --color-blue-200: #04c3fa;
+  --color-blue-400: #367cff;
+  --color-blue-600: #0826f5;
+  --color-blue-800: #29349a;
+
+  /* ACCENT — brand primary (coral/salmon CTA color from new mockups) */
+  --color-accent-100: var(--theme-accent-100);
+  --color-accent-200: var(--theme-accent-200);
+  --color-accent-250: var(--theme-accent-250);
+  --color-accent-300: var(--theme-accent-300);
+  --color-accent-350: var(--theme-accent-350);
+  --color-accent-400: var(--theme-accent-400);
+  --color-accent-450: var(--theme-accent-450);
+  --color-accent-500: var(--theme-accent-500);
+  --color-accent-600: var(--theme-accent-600);
+  --color-accent-700: var(--theme-accent-700);
+  --color-accent-800: var(--theme-accent-800);
+}
+
+/* =========================
+   LIGHT THEME
+========================= */
+
+:root {
+  /* PRIMARY */
+  --theme-primary-50: #FFFFFF;
+  --theme-primary-100: #F2F1F0;
+  --theme-primary-200: #dbe4ff;
+  --theme-primary-300: #757575;
+  --theme-primary-400: #a0a0a0;
+  --theme-primary-500: #6D6D6D;
+  --theme-primary-600: #3a3a3a;
+  --theme-primary-700: #070707;
+
+  /* SECONDARY */
+  --theme-secondary-100: #fff1f2;
+  --theme-secondary-200: #ffe4e6;
+  --theme-secondary-250: #fecdd3;
+  --theme-secondary-300: #fda4af;
+  --theme-secondary-350: #fb7185;
+  --theme-secondary-400: #f43f5e;
+  --theme-secondary-450: #ec2750;
+  --theme-secondary-500: #e11d48;
+  --theme-secondary-600: #be123c;
+  --theme-secondary-700: #9f1239;
+  --theme-secondary-800: #881337;
+
+  /* BACKGROUND */
+  --theme-background-primary: #ffffff;
+  --theme-background-secondary: #f8fafc;
+
+  /* BOX */
+  --theme-box-100: #ffffff;
+  --theme-box-200: #f8fafc;
+  --theme-box-300: #e2e8f0;
+
+  --theme-box-primary: #ffffff;
+  --theme-box-secondary: #f1f5f9;
+  --theme-box-tertiary: #e2e8f0;
+
+  --theme-box-gradient-start: #6366f1;
+  --theme-box-gradient-end: #8b5cf6;
+
+  /* ACCENT — coral/salmon CTA (buttons, active tab, links) */
+  --theme-accent-100: #fff1ee;
+  --theme-accent-200: #ffe0da;
+  --theme-accent-250: #ffcec4;
+  --theme-accent-300: #ffb0a0;
+  --theme-accent-350: #ff9483;
+  --theme-accent-400: #ff7d68;
+  --theme-accent-450: #ff6b54;
+  --theme-accent-500: #fb5945;
+  --theme-accent-600: #e2432f;
+  --theme-accent-700: #c23324;
+  --theme-accent-800: #8f2216;
+
+  /* DARK GREEN */
+  --theme-dark-300: #4ade80;
+  --theme-dark-400: #22c55e;
+  --theme-dark-500: #15803d;
+
+  /* TEXT COLORS */
+  --color-primary-100: #f8fafc;
+  --color-primary-200: #e2e8f0;
+  --color-primary-250: #cbd5e1;
+  --color-primary-300: #94a3b8;
+  --color-primary-350: #64748b;
+  --color-primary-400: #475569;
+  --color-primary-450: #334155;
+  --color-primary-500: #1e293b;
+  --color-primary-600: #0f172a;
+  --color-primary-700: #020617;
+  --color-primary-800: #000000;
+
+  --color-secondary-100: #64748b;
+}
+
+/* =========================
+   DARK THEME
+========================= */
+
+.dark {
+  /* PRIMARY */
+  --theme-primary-100: #1e1b4b;
+  --theme-primary-200: #312e81;
+  --theme-primary-250: #3730a3;
+  --theme-primary-300: #4338ca;
+  --theme-primary-350: #4f46e5;
+  --theme-primary-400: #6366f1;
+  --theme-primary-450: #7c83fd;
+  --theme-primary-500: #8b5cf6;
+  --theme-primary-600: #a78bfa;
+  --theme-primary-700: #c4b5fd;
+  --theme-primary-800: #ddd6fe;
+
+  /* SECONDARY */
+  --theme-secondary-100: #4c0519;
+  --theme-secondary-200: #881337;
+  --theme-secondary-250: #9f1239;
+  --theme-secondary-300: #be123c;
+  --theme-secondary-350: #e11d48;
+  --theme-secondary-400: #f43f5e;
+  --theme-secondary-450: #fb7185;
+  --theme-secondary-500: #fda4af;
+  --theme-secondary-600: #fecdd3;
+  --theme-secondary-700: #ffe4e6;
+  --theme-secondary-800: #fff1f2;
+
+  /* BACKGROUND */
+  --theme-background-primary: #020617;
+  --theme-background-secondary: #0f172a;
+
+  /* BOX */
+  --theme-box-100: #0f172a;
+  --theme-box-200: #1e293b;
+  --theme-box-300: #334155;
+
+  --theme-box-primary: #0f172a;
+  --theme-box-secondary: #1e293b;
+  --theme-box-tertiary: #334155;
+
+  --theme-box-gradient-start: #7c3aed;
+  --theme-box-gradient-end: #6366f1;
+
+  /* ACCENT — coral/salmon CTA, brightened for dark backgrounds */
+  --theme-accent-100: #4a1810;
+  --theme-accent-200: #7a2a1c;
+  --theme-accent-250: #93331f;
+  --theme-accent-300: #c23324;
+  --theme-accent-350: #e2432f;
+  --theme-accent-400: #fb5945;
+  --theme-accent-450: #ff6b54;
+  --theme-accent-500: #ff8a73;
+  --theme-accent-600: #ffa392;
+  --theme-accent-700: #ffc2b6;
+  --theme-accent-800: #ffe0da;
+
+  /* DARK GREEN */
+  --theme-dark-300: #14532d;
+  --theme-dark-400: #166534;
+  --theme-dark-500: #22c55e;
+
+  /* TEXT COLORS */
+  --color-primary-100: #ffffff;
+  --color-primary-200: #f1f5f9;
+  --color-primary-250: #e2e8f0;
+  --color-primary-300: #cbd5e1;
+  --color-primary-350: #94a3b8;
+  --color-primary-400: #64748b;
+  --color-primary-450: #475569;
+  --color-primary-500: #e2e8f0;
+  --color-primary-600: #f8fafc;
+  --color-primary-700: #ffffff;
+  --color-primary-800: #ffffff;
+
+  --color-secondary-100: #94a3b8;
+}
+
+/* =========================
+   GLOBAL
+========================= */
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  direction: rtl;
+  background: var(--theme-background-primary);
+  color: var(--color-primary-500);
+
+  font-family: "Vazir";
+
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
+}
+
+.Vue-Toastification__toast {
+  text-align: right;
+}

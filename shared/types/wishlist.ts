@@ -1,0 +1,47 @@
+import type { WishlistItem } from './user';
+
+export interface WishlistReserver {
+  id: string;
+  avatar: string;
+}
+
+export interface WishlistEntry {
+  id: number;
+  title: string;
+  price: number;
+  brand?: string;
+  image: string;
+  size?: string;
+  colors?: string[];
+  color?: string;
+  shopUrl?: string;
+  reservedBy?: WishlistReserver[];
+  reservedByMe?: boolean;
+  isFavorite?: boolean;
+}
+
+export interface WishlistOwner {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
+}
+
+export interface WishlistData {
+  owner: WishlistOwner;
+  title: string;
+  items: WishlistEntry[];
+}
+
+export interface WishlistItemDetailResponse {
+  owner: WishlistOwner;
+  item: WishlistEntry;
+}
+
+export interface CreateWishlistItemInput {
+  title: string;
+  link?: string;
+  note?: string;
+  price?: number;
+  image?: string;
+}

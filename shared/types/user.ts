@@ -1,0 +1,58 @@
+export interface WishlistItem {
+  id: number;
+  image: string;
+  alt: string;
+}
+
+export interface ReservedItem {
+  id: number;
+  image: string;
+  alt: string;
+  title: string;
+  status: string;
+  reserverAvatar: string;
+}
+
+export interface ProfileUser {
+  id: string;
+  name: string;
+  username: string;
+  bio?: string;
+  avatar: string;
+  cover: string;
+  followers: number;
+  following: number;
+  isFollowing?: boolean;
+  mutualAvatars?: string[];
+  wishlistCount: number;
+  wishlist: WishlistItem[];
+}
+
+export interface HeaderUser {
+  id: string;
+  name: string;
+  username: string;
+  bio?: string;
+  avatar: string;
+  cover: string;
+  followers: number;
+  following: number;
+  isFollowing?: boolean;
+  mutualAvatars?: string[];
+}
+
+export interface UserSummary {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
+  isFollowing?: boolean;
+}
+
+export interface ProfileResponse {
+  user: ProfileUser;
+  wishlist: WishlistItem[];
+  wishlistCount: number;
+  reserved: ReservedItem[];
+  reservedCount: number;
+}
