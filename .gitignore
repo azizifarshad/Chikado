@@ -48,6 +48,11 @@ lerna-debug.log*
 *.p12
 *.pfx
 
+# .NET
+bin/
+obj/
+*.user
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
@@ -55,7 +60,6 @@ lerna-debug.log*
 *.suo
 *.ntvs*
 *.njsproj
-*.sln
 *.sw?
 *~
 
