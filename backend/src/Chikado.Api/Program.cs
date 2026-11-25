@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Chikado.Api.Middleware;
+using Chikado.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
@@ -17,6 +18,7 @@ builder.Host.UseSerilog((context, services, configuration) =>
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var healthChecks = builder.Services.AddHealthChecks();
 
