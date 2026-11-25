@@ -1,13 +1,27 @@
+# Dependencies
 node_modules/
 
-# Nuxt
+# Nuxt & Nitro
 .nuxt/
 .nuxt-*
 .output/
+.nitro/
+.cache/
+.data/
 
-# Build
+# Build & TypeScript
 dist/
 dist-ssr/
+*.tsbuildinfo
+
+# Testing & Coverage
+coverage/
+.nyc_output/
+
+# Tool caches
+.eslintcache
+.prettiercache
+.stylelintcache
 
 # Logs
 logs/
@@ -18,21 +32,34 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Local environment files
+# Temporary files
+*.tmp
+*.temp
+/tmp/
+/temp/
+
+# Local environment files & secrets
 .env
 .env.*
 !.env.example
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea/
-.DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*~
 
 # OS files
+.DS_Store
 Thumbs.db
+Desktop.ini
