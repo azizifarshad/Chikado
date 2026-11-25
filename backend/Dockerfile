@@ -17,7 +17,8 @@ RUN dotnet publish src/Chikado.Api/Chikado.Api.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-RUN mkdir -p /app/uploads
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/uploads
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 
