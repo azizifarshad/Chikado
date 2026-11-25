@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+.nuxt
+.output
+.nitro
+.cache
+.data
+dist
+backend/src/*/bin
+backend/src/*/obj
+backend/tests/*/bin
+backend/tests/*/obj
+openspec
