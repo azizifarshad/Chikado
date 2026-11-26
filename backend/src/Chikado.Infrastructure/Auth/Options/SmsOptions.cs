@@ -1,0 +1,12 @@
+namespace Chikado.Infrastructure.Auth.Options;
+
+public sealed class SmsOptions
+{
+    public const string SectionName = "Sms";
+
+    public string Provider { get; set; } = "Mock";
+    public string MelipayamakUsername { get; set; } = string.Empty;
+    public string MelipayamakPassword { get; set; } = string.Empty;
+    public string MelipayamakFrom { get; set; } = string.Empty;
+    public string MelipayamakEndpoint { get; set; } = "https://rest.payamak-panel.com/api/SendSMS/SendSMS";
+}

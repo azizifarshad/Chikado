@@ -1,0 +1,310 @@
+using Chikado.Application.Auth;
+using Chikado.Application.Auth.Contracts;
+using Chikado.Application.Auth.Interfaces;
+using Chikado.Domain.Entities;
+using Chikado.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Chikado.Infrastructure.Auth;
+
+public sealed class AuthService(
+    ChikadoDbContext dbContext,
+    IOtpService otpService,
+    ISmsSender smsSender,
+    IJwtTokenService jwtTokenService) : IAuthService
+{
+    public async Task<AuthOperationResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
+        if (normalizedPhone is null)
+        {
+            return new AuthOperationResult(false, 400, "Invalid phone number format.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Trim().Length < 3)
+        {
+            return new AuthOperationResult(false, 400, "Username must be at least 3 characters.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
+        {
+            return new AuthOperationResult(false, 400, "Password must be at least 6 characters.");
+        }
+
+        var normalizedUsername = PhoneNormalizer.NormalizeUsername(request.Username);
+
+        var existingByPhone = await dbContext.Users
+            .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone, cancellationToken);
+
+        if (existingByPhone is not null && existingByPhone.IsPhoneVerified)
+        {
+            return new AuthOperationResult(false, 409, "Phone number is already registered.");
+        }
+
+        var usernameOwner = await dbContext.Users
+            .FirstOrDefaultAsync(u => u.Username == normalizedUsername, cancellationToken);
+
+        if (usernameOwner is not null && usernameOwner.Id != existingByPhone?.Id)
+        {
+            return new AuthOperationResult(false, 409, "Username is already taken.");
+        }
+
+        User targetUser;
+        if (existingByPhone is not null)
+        {
+            existingByPhone.Username = normalizedUsername;
+            existingByPhone.Name = string.IsNullOrWhiteSpace(request.Name) ? normalizedUsername : request.Name.Trim();
+            existingByPhone.PasswordHash = PasswordHashHelper.Hash(request.Password);
+            existingByPhone.BirthDate = request.BirthDate;
+            existingByPhone.UpdatedAt = DateTimeOffset.UtcNow;
+            targetUser = existingByPhone;
+        }
+        else
+        {
+            targetUser = new User
+            {
+                Username = normalizedUsername,
+                PhoneNumber = normalizedPhone,
+                Name = string.IsNullOrWhiteSpace(request.Name) ? normalizedUsername : request.Name.Trim(),
+                PasswordHash = PasswordHashHelper.Hash(request.Password),
+                BirthDate = request.BirthDate,
+                IsPhoneVerified = false
+            };
+            dbContext.Users.Add(targetUser);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var otpResult = await otpService.IssueOtpAsync(normalizedPhone, OtpPurpose.Registration, cancellationToken);
+        if (otpResult.Status == OtpIssueStatus.CooldownActive)
+        {
+            return new AuthOperationResult(false, 429, $"Please wait {otpResult.RetryAfterSeconds}s before requesting a new OTP.");
+        }
+
+        await smsSender.SendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken);
+        return new AuthOperationResult(true, 201, "Verification OTP sent.", MapUser(targetUser));
+    }
+
+    public async Task<AuthOperationResult> VerifyRegistrationOtpAsync(VerifyOtpRequest request, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
+        if (normalizedPhone is null || string.IsNullOrWhiteSpace(request.Code))
+        {
+            return new AuthOperationResult(false, 400, "Phone number and OTP code are required.");
+        }
+
+        var user = await dbContext.Users
+            .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone, cancellationToken);
+        if (user is null)
+        {
+            return new AuthOperationResult(false, 404, "User not found.");
+        }
+
+        var verifyStatus = await otpService.VerifyAndConsumeOtpAsync(normalizedPhone, OtpPurpose.Registration, request.Code, cancellationToken);
+        if (verifyStatus != OtpVerifyStatus.Valid)
+        {
+            var message = verifyStatus == OtpVerifyStatus.TooManyAttempts
+                ? "Too many invalid OTP attempts. Please request a new code."
+                : "Invalid or expired OTP code.";
+            return new AuthOperationResult(false, 401, message);
+        }
+
+        user.IsPhoneVerified = true;
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+        var tokens = await IssueSessionTokensAsync(user, cancellationToken);
+
+        return new AuthOperationResult(true, 200, "Phone verified and signed in.", MapUser(user), tokens);
+    }
+
+    public async Task<AuthOperationResult> SendOtpAsync(SendOtpRequest request, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
+        if (normalizedPhone is null)
+        {
+            return new AuthOperationResult(false, 400, "Invalid phone number format.");
+        }
+
+        if (request.Purpose is OtpPurpose.Login or OtpPurpose.PasswordReset)
+        {
+            var userExists = await dbContext.Users
+                .AnyAsync(u => u.PhoneNumber == normalizedPhone && u.IsPhoneVerified, cancellationToken);
+            if (!userExists)
+            {
+                return new AuthOperationResult(false, 404, "No verified account found for this phone number.");
+            }
+        }
+
+        var otpResult = await otpService.IssueOtpAsync(normalizedPhone, request.Purpose, cancellationToken);
+        if (otpResult.Status == OtpIssueStatus.CooldownActive)
+        {
+            return new AuthOperationResult(false, 429, $"Please wait {otpResult.RetryAfterSeconds}s before requesting a new OTP.");
+        }
+
+        await smsSender.SendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken);
+        return new AuthOperationResult(true, 200, "OTP sent.");
+    }
+
+    public async Task<AuthOperationResult> LoginWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Identifier) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return new AuthOperationResult(false, 400, "Identifier and password are required.");
+        }
+
+        var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.Identifier);
+        var normalizedUsername = PhoneNormalizer.NormalizeUsername(request.Identifier);
+
+        var user = await dbContext.Users.FirstOrDefaultAsync(
+            u => (normalizedPhone != null && u.PhoneNumber == normalizedPhone) || u.Username == normalizedUsername,
+            cancellationToken);
+
+        if (user is null || !PasswordHashHelper.Verify(request.Password, user.PasswordHash))
+        {
+            return new AuthOperationResult(false, 401, "Invalid credentials.");
+        }
+
+        if (!user.IsPhoneVerified)
+        {
+            return new AuthOperationResult(false, 403, "Phone number is not verified.");
+        }
+
+        var tokens = await IssueSessionTokensAsync(user, cancellationToken);
+        return new AuthOperationResult(true, 200, "Signed in successfully.", MapUser(user), tokens);
+    }
+
+    public async Task<AuthOperationResult> LoginWithOtpAsync(LoginWithOtpRequest request, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
+        if (normalizedPhone is null || string.IsNullOrWhiteSpace(request.Code))
+        {
+            return new AuthOperationResult(false, 400, "Phone number and OTP code are required.");
+        }
+
+        var user = await dbContext.Users
+            .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone && u.IsPhoneVerified, cancellationToken);
+        if (user is null)
+        {
+            return new AuthOperationResult(false, 401, "Invalid credentials.");
+        }
+
+        var verifyStatus = await otpService.VerifyAndConsumeOtpAsync(normalizedPhone, OtpPurpose.Login, request.Code, cancellationToken);
+        if (verifyStatus != OtpVerifyStatus.Valid)
+        {
+            return new AuthOperationResult(false, 401, "Invalid or expired OTP code.");
+        }
+
+        var tokens = await IssueSessionTokensAsync(user, cancellationToken);
+        return new AuthOperationResult(true, 200, "Signed in successfully.", MapUser(user), tokens);
+    }
+
+    public async Task<AuthOperationResult> RefreshSessionAsync(string? refreshToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return new AuthOperationResult(false, 401, "Refresh token is missing.");
+        }
+
+        var tokenHash = jwtTokenService.HashRefreshToken(refreshToken);
+        var now = DateTimeOffset.UtcNow;
+
+        var existingToken = await dbContext.RefreshTokens
+            .Include(rt => rt.User)
+            .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
+
+        if (existingToken is null || !existingToken.IsActive(now))
+        {
+            return new AuthOperationResult(false, 401, "Refresh token is invalid or expired.");
+        }
+
+        existingToken.RevokedAt = now;
+        var newTokens = await IssueSessionTokensAsync(existingToken.User, cancellationToken);
+
+        return new AuthOperationResult(true, 200, "Session refreshed.", MapUser(existingToken.User), newTokens);
+    }
+
+    public async Task LogoutAsync(string? refreshToken, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken))
+        {
+            return;
+        }
+
+        var tokenHash = jwtTokenService.HashRefreshToken(refreshToken);
+        var existingToken = await dbContext.RefreshTokens
+            .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash && rt.RevokedAt == null, cancellationToken);
+
+        if (existingToken is not null)
+        {
+            existingToken.RevokedAt = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    public async Task<AuthOperationResult> ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
+        if (normalizedPhone is null || string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
+        {
+            return new AuthOperationResult(false, 400, "Valid phone number, OTP code, and password (min 6 chars) are required.");
+        }
+
+        var user = await dbContext.Users
+            .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone && u.IsPhoneVerified, cancellationToken);
+        if (user is null)
+        {
+            return new AuthOperationResult(false, 404, "User not found.");
+        }
+
+        var verifyStatus = await otpService.VerifyAndConsumeOtpAsync(normalizedPhone, OtpPurpose.PasswordReset, request.Code, cancellationToken);
+        if (verifyStatus != OtpVerifyStatus.Valid)
+        {
+            return new AuthOperationResult(false, 401, "Invalid or expired OTP code.");
+        }
+
+        user.PasswordHash = PasswordHashHelper.Hash(request.NewPassword);
+        user.UpdatedAt = DateTimeOffset.UtcNow;
+
+        var activeTokens = await dbContext.RefreshTokens
+            .Where(rt => rt.UserId == user.Id && rt.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var token in activeTokens)
+        {
+            token.RevokedAt = DateTimeOffset.UtcNow;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return new AuthOperationResult(true, 200, "Password reset successfully.");
+    }
+
+    public async Task<AuthUserDto?> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+
+        return user is null ? null : MapUser(user);
+    }
+
+    private async Task<SessionTokens> IssueSessionTokensAsync(User user, CancellationToken cancellationToken)
+    {
+        var tokens = jwtTokenService.GenerateTokens(user);
+        var refreshEntity = new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = jwtTokenService.HashRefreshToken(tokens.RefreshToken),
+            ExpiresAt = tokens.RefreshTokenExpiresAt
+        };
+        dbContext.RefreshTokens.Add(refreshEntity);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return tokens;
+    }
+
+    private static AuthUserDto MapUser(User user) => new(
+        user.Id,
+        user.Username,
+        user.PhoneNumber,
+        user.Name,
+        user.BirthDate,
+        user.Role.ToString(),
+        user.IsPhoneVerified);
+}

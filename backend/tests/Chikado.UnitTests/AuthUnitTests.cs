@@ -1,0 +1,69 @@
+using Chikado.Application.Auth;
+using Chikado.Domain.Entities;
+using Chikado.Domain.Enums;
+using Chikado.Infrastructure.Auth;
+using Chikado.Infrastructure.Auth.Options;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace Chikado.UnitTests;
+
+public sealed class AuthUnitTests
+{
+    [Theory]
+    [InlineData("09123456789", "+989123456789")]
+    [InlineData("+989123456789", "+989123456789")]
+    [InlineData("00989123456789", "+989123456789")]
+    [InlineData("989123456789", "+989123456789")]
+    [InlineData("9123456789", "+989123456789")]
+    public void PhoneNormalizer_NormalizesValidIranianNumbers(string input, string expected)
+    {
+        Assert.Equal(expected, PhoneNormalizer.NormalizeIranPhone(input));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("12345")]
+    [InlineData("+14155552671")]
+    public void PhoneNormalizer_RejectsInvalidNumbers(string input)
+    {
+        Assert.Null(PhoneNormalizer.NormalizeIranPhone(input));
+    }
+
+    [Fact]
+    public void PasswordHashHelper_HashesAndVerifiesPassword()
+    {
+        var hash = PasswordHashHelper.Hash("SuperSecret123!");
+
+        Assert.True(PasswordHashHelper.Verify("SuperSecret123!", hash));
+        Assert.False(PasswordHashHelper.Verify("WrongPassword", hash));
+    }
+
+    [Fact]
+    public void JwtTokenService_GeneratesAccessAndRefreshTokens()
+    {
+        var service = new JwtTokenService(Microsoft.Extensions.Options.Options.Create(new JwtOptions
+        {
+            Issuer = "Chikado.Api",
+            Audience = "Chikado.Web",
+            SigningKey = "test_signing_key_with_at_least_32_chars_length",
+            AccessTokenMinutes = 15,
+            RefreshTokenDays = 14
+        }));
+
+        var user = new User
+        {
+            Username = "sadra",
+            PhoneNumber = "+989123456789",
+            Name = "Sadra",
+            PasswordHash = "hash",
+            BirthDate = new DateOnly(1998, 1, 1),
+            Role = UserRole.Admin
+        };
+
+        var tokens = service.GenerateTokens(user);
+        Assert.False(string.IsNullOrWhiteSpace(tokens.AccessToken));
+        Assert.False(string.IsNullOrWhiteSpace(tokens.RefreshToken));
+        Assert.NotEqual(tokens.RefreshToken, service.HashRefreshToken(tokens.RefreshToken));
+    }
+}

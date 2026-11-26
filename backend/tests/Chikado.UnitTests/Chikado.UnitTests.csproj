@@ -15,5 +15,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Chikado.Domain\Chikado.Domain.csproj" />
     <ProjectReference Include="..\..\src\Chikado.Application\Chikado.Application.csproj" />
+    <ProjectReference Include="..\..\src\Chikado.Infrastructure\Chikado.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

@@ -1,26 +1,34 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
-import type { AuthResponse } from '~~/shared/types';
 
 const username = ref('');
+const phoneNumber = ref('');
+const birthDate = ref('');
 const password = ref('');
 const confirmPassword = ref('');
+const otpCode = ref('');
+const step = ref<'register' | 'verify-otp'>('register');
 const isLoading = ref(false);
 const errorMessage = ref('');
 
 const notify = useNotify();
+const auth = useAuth();
 
 async function handleSubmit() {
   if (
     !username.value ||
+    !phoneNumber.value ||
+    !birthDate.value ||
     !password.value ||
     !confirmPassword.value ||
     isLoading.value
   ) {
+    errorMessage.value = 'لطفاً تمام فیلدهای اجباری را تکمیل کنید.';
     return;
   }
 
   if (password.value !== confirmPassword.value) {
+    errorMessage.value = 'گذرواژه‌ها مطابقت ندارند!';
     notify.error('گذرواژه‌ها مطابقت ندارند!');
     return;
   }
@@ -29,22 +37,47 @@ async function handleSubmit() {
   errorMessage.value = '';
 
   try {
-    const res = await $fetch<AuthResponse>('/api/auth/register', {
-      method: 'POST',
-      body: {
-        username: username.value,
-        password: password.value,
-        confirmPassword: confirmPassword.value,
-      },
+    const res = await auth.register({
+      username: username.value,
+      phoneNumber: phoneNumber.value,
+      birthDate: birthDate.value,
+      password: password.value,
     });
 
     if (res.success) {
-      notify.success(res.message);
+      notify.success('کد تایید به شماره موبایل شما ارسال شد');
+      step.value = 'verify-otp';
+    }
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { message?: string } };
+    errorMessage.value =
+      fetchErr?.data?.message || 'خطایی در ثبت‌نام رخ داد. لطفاً مجدداً تلاش کنید.';
+    notify.error('ثبت‌نام انجام نشد');
+  } finally {
+    isLoading.value = false;
+  }
+}
+
+async function handleVerifyOtp() {
+  if (!otpCode.value || isLoading.value) return;
+
+  isLoading.value = true;
+  errorMessage.value = '';
+
+  try {
+    const res = await auth.verifyOtp({
+      phoneNumber: phoneNumber.value,
+      code: otpCode.value,
+    });
+
+    if (res.success) {
+      notify.success('حساب شما با موفقیت تایید شد');
       await navigateTo('/', { replace: true });
     }
-  } catch {
-    errorMessage.value = 'خطایی در ثبت‌نام رخ داد. لطفاً مجدداً تلاش کنید.';
-    notify.error('ثبت‌نام انجام نشد');
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { message?: string } };
+    errorMessage.value = fetchErr?.data?.message || 'کد تایید نامعتبر یا منقضی است';
+    notify.error('تایید کد انجام نشد');
   } finally {
     isLoading.value = false;
   }
@@ -58,34 +91,25 @@ async function handleSubmit() {
     <div
       class="flex w-full max-w-sm sm:max-w-md flex-col gap-6 rounded-3xl border border-box-300 bg-box-primary p-6 sm:p-8 shadow-xl transition-colors duration-300"
     >
-      <!-- Logo / Title -->
       <div class="flex flex-col gap-1 text-center">
-        <span
-          class="text-3xl font-extrabold tracking-tight text-accent-500"
-        >
+        <span class="text-3xl font-extrabold tracking-tight text-accent-500">
           ✦ Chikado
         </span>
-
         <p class="text-sm text-primary-350">
-          ثبت نام
+          {{ step === 'register' ? 'ثبت نام' : 'تایید شماره موبایل' }}
         </p>
       </div>
 
-      <!-- Form -->
       <form
-        @submit.prevent="handleSubmit"
+        v-if="step === 'register'"
         class="flex flex-col gap-4"
         novalidate
+        @submit.prevent="handleSubmit"
       >
-        <!-- Username -->
         <div class="flex flex-col gap-1.5">
-          <label
-            for="username"
-            class="text-sm font-medium text-primary-400"
-          >
+          <label for="username" class="text-sm font-medium text-primary-400">
             نام کاربری
           </label>
-
           <input
             id="username"
             v-model="username"
@@ -98,42 +122,63 @@ async function handleSubmit() {
           />
         </div>
 
-        <!-- Password -->
         <div class="flex flex-col gap-1.5">
-          <label
-            for="password"
-            class="text-sm font-medium text-primary-400"
-          >
-            گذرواژه
+          <label for="phoneNumber" class="text-sm font-medium text-primary-400">
+            شماره موبایل
           </label>
-
           <input
-            id="password"
-            v-model="password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            placeholder="گذرواژه خود را وارد کنید"
+            id="phoneNumber"
+            v-model="phoneNumber"
+            name="phoneNumber"
+            type="tel"
+            dir="ltr"
+            autocomplete="tel"
+            placeholder="09123456789"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
 
-        <!-- Confirm Password -->
         <div class="flex flex-col gap-1.5">
-          <label
-            for="confirmPassword"
-            class="text-sm font-medium text-primary-400"
-          >
+          <label for="birthDate" class="text-sm font-medium text-primary-400">
+            تاریخ تولد
+          </label>
+          <input
+            id="birthDate"
+            v-model="birthDate"
+            name="birthDate"
+            type="date"
+            required
+            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="password" class="text-sm font-medium text-primary-400">
+            گذرواژه
+          </label>
+          <input
+            id="password"
+            v-model="password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            placeholder="حداقل ۶ کاراکتر"
+            required
+            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="confirmPassword" class="text-sm font-medium text-primary-400">
             تایید گذرواژه
           </label>
-
           <input
             id="confirmPassword"
             v-model="confirmPassword"
             name="confirmPassword"
             type="password"
-            autocomplete="current-password"
+            autocomplete="new-password"
             placeholder="تایید گذرواژه خود را وارد کنید"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
@@ -144,65 +189,65 @@ async function handleSubmit() {
           {{ errorMessage }}
         </p>
 
-        <!-- Submit -->
         <button
           type="submit"
           :disabled="isLoading"
-          class="w-full cursor-pointer rounded-full bg-accent-500 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-600 hover:opacity-95 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
+          class="w-full cursor-pointer rounded-full bg-accent-500 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
         >
-          <span v-if="!isLoading">
-            ثبت نام
-          </span>
-
-          <span
-            v-else
-            class="flex items-center justify-center gap-2"
-          >
-            <svg
-              class="h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              />
-
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8v8z"
-              />
-            </svg>
-
-            در حال ثبت نام...
-          </span>
+          {{ isLoading ? 'در حال ثبت نام...' : 'ثبت نام و ارسال کد تایید' }}
         </button>
       </form>
 
-      <!-- Divider -->
+      <form
+        v-else
+        class="flex flex-col gap-4"
+        novalidate
+        @submit.prevent="handleVerifyOtp"
+      >
+        <p class="text-xs text-center text-primary-400">
+          کد ۶ رقمی ارسال‌شده به شماره {{ phoneNumber }} را وارد کنید
+        </p>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="otpCode" class="text-sm font-medium text-primary-400">
+            کد تایید
+          </label>
+          <input
+            id="otpCode"
+            v-model="otpCode"
+            name="otpCode"
+            type="text"
+            inputmode="numeric"
+            dir="ltr"
+            maxlength="6"
+            placeholder="123456"
+            required
+            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-center text-base tracking-widest text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+          />
+        </div>
+
+        <p v-if="errorMessage" class="text-xs text-red-500 text-center">
+          {{ errorMessage }}
+        </p>
+
+        <button
+          type="submit"
+          :disabled="isLoading"
+          class="w-full cursor-pointer rounded-full bg-accent-500 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
+        >
+          {{ isLoading ? 'در حال بررسی...' : 'تایید و ورود' }}
+        </button>
+      </form>
+
       <div class="flex items-center gap-3">
         <hr class="flex-1 border-box-300" />
-
-        <span class="text-xs text-primary-350">
-          یا
-        </span>
-
+        <span class="text-xs text-primary-350">یا</span>
         <hr class="flex-1 border-box-300" />
       </div>
 
-      <!-- Login link -->
       <p class="text-center text-sm text-primary-400">
         حساب کاربری دارید؟
-
-        <NuxtLink
-          to="/login"
-          class="font-semibold text-accent-500 hover:underline"
-        >
+        <NuxtLink to="/login" class="font-semibold text-accent-500 hover:underline">
           ورود
         </NuxtLink>
       </p>
