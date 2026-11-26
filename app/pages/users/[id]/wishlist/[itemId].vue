@@ -2,19 +2,22 @@
 import type { WishlistEntry, WishlistItemDetailResponse } from '~~/shared/types';
 
 const route = useRoute();
+const config = useRuntimeConfig();
 const { currentUserId } = useUsers();
 const { setReserve, setFavorite } = useWishlist();
 
 const id = route.params.id as string;
-const itemId = Number(route.params.itemId);
+const itemId = String(route.params.itemId);
 const goBack = useGoBack(`/users/${id}/wishlist`);
 
 if (currentUserId.value && id === currentUserId.value) {
   await navigateTo(`/profile/wishlist/${itemId}`, { replace: true });
 }
 
+const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { data: res, error } = await useFetch<WishlistItemDetailResponse>(
-  `/api/users/${id}/wishlist/${itemId}`
+  `${config.public.apiBase}/api/v1/users/${id}/wishlist/${itemId}`,
+  { credentials: 'include', headers }
 );
 
 if (error.value || !res.value) {

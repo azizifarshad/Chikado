@@ -11,7 +11,8 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const { addItem } = useWishlist();
+const { addItem, uploadImage } = useWishlist();
+const { currentUserId } = useUsers();
 const notify = useNotify();
 
 const title = ref('');
@@ -83,13 +84,27 @@ async function handleAddItem() {
   isSubmitting.value = true;
 
   try {
+    let uploadedImageUrl = '/images/wishlist-1.jpg';
+    if (imageFile.value) {
+      const uploaded = await uploadImage(imageFile.value);
+      if (uploaded) {
+        uploadedImageUrl = uploaded;
+      }
+    }
+
     const parsedPrice = price.value ? Number(price.value) : undefined;
-    await addItem('me', {
+    const ownerId = currentUserId.value;
+    if (!ownerId) {
+      errorMessage.value = 'ابتدا وارد حساب کاربری شوید.';
+      return;
+    }
+
+    await addItem(ownerId, {
       title: title.value.trim(),
       link: link.value.trim() || undefined,
       note: note.value.trim() || undefined,
       price: parsedPrice,
-      image: imagePreview.value || '/images/wishlist-1.jpg',
+      image: uploadedImageUrl,
     });
 
     notify.success('کادو با موفقیت به ویش‌لیست اضافه شد');

@@ -1,0 +1,172 @@
+using System.Security.Claims;
+using Chikado.Application.Storage;
+using Chikado.Application.Wishlists.Contracts;
+using Chikado.Application.Wishlists.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Chikado.Api.Endpoints;
+
+public static class WishlistEndpoints
+{
+    public static IEndpointRouteBuilder MapWishlistEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapGet("/api/v1/users/{id:guid}/wishlist", async (
+            Guid id,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            Guid? requesterId = ProfileAndUsersEndpoints.TryGetUserId(principal, out var reqId) ? reqId : null;
+            var data = await wishlistService.GetWishlistByUserIdAsync(id, requesterId, ct);
+            return data is null ? Results.NotFound() : Results.Ok(data);
+        }).WithTags("Wishlist");
+
+        endpoints.MapPost("/api/v1/users/{id:guid}/wishlist", async (
+            Guid id,
+            [FromBody] CreateWishlistItemRequest request,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, item) = await wishlistService.CreateItemAsync(requesterId, id, request, ct);
+            return succeeded
+                ? Results.Created($"/api/v1/users/{id}/wishlist/{item!.Id}", item)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapGet("/api/v1/users/{id:guid}/wishlist/{itemId:guid}", async (
+            Guid id,
+            Guid itemId,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            Guid? requesterId = ProfileAndUsersEndpoints.TryGetUserId(principal, out var reqId) ? reqId : null;
+            var detail = await wishlistService.GetWishlistItemAsync(id, itemId, requesterId, ct);
+            return detail is null ? Results.NotFound() : Results.Ok(detail);
+        }).WithTags("Wishlist");
+
+        endpoints.MapPatch("/api/v1/wishlist/items/{itemId:guid}", async (
+            Guid itemId,
+            [FromBody] UpdateWishlistItemRequest request,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, item) = await wishlistService.UpdateItemAsync(requesterId, itemId, request, ct);
+            return succeeded
+                ? Results.Ok(item)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapDelete("/api/v1/wishlist/items/{itemId:guid}", async (
+            Guid itemId,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message) = await wishlistService.DeleteItemAsync(requesterId, itemId, ct);
+            return succeeded
+                ? Results.Ok(new { success = true })
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapPost("/api/v1/wishlist/upload-image", async (
+            IFormFile file,
+            IFileStorageService fileStorageService,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var stored = await fileStorageService.SaveImageAsync(stream, file.FileName, file.ContentType, "wishlist", ct);
+                return Results.Ok(new { url = stored.RelativeUrl });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { success = false, message = ex.Message });
+            }
+        }).WithTags("Wishlist").RequireAuthorization().DisableAntiforgery();
+
+        endpoints.MapPost("/api/v1/users/{id:guid}/wishlist/{itemId:guid}/reserve", async (
+            Guid id,
+            Guid itemId,
+            [FromBody] ReserveWishlistItemRequest? request,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, result) = await wishlistService.SetReserveAsync(
+                requesterId,
+                id,
+                itemId,
+                request?.Reserve,
+                ct);
+
+            return succeeded
+                ? Results.Ok(result)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapPost("/api/v1/users/{id:guid}/wishlist/{itemId:guid}/favorite", async (
+            Guid id,
+            Guid itemId,
+            [FromBody] FavoriteWishlistItemRequest? request,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, result) = await wishlistService.SetFavoriteAsync(
+                requesterId,
+                id,
+                itemId,
+                request?.Fav,
+                ct);
+
+            return succeeded
+                ? Results.Ok(result)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapGet("/api/v1/profile/reserved", async (
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var items = await wishlistService.GetReservedByMeAsync(requesterId, ct);
+            return Results.Ok(items);
+        }).WithTags("Profile").RequireAuthorization();
+
+        return endpoints;
+    }
+}

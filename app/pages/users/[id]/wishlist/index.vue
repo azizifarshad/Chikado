@@ -2,16 +2,21 @@
 import type { WishlistData } from '~~/shared/types';
 
 const route = useRoute();
+const config = useRuntimeConfig();
 const { currentUserId } = useUsers();
 
 const id = route.params.id as string;
 const goBack = useGoBack(`/users/${id}`);
 
-if (id === currentUserId) {
+if (currentUserId.value && id === currentUserId.value) {
   await navigateTo('/profile/wishlist', { replace: true });
 }
 
-const { data, error } = await useFetch<WishlistData>(`/api/users/${id}/wishlist`);
+const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
+const { data, error } = await useFetch<WishlistData>(
+  `${config.public.apiBase}/api/v1/users/${id}/wishlist`,
+  { credentials: 'include', headers }
+);
 if (error.value || !data.value) {
   throw createError({
     statusCode: 404,

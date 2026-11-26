@@ -1,11 +1,13 @@
 using Chikado.Application.Auth.Interfaces;
 using Chikado.Application.Storage;
 using Chikado.Application.Users.Interfaces;
+using Chikado.Application.Wishlists.Interfaces;
 using Chikado.Infrastructure.Auth;
 using Chikado.Infrastructure.Auth.Options;
 using Chikado.Infrastructure.Persistence;
 using Chikado.Infrastructure.Storage;
 using Chikado.Infrastructure.Users;
+using Chikado.Infrastructure.Wishlists;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddScoped<IWishlistService, WishlistService>();
 
         var smsProvider = configuration.GetValue<string>($"{SmsOptions.SectionName}:Provider");
         if (string.Equals(smsProvider, "Melipayamak", StringComparison.OrdinalIgnoreCase))

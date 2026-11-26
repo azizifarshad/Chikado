@@ -110,6 +110,7 @@ app.UseStaticFiles(new StaticFileOptions
 
 app.MapAuthEndpoints();
 app.MapProfileAndUsersEndpoints();
+app.MapWishlistEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
