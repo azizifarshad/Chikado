@@ -119,17 +119,62 @@ public sealed class UserProfileIntegrationTests : IAsyncLifetime
         var selfFollowRes = await clientA.PostAsJsonAsync($"/api/v1/users/{_userAId}/follow", new FollowRequest(true));
         Assert.Equal(HttpStatusCode.BadRequest, selfFollowRes.StatusCode);
 
-        // 4. Mutual follow: A follows B (not mutual yet), then B follows A (mutual!)
-        var aFollowsB = await clientA.PostAsJsonAsync($"/api/v1/users/{_userBId}/follow", new FollowRequest(true));
-        Assert.Equal(HttpStatusCode.OK, aFollowsB.StatusCode);
-        var aFollowsBJson = JsonDocument.Parse(await aFollowsB.Content.ReadAsStringAsync());
-        Assert.True(aFollowsBJson.RootElement.GetProperty("isFollowing").GetBoolean());
-        Assert.False(aFollowsBJson.RootElement.GetProperty("isMutualFollow").GetBoolean());
+        // 4. Follow request -> notification -> accept -> mutual follow
+        var aRequestsB = await clientA.PostAsJsonAsync($"/api/v1/users/{_userBId}/follow", new FollowRequest(true));
+        Assert.Equal(HttpStatusCode.OK, aRequestsB.StatusCode);
+        var aRequestsBJson = JsonDocument.Parse(await aRequestsB.Content.ReadAsStringAsync());
+        Assert.False(aRequestsBJson.RootElement.GetProperty("isFollowing").GetBoolean());
+        Assert.Equal("pending", aRequestsBJson.RootElement.GetProperty("followStatus").GetString());
+        Assert.False(aRequestsBJson.RootElement.GetProperty("isMutualFollow").GetBoolean());
+        Assert.Equal(0, aRequestsBJson.RootElement.GetProperty("followers").GetInt32());
 
-        var bFollowsA = await clientB.PostAsJsonAsync($"/api/v1/users/{_userAId}/follow", new FollowRequest(true));
-        Assert.Equal(HttpStatusCode.OK, bFollowsA.StatusCode);
-        var bFollowsAJson = JsonDocument.Parse(await bFollowsA.Content.ReadAsStringAsync());
-        Assert.True(bFollowsAJson.RootElement.GetProperty("isFollowing").GetBoolean());
-        Assert.True(bFollowsAJson.RootElement.GetProperty("isMutualFollow").GetBoolean());
+        // B sees pending request & follow notification
+        var bPendingRes = await clientB.GetAsync("/api/v1/profile/follow-requests");
+        Assert.Equal(HttpStatusCode.OK, bPendingRes.StatusCode);
+        var bPendingJson = JsonDocument.Parse(await bPendingRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(1, bPendingJson.GetArrayLength());
+        Assert.Equal(_userAId.ToString(), bPendingJson[0].GetProperty("id").GetString());
+
+        var bNotifsRes = await clientB.GetAsync("/api/v1/notifications");
+        Assert.Equal(HttpStatusCode.OK, bNotifsRes.StatusCode);
+        var bNotifsJson = JsonDocument.Parse(await bNotifsRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(bNotifsJson.GetArrayLength() >= 1);
+        Assert.Equal("follow", bNotifsJson[0].GetProperty("type").GetString());
+        Assert.Equal("pending", bNotifsJson[0].GetProperty("user").GetProperty("incomingFollowStatus").GetString());
+
+        // B accepts A
+        var bAcceptsA = await clientB.PostAsync($"/api/v1/profile/follow-requests/{_userAId}/accept", null);
+        Assert.Equal(HttpStatusCode.OK, bAcceptsA.StatusCode);
+        var bAcceptsAJson = JsonDocument.Parse(await bAcceptsA.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(1, bAcceptsAJson.GetProperty("followers").GetInt32());
+        Assert.Equal(0, bAcceptsAJson.GetProperty("pendingFollowRequestsCount").GetInt32());
+
+        // A sees acceptance notification
+        var aNotifsRes = await clientA.GetAsync("/api/v1/notifications");
+        Assert.Equal(HttpStatusCode.OK, aNotifsRes.StatusCode);
+        var aNotifsJson = JsonDocument.Parse(await aNotifsRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(aNotifsJson.GetArrayLength() >= 1);
+        Assert.Equal("follow", aNotifsJson[0].GetProperty("type").GetString());
+
+        // B requests to follow A, then A accepts B -> mutual follow!
+        var bRequestsA = await clientB.PostAsJsonAsync($"/api/v1/users/{_userAId}/follow", new FollowRequest(true));
+        Assert.Equal(HttpStatusCode.OK, bRequestsA.StatusCode);
+        Assert.Equal("pending", JsonDocument.Parse(await bRequestsA.Content.ReadAsStringAsync()).RootElement.GetProperty("followStatus").GetString());
+
+        var aAcceptsB = await clientA.PostAsync($"/api/v1/profile/follow-requests/{_userBId}/accept", null);
+        Assert.Equal(HttpStatusCode.OK, aAcceptsB.StatusCode);
+        var aAcceptsBJson = JsonDocument.Parse(await aAcceptsB.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(aAcceptsBJson.GetProperty("isMutualFollow").GetBoolean());
+
+        // Followers list on B contains A
+        var bFollowersRes = await clientA.GetAsync($"/api/v1/users/{_userBId}/followers");
+        Assert.Equal(HttpStatusCode.OK, bFollowersRes.StatusCode);
+        var bFollowersJson = JsonDocument.Parse(await bFollowersRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(1, bFollowersJson.GetArrayLength());
+
+        // Unfollow & cancel flow
+        var aUnfollowsB = await clientA.PostAsJsonAsync($"/api/v1/users/{_userBId}/follow", new FollowRequest(false));
+        Assert.Equal(HttpStatusCode.OK, aUnfollowsB.StatusCode);
+        Assert.Equal("none", JsonDocument.Parse(await aUnfollowsB.Content.ReadAsStringAsync()).RootElement.GetProperty("followStatus").GetString());
     }
 }

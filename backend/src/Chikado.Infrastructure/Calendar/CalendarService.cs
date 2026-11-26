@@ -27,14 +27,16 @@ public sealed class CalendarService(ChikadoDbContext dbContext) : ICalendarServi
 
         var result = storedEvents.Select(MapEvent).ToList();
 
-        // Automatically include birthdays of mutual-follow friends
+        // Automatically include birthdays of mutual-follow friends (accepted on both sides)
         var followingIds = dbContext.UserFollows
-            .Where(f => f.FollowerId == userId)
+            .Where(f => f.FollowerId == userId && f.Status == FollowStatus.Accepted)
             .Select(f => f.FolloweeId);
 
         var mutualFriends = await dbContext.UserFollows
             .AsNoTracking()
-            .Where(f => f.FolloweeId == userId && followingIds.Contains(f.FollowerId))
+            .Where(f => f.FolloweeId == userId
+                && f.Status == FollowStatus.Accepted
+                && followingIds.Contains(f.FollowerId))
             .Select(f => new
             {
                 f.Follower.Id,

@@ -88,6 +88,84 @@ public static class ProfileAndUsersEndpoints
             }
         }).DisableAntiforgery();
 
+        profileGroup.MapGet("/follow-requests", async (
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await profileService.GetPendingFollowRequestsAsync(userId, ct));
+        });
+
+        profileGroup.MapPost("/follow-requests/{followerId:guid}/accept", async (
+            Guid followerId,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, result) = await profileService.RespondToFollowRequestAsync(
+                userId,
+                followerId,
+                accept: true,
+                ct);
+
+            return succeeded
+                ? Results.Ok(result)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        });
+
+        profileGroup.MapPost("/follow-requests/{followerId:guid}/reject", async (
+            Guid followerId,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, result) = await profileService.RespondToFollowRequestAsync(
+                userId,
+                followerId,
+                accept: false,
+                ct);
+
+            return succeeded
+                ? Results.Ok(result)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        });
+
+        profileGroup.MapDelete("/followers/{followerId:guid}", async (
+            Guid followerId,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, result) = await profileService.RemoveFollowerAsync(
+                userId,
+                followerId,
+                ct);
+
+            return succeeded
+                ? Results.Ok(result)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        });
+
         var usersGroup = endpoints.MapGroup("/api/v1/users").WithTags("Users");
 
         usersGroup.MapGet("/search", async (
@@ -110,6 +188,26 @@ public static class ProfileAndUsersEndpoints
             Guid? requesterId = TryGetUserId(principal, out var reqId) ? reqId : null;
             var user = await profileService.GetUserByIdAsync(id, requesterId, ct);
             return user is null ? Results.NotFound() : Results.Ok(user);
+        });
+
+        usersGroup.MapGet("/{id:guid}/followers", async (
+            Guid id,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            Guid? requesterId = TryGetUserId(principal, out var reqId) ? reqId : null;
+            return Results.Ok(await profileService.GetFollowersAsync(id, requesterId, ct));
+        });
+
+        usersGroup.MapGet("/{id:guid}/following", async (
+            Guid id,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            Guid? requesterId = TryGetUserId(principal, out var reqId) ? reqId : null;
+            return Results.Ok(await profileService.GetFollowingAsync(id, requesterId, ct));
         });
 
         usersGroup.MapPost("/{id:guid}/follow", async (

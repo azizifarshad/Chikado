@@ -13,6 +13,17 @@ public sealed record ReservedItemPreviewDto(
     string Status,
     string ReserverAvatar);
 
+public sealed record FollowUserDto(
+    Guid Id,
+    string Name,
+    string Username,
+    string Avatar,
+    bool IsFollowing,
+    string FollowStatus,
+    string IncomingFollowStatus,
+    bool IsMutualFollow,
+    DateTimeOffset RequestedAt);
+
 public sealed record UserProfileDto(
     Guid Id,
     string Name,
@@ -26,7 +37,10 @@ public sealed record UserProfileDto(
     bool IsFollowing,
     bool IsMutualFollow,
     int WishlistCount,
-    IReadOnlyList<WishlistPreviewDto> Wishlist);
+    IReadOnlyList<WishlistPreviewDto> Wishlist,
+    string FollowStatus = "none",
+    string IncomingFollowStatus = "none",
+    int PendingFollowRequestsCount = 0);
 
 public sealed record MyProfileResponse(
     UserProfileDto User,
@@ -45,4 +59,18 @@ public sealed record FollowRequest(bool? Follow = null);
 public sealed record FollowResultDto(
     bool IsFollowing,
     bool IsMutualFollow,
-    int Followers);
+    int Followers,
+    string FollowStatus = "none",
+    string IncomingFollowStatus = "none",
+    int Following = 0);
+
+public sealed record FollowActionResultDto(
+    bool Succeeded,
+    string Message,
+    int Followers,
+    int Following,
+    int PendingFollowRequestsCount,
+    bool IsFollowing,
+    string FollowStatus,
+    string IncomingFollowStatus,
+    bool IsMutualFollow);

@@ -18,11 +18,13 @@
 - **THEN** سیستم درخواست را با کد `400 Bad Request` رد کرده و فایلی روی دیسک ذخیره نمی‌کند
 
 ### Requirement: User Search and Mutual Follow Tracking
-سیستم MUST امکان جستجوی کاربران تاییدشده بر اساس نام یا نام کاربری و تغییر وضعیت دنبال کردن را فراهم کرده و وضعیت دنبال‌شدن متقابل (`isMutualFollow`) را گزارش دهد.
+سیستم MUST امکان جستجوی کاربران تاییدشده بر اساس نام یا نام کاربری، ارسال درخواست دنبال کردن (`Pending`) با ایجاد اعلان برای کاربر مقصد، پذیرفتن یا رد درخواست توسط کاربر مقصد (`Accept`/`Reject`)، مشاهده لیست دنبال‌کنندگان و دنبال‌شوندگان، و تشخیص دنبال‌شدن متقابل (`isMutualFollow`) پس از تایید دوطرفه را فراهم کند.
 
-#### Scenario: Mutual follow status becomes true when both users follow each other
-- **WHEN** کاربر A کاربر B را دنبال می‌کند در حالی که کاربر B از قبل کاربر A را دنبال کرده است
-- **THEN** وضعیت `isFollowing` و `isMutualFollow` هر دو `true` برگردانده می‌شوند
+#### Scenario: Follow request requires acceptance before becoming mutual
+- **WHEN** کاربر A درخواست دنبال کردن کاربر B را ارسال می‌کند
+- **THEN** وضعیت `followStatus` برابر `"pending"` و `isFollowing` برابر `false` برگردانده می‌شود و اعلان `follow` برای کاربر B ثبت می‌گردد
+- **AND WHEN** کاربر B درخواست کاربر A را تایید (`accept`) می‌کند و متقابلاً دنبال کردن دوطرفه تایید می‌شود
+- **THEN** وضعیت `isFollowing` و `isMutualFollow` هر دو `true` می‌شوند
 
 #### Scenario: Self-follow is rejected
 - **WHEN** کاربر تلاش می‌کند خودش را دنبال کند

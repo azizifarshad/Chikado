@@ -32,5 +32,6 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(n => new { n.RecipientUserId, n.IsRead, n.CreatedAt });
+        builder.HasIndex(n => new { n.RecipientUserId, n.Type, n.ActorUserId });
     }
 }

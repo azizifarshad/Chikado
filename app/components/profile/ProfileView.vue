@@ -5,6 +5,8 @@ import IconDots from '~icons/mdi/dots-horizontal';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconChevronLeft from '~icons/mdi/chevron-left';
 import IconChevronRight from '~icons/mdi/chevron-right';
+import IconCheck from '~icons/mdi/check';
+import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
 import type { HeaderUser, ReservedItem, WishlistItem } from '~~/shared/types';
 
 const props = defineProps<{
@@ -16,17 +18,76 @@ const props = defineProps<{
   reservedCount?: number;
   /** true = پروفایل خودم | false = پروفایل دیگران */
   isOwner: boolean;
+  followBusy?: boolean;
 }>();
 
 const emit = defineEmits<{
   (e: 'edit'): void;
   (e: 'toggle-follow'): void;
+  (e: 'respond-incoming', accept: boolean): void;
   (e: 'back'): void;
 }>();
 
-const { unreadCount } = useNotifications();
+const { unreadCount, pendingFollowRequestCount } = useNotifications();
 
 const fa = (n: number) => n.toLocaleString('fa-IR');
+
+const localFollowers = ref(props.user.followers);
+const localFollowing = ref(props.user.following);
+const localRequests = ref(props.user.pendingFollowRequestsCount ?? 0);
+
+watch(
+  () => props.user.followers,
+  (val) => {
+    localFollowers.value = val;
+  }
+);
+watch(
+  () => props.user.following,
+  (val) => {
+    localFollowing.value = val;
+  }
+);
+watch(
+  () => [props.user.pendingFollowRequestsCount, pendingFollowRequestCount.value] as const,
+  ([fromUser, fromNotifs]) => {
+    localRequests.value = props.isOwner
+      ? Math.max(fromUser ?? 0, fromNotifs)
+      : 0;
+  },
+  { immediate: true }
+);
+
+const followModalOpen = ref(false);
+const followModalTab = ref<FollowListTab>('followers');
+
+function openFollowModal(tab: FollowListTab) {
+  followModalTab.value = tab;
+  followModalOpen.value = true;
+}
+
+function handleCountsUpdated(payload: { followers?: number; following?: number; requests?: number }) {
+  if (typeof payload.followers === 'number') {
+    localFollowers.value = payload.followers;
+  }
+  if (typeof payload.following === 'number') {
+    localFollowing.value = payload.following;
+  }
+  if (typeof payload.requests === 'number') {
+    localRequests.value = payload.requests;
+  }
+}
+
+const effectiveFollowStatus = computed(() => {
+  if (props.user.followStatus) return props.user.followStatus;
+  return props.user.isFollowing ? 'accepted' : 'none';
+});
+
+const followButtonLabel = computed(() => {
+  if (effectiveFollowStatus.value === 'accepted') return 'دنبال می‌کنید';
+  if (effectiveFollowStatus.value === 'pending') return 'درخواست ارسال شد';
+  return 'دنبال کردن';
+});
 
 const wishlistTitle = computed(() =>
   props.isOwner ? 'ویش لیست من' : `ویش لیست ${props.user.name}`,
@@ -50,7 +111,7 @@ const iconBtn =
 
         <!-- RTL: اولین فرزند سمت راست است -->
         <div class="absolute inset-x-4 top-4 sm:inset-x-6 sm:top-6 flex items-center justify-between">
-          <button v-if="isOwner" type="button" :class="iconBtn" aria-label="تنظیمات">
+          <button v-if="isOwner" type="button" :class="iconBtn" aria-label="تنظیمات" @click="emit('edit')">
             <IconCog class="h-5 w-5" />
           </button>
           <button v-else type="button" :class="iconBtn" aria-label="بازگشت" @click="emit('back')">
@@ -87,8 +148,16 @@ const iconBtn =
           alt=""
           class="h-24 w-24 sm:h-28 sm:w-28 rounded-full border-4 border-background-secondary bg-box-secondary object-cover shadow-md"
         />
-        <h1 class="mt-3 text-xl sm:text-2xl font-bold text-primary-700">{{ user.name }}</h1>
-        <p class="text-sm sm:text-base text-primary-400" dir="ltr">{{ user.username }}</p>
+        <div class="mt-3 flex items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-bold text-primary-700">{{ user.name }}</h1>
+          <span
+            v-if="!isOwner && user.isMutualFollow"
+            class="rounded-full bg-accent-100 px-2.5 py-0.5 text-[11px] font-semibold text-accent-600"
+          >
+            دوست متقابل ✦
+          </span>
+        </div>
+        <p class="text-sm sm:text-base text-primary-400" dir="ltr">@{{ user.username }}</p>
         <p v-if="user.bio" class="mt-1.5 text-sm sm:text-base text-primary-400 text-center max-w-md">{{ user.bio }}</p>
 
         <div class="mt-4 flex items-center gap-2 text-sm sm:text-base text-primary-400">
@@ -103,34 +172,91 @@ const iconBtn =
               :class="i ? '-mr-2' : ''"
             />
           </span>
-          <span><b class="font-semibold text-primary-500">{{ fa(user.followers) }}</b> دنبال کننده</span>
+          <button
+            type="button"
+            class="cursor-pointer transition hover:text-primary-700"
+            @click="openFollowModal('followers')"
+          >
+            <b class="font-semibold text-primary-500">{{ fa(localFollowers) }}</b> دنبال کننده
+          </button>
           <span class="h-1 w-1 rounded-full bg-primary-500" />
-          <span><b class="font-semibold text-primary-500">{{ fa(user.following) }}</b> دنبال شونده</span>
+          <button
+            type="button"
+            class="cursor-pointer transition hover:text-primary-700"
+            @click="openFollowModal('following')"
+          >
+            <b class="font-semibold text-primary-500">{{ fa(localFollowing) }}</b> دنبال شونده
+          </button>
         </div>
 
-        <button
-          v-if="isOwner"
-          type="button"
-          class="mt-5 flex w-full max-w-xs sm:max-w-sm items-center justify-center gap-1.5 rounded-full border border-box-300 bg-box-primary py-2.5 sm:py-3 text-sm font-medium text-primary-500 transition-all duration-200 hover:bg-box-secondary hover:shadow-sm active:scale-95"
-          @click="emit('edit')"
+        <!-- Incoming follow request banner on someone else's profile -->
+        <div
+          v-if="!isOwner && user.incomingFollowStatus === 'pending'"
+          class="mt-4 flex w-full max-w-xs sm:max-w-sm flex-col items-center gap-2.5 rounded-2xl border border-accent-300/60 bg-box-primary p-3.5 text-center shadow-sm"
         >
-          <IconPencil class="h-4 w-4" />
-          ویرایش پروفایل
-        </button>
+          <p class="text-xs font-medium text-primary-600">
+            {{ user.name }} برای شما درخواست دنبال کردن ارسال کرده است
+          </p>
+          <div class="flex w-full gap-2">
+            <button
+              type="button"
+              :disabled="followBusy"
+              class="flex flex-1 items-center justify-center gap-1 rounded-full bg-accent-500 py-2 text-xs font-semibold text-white transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+              @click="emit('respond-incoming', true)"
+            >
+              <IconCheck class="h-4 w-4" />
+              تایید درخواست
+            </button>
+            <button
+              type="button"
+              :disabled="followBusy"
+              class="flex-1 rounded-full border border-box-300 bg-box-secondary py-2 text-xs font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+              @click="emit('respond-incoming', false)"
+            >
+              رد
+            </button>
+          </div>
+        </div>
+
+        <div v-if="isOwner" class="mt-5 flex w-full max-w-xs sm:max-w-sm flex-col gap-2.5">
+          <button
+            type="button"
+            class="flex w-full items-center justify-center gap-1.5 rounded-full border border-box-300 bg-box-primary py-2.5 sm:py-3 text-sm font-medium text-primary-500 transition-all duration-200 hover:bg-box-secondary hover:shadow-sm active:scale-95"
+            @click="emit('edit')"
+          >
+            <IconPencil class="h-4 w-4" />
+            ویرایش پروفایل
+          </button>
+
+          <button
+            v-if="localRequests > 0"
+            type="button"
+            class="flex w-full items-center justify-center gap-2 rounded-full bg-accent-500 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-accent-600 active:scale-95"
+            @click="openFollowModal('requests')"
+          >
+            <span>درخواست‌های دنبال کردن در انتظار تایید</span>
+            <span class="rounded-full bg-white/25 px-2 py-0.5 text-xs font-bold">
+              {{ fa(localRequests) }}
+            </span>
+          </button>
+        </div>
 
         <button
           v-else
           type="button"
-          class="mt-5 w-full max-w-xs sm:max-w-sm rounded-full py-2.5 sm:py-3 text-sm font-medium transition-all duration-200 active:scale-95 shadow-sm"
+          :disabled="followBusy"
+          class="mt-4 w-full max-w-xs sm:max-w-sm rounded-full py-2.5 sm:py-3 text-sm font-medium transition-all duration-200 active:scale-95 shadow-sm disabled:opacity-70"
           :class="
-            user.isFollowing
-              ? 'border border-box-300 bg-box-primary text-primary-500'
-              : 'bg-black text-white hover:bg-neutral-800'
+            effectiveFollowStatus === 'accepted'
+              ? 'border border-box-300 bg-box-primary text-primary-500 hover:bg-box-secondary'
+              : effectiveFollowStatus === 'pending'
+                ? 'border border-accent-300 bg-accent-100/70 text-accent-700 hover:bg-accent-100'
+                : 'bg-black text-white hover:bg-neutral-800'
           "
-          :aria-pressed="!!user.isFollowing"
+          :aria-pressed="effectiveFollowStatus !== 'none'"
           @click="emit('toggle-follow')"
         >
-          {{ user.isFollowing ? 'دنبال می‌کنید' : 'دنبال کردن' }}
+          {{ followButtonLabel }}
         </button>
       </div>
 
@@ -221,6 +347,18 @@ const iconBtn =
         </div>
       </section>
     </div>
+
+    <FollowListModal
+      :open="followModalOpen"
+      :user-id="user.id"
+      :is-owner="isOwner"
+      :initial-tab="followModalTab"
+      :followers-count="localFollowers"
+      :following-count="localFollowing"
+      :requests-count="localRequests"
+      @close="followModalOpen = false"
+      @counts-updated="handleCountsUpdated"
+    />
 
     <BottomNav />
   </div>

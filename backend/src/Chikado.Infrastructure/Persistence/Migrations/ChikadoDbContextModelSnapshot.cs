@@ -234,6 +234,9 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                     b.HasIndex("RecipientUserId", "IsRead", "CreatedAt")
                         .HasDatabaseName("ix_notifications_recipient_user_id_is_read_created_at");
 
+                    b.HasIndex("RecipientUserId", "Type", "ActorUserId")
+                        .HasDatabaseName("ix_notifications_recipient_user_id_type_actor_user_id");
+
                     b.ToTable("notifications", (string)null);
                 });
 
@@ -375,11 +378,26 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("status");
+
                     b.HasKey("FollowerId", "FolloweeId")
                         .HasName("pk_user_follows");
 
-                    b.HasIndex("FolloweeId")
-                        .HasDatabaseName("ix_user_follows_followee_id");
+                    b.HasIndex("FolloweeId", "Status")
+                        .HasDatabaseName("ix_user_follows_followee_id_status");
+
+                    b.HasIndex("FollowerId", "Status")
+                        .HasDatabaseName("ix_user_follows_follower_id_status");
 
                     b.ToTable("user_follows", (string)null);
                 });

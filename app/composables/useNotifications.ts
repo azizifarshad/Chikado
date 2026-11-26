@@ -1,4 +1,5 @@
-import type { NotificationItem, NotificationType } from '~~/shared/types';
+import type { FollowRelationStatus, NotificationItem, NotificationType } from '~~/shared/types';
+import type { FollowActionResult, FollowMutationResult } from './useUsers';
 
 export type { NotificationType };
 
@@ -7,8 +8,9 @@ export function useNotifications() {
   const notifications = useState<NotificationItem[]>('notifications_list', () => []);
   const isLoaded = useState<boolean>('notifications_loaded', () => false);
   const isFetching = useState<boolean>('notifications_fetching', () => false);
+  const lastFetchedAt = useState<number>('notifications_last_fetched', () => 0);
 
-  async function fetchNotifications(): Promise<NotificationItem[]> {
+  async function fetchNotifications(force = false): Promise<NotificationItem[]> {
     if (!auth.isAuthenticated.value) {
       notifications.value = [];
       isLoaded.value = false;
@@ -17,6 +19,10 @@ export function useNotifications() {
     if (isFetching.value) {
       return notifications.value;
     }
+    if (!force && isLoaded.value && Date.now() - lastFetchedAt.value < 5000) {
+      return notifications.value;
+    }
+
     isFetching.value = true;
     try {
       const data = await $fetch<NotificationItem[]>('/api/v1/notifications', {
@@ -24,6 +30,7 @@ export function useNotifications() {
       });
       notifications.value = data;
       isLoaded.value = true;
+      lastFetchedAt.value = Date.now();
       return data;
     } catch {
       return notifications.value;
@@ -32,12 +39,31 @@ export function useNotifications() {
     }
   }
 
-  if (import.meta.client && !isLoaded.value && !isFetching.value && auth.isAuthenticated.value) {
-    void fetchNotifications();
+  if (import.meta.client) {
+    if (!isLoaded.value && !isFetching.value && auth.isAuthenticated.value) {
+      void fetchNotifications();
+    }
+
+    const listenerBound = useState<boolean>('notifications_focus_bound', () => false);
+    if (!listenerBound.value) {
+      listenerBound.value = true;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && auth.isAuthenticated.value) {
+          void fetchNotifications(true);
+        }
+      });
+    }
   }
 
   const unreadCount = computed(
     () => notifications.value.filter((n) => !n.isRead).length
+  );
+
+  const pendingFollowRequestCount = computed(
+    () =>
+      notifications.value.filter(
+        (n) => n.type === 'follow' && n.user?.incomingFollowStatus === 'pending'
+      ).length
   );
 
   async function markAsRead(id: string): Promise<void> {
@@ -95,29 +121,97 @@ export function useNotifications() {
     }
   }
 
-  function toggleFollow(userId: string): void {
+  async function toggleFollow(userId: string): Promise<FollowMutationResult | null> {
+    const existing = notifications.value.find((n) => n.user?.id === userId)?.user;
+    const prevStatus: FollowRelationStatus =
+      existing?.followStatus ?? (existing?.isFollowing ? 'accepted' : 'none');
+    const prevIsFollowing = existing?.isFollowing ?? false;
+    const nextFollow = prevStatus === 'none';
+    const optimisticStatus: FollowRelationStatus = nextFollow ? 'pending' : 'none';
+
     notifications.value.forEach((n) => {
       if (n.user && n.user.id === userId) {
-        n.user.isFollowing = !n.user.isFollowing;
+        n.user.followStatus = optimisticStatus;
+        n.user.isFollowing = false;
       }
     });
-    void $fetch(`/api/v1/users/${userId}/follow`, {
-      method: 'POST',
-      credentials: 'include',
-    }).catch(() => {
-      // Handle error gracefully
-    });
+
+    try {
+      const res = await $fetch<FollowMutationResult>(`/api/v1/users/${userId}/follow`, {
+        method: 'POST',
+        body: { follow: nextFollow },
+        credentials: 'include',
+      });
+      notifications.value.forEach((n) => {
+        if (n.user && n.user.id === userId) {
+          n.user.followStatus = res.followStatus;
+          n.user.isFollowing = res.isFollowing;
+          n.user.incomingFollowStatus = res.incomingFollowStatus;
+        }
+      });
+      return res;
+    } catch {
+      notifications.value.forEach((n) => {
+        if (n.user && n.user.id === userId) {
+          n.user.followStatus = prevStatus;
+          n.user.isFollowing = prevIsFollowing;
+        }
+      });
+      return null;
+    }
+  }
+
+  async function respondToFollowRequest(
+    followerId: string,
+    accept: boolean
+  ): Promise<FollowActionResult | null> {
+    const snapshot = notifications.value.map((n) => ({
+      ...n,
+      user: n.user ? { ...n.user } : undefined,
+    }));
+
+    if (accept) {
+      notifications.value.forEach((n) => {
+        if (n.type === 'follow' && n.user?.id === followerId) {
+          n.isRead = true;
+          n.user.incomingFollowStatus = 'accepted';
+          n.title = 'درخواست دنبال کردن تایید شد ✓';
+          n.message = `${n.user.name} اکنون شما را دنبال می‌کند.`;
+        }
+      });
+    } else {
+      notifications.value = notifications.value.filter(
+        (n) => !(n.type === 'follow' && n.user?.id === followerId && n.user?.incomingFollowStatus === 'pending')
+      );
+    }
+
+    try {
+      const action = accept ? 'accept' : 'reject';
+      const res = await $fetch<FollowActionResult>(
+        `/api/v1/profile/follow-requests/${followerId}/${action}`,
+        {
+          method: 'POST',
+          credentials: 'include',
+        }
+      );
+      return res;
+    } catch {
+      notifications.value = snapshot;
+      return null;
+    }
   }
 
   return {
     notifications,
     isLoaded,
     unreadCount,
+    pendingFollowRequestCount,
     fetchNotifications,
     markAsRead,
     markAllAsRead,
     removeNotification,
     clearAll,
     toggleFollow,
+    respondToFollowRequest,
   };
 }

@@ -1,3 +1,5 @@
+export type FollowRelationStatus = 'none' | 'pending' | 'accepted';
+
 export interface WishlistItem {
   id: string;
   image: string;
@@ -13,6 +15,18 @@ export interface ReservedItem {
   reserverAvatar: string;
 }
 
+export interface FollowUserItem {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
+  isFollowing: boolean;
+  followStatus: FollowRelationStatus;
+  incomingFollowStatus: FollowRelationStatus;
+  isMutualFollow: boolean;
+  requestedAt: string;
+}
+
 export interface ProfileUser {
   id: string;
   name: string;
@@ -23,6 +37,10 @@ export interface ProfileUser {
   followers: number;
   following: number;
   isFollowing?: boolean;
+  followStatus?: FollowRelationStatus;
+  incomingFollowStatus?: FollowRelationStatus;
+  isMutualFollow?: boolean;
+  pendingFollowRequestsCount?: number;
   mutualAvatars?: string[];
   wishlistCount: number;
   wishlist: WishlistItem[];
@@ -38,6 +56,10 @@ export interface HeaderUser {
   followers: number;
   following: number;
   isFollowing?: boolean;
+  followStatus?: FollowRelationStatus;
+  incomingFollowStatus?: FollowRelationStatus;
+  isMutualFollow?: boolean;
+  pendingFollowRequestsCount?: number;
   mutualAvatars?: string[];
 }
 

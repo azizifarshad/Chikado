@@ -1,5 +1,6 @@
 using Chikado.Application.Notifications.Contracts;
 using Chikado.Application.Notifications.Interfaces;
+using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,11 +14,26 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
         Guid recipientUserId,
         CancellationToken cancellationToken = default)
     {
-        var followingIds = await dbContext.UserFollows
+        var followRows = await dbContext.UserFollows
             .AsNoTracking()
-            .Where(f => f.FollowerId == recipientUserId)
-            .Select(f => f.FolloweeId)
-            .ToHashSetAsync(cancellationToken);
+            .Where(f => f.FollowerId == recipientUserId || f.FolloweeId == recipientUserId)
+            .Select(f => new { f.FollowerId, f.FolloweeId, f.Status })
+            .ToListAsync(cancellationToken);
+
+        var outgoingMap = new Dictionary<Guid, FollowStatus>();
+        var incomingMap = new Dictionary<Guid, FollowStatus>();
+
+        foreach (var row in followRows)
+        {
+            if (row.FollowerId == recipientUserId)
+            {
+                outgoingMap[row.FolloweeId] = row.Status;
+            }
+            if (row.FolloweeId == recipientUserId)
+            {
+                incomingMap[row.FollowerId] = row.Status;
+            }
+        }
 
         var items = await dbContext.Notifications
             .AsNoTracking()
@@ -27,23 +43,34 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
             .Take(100)
             .ToListAsync(cancellationToken);
 
-        return items.Select(n => new NotificationDto(
-            n.Id,
-            n.Type.ToString().ToLowerInvariant(),
-            n.Title,
-            n.Message,
-            n.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
-            n.CreatedAt,
-            n.IsRead,
-            n.ActorUser is null
-                ? null
-                : new NotificationUserDto(
+        return items.Select(n =>
+        {
+            NotificationUserDto? actorDto = null;
+            if (n.ActorUser is not null)
+            {
+                var hasOut = outgoingMap.TryGetValue(n.ActorUser.Id, out var outStatus);
+                var hasIn = incomingMap.TryGetValue(n.ActorUser.Id, out var inStatus);
+                actorDto = new NotificationUserDto(
                     n.ActorUser.Id,
                     n.ActorUser.Name,
                     n.ActorUser.Username,
                     n.ActorUser.AvatarUrl ?? DefaultAvatar,
-                    followingIds.Contains(n.ActorUser.Id)),
-            n.TargetUrl)).ToList();
+                    hasOut && outStatus == FollowStatus.Accepted,
+                    hasOut ? MapStatus(outStatus) : "none",
+                    hasIn ? MapStatus(inStatus) : "none");
+            }
+
+            return new NotificationDto(
+                n.Id,
+                n.Type.ToString().ToLowerInvariant(),
+                n.Title,
+                n.Message,
+                n.CreatedAt.ToString("yyyy-MM-dd HH:mm"),
+                n.CreatedAt,
+                n.IsRead,
+                actorDto,
+                n.TargetUrl);
+        }).ToList();
     }
 
     public async Task<bool> MarkAsReadAsync(Guid recipientUserId, Guid notificationId, CancellationToken cancellationToken = default)
@@ -87,4 +114,11 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
             .Where(n => n.RecipientUserId == recipientUserId)
             .ExecuteDeleteAsync(cancellationToken);
     }
+
+    private static string MapStatus(FollowStatus status) => status switch
+    {
+        FollowStatus.Pending => "pending",
+        FollowStatus.Accepted => "accepted",
+        _ => "none"
+    };
 }

@@ -15,4 +15,16 @@ public interface IUserProfileService
         Guid targetUserId,
         bool? follow,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<FollowUserDto>> GetFollowersAsync(Guid targetUserId, Guid? requesterId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<FollowUserDto>> GetFollowingAsync(Guid targetUserId, Guid? requesterId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<FollowUserDto>> GetPendingFollowRequestsAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, int StatusCode, string Message, FollowActionResultDto? Result)> RespondToFollowRequestAsync(
+        Guid userId,
+        Guid followerId,
+        bool accept,
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, int StatusCode, string Message, FollowActionResultDto? Result)> RemoveFollowerAsync(
+        Guid userId,
+        Guid followerId,
+        CancellationToken cancellationToken = default);
 }

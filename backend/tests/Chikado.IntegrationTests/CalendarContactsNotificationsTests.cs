@@ -90,8 +90,8 @@ public sealed class CalendarContactsNotificationsTests : IAsyncLifetime
         await db.SaveChangesAsync();
 
         db.UserFollows.AddRange(
-            new UserFollow { FollowerId = userA.Id, FolloweeId = userB.Id },
-            new UserFollow { FollowerId = userB.Id, FolloweeId = userA.Id });
+            new UserFollow { FollowerId = userA.Id, FolloweeId = userB.Id, Status = FollowStatus.Accepted },
+            new UserFollow { FollowerId = userB.Id, FolloweeId = userA.Id, Status = FollowStatus.Accepted });
         await db.SaveChangesAsync();
 
         _userAId = userA.Id;

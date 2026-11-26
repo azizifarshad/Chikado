@@ -1,3 +1,5 @@
+import type { FollowRelationStatus } from './user';
+
 export type NotificationType = 'event' | 'gift' | 'follow' | 'system';
 
 export interface NotificationUser {
@@ -6,6 +8,8 @@ export interface NotificationUser {
   username: string;
   avatar: string;
   isFollowing?: boolean;
+  followStatus?: FollowRelationStatus;
+  incomingFollowStatus?: FollowRelationStatus;
 }
 
 export interface NotificationGift {

@@ -1,4 +1,25 @@
-import type { ProfileUser } from '~~/shared/types';
+import type { FollowRelationStatus, FollowUserItem, ProfileUser } from '~~/shared/types';
+
+export interface FollowMutationResult {
+  isFollowing: boolean;
+  followStatus: FollowRelationStatus;
+  incomingFollowStatus: FollowRelationStatus;
+  isMutualFollow: boolean;
+  followers: number;
+  following: number;
+}
+
+export interface FollowActionResult {
+  succeeded: boolean;
+  message: string;
+  followers: number;
+  following: number;
+  pendingFollowRequestsCount: number;
+  isFollowing: boolean;
+  followStatus: FollowRelationStatus;
+  incomingFollowStatus: FollowRelationStatus;
+  isMutualFollow: boolean;
+}
 
 export function useUsers() {
   const auth = useAuth();
@@ -27,23 +48,63 @@ export function useUsers() {
     }
   }
 
-  async function setFollow(
-    id: string,
-    follow: boolean
-  ): Promise<{ isFollowing: boolean; isMutualFollow: boolean; followers: number } | null> {
-    try {
-      return await $fetch<{ isFollowing: boolean; isMutualFollow: boolean; followers: number }>(
-        `/api/v1/users/${id}/follow`,
-        {
-          method: 'POST',
-          body: { follow },
-          credentials: 'include',
-        }
-      );
-    } catch {
-      return null;
-    }
+  async function setFollow(id: string, follow: boolean): Promise<FollowMutationResult | null> {
+    return await $fetch<FollowMutationResult>(`/api/v1/users/${id}/follow`, {
+      method: 'POST',
+      body: { follow },
+      credentials: 'include',
+    });
   }
 
-  return { currentUserId, getUser, searchUsers, setFollow };
+  async function getFollowers(id: string): Promise<FollowUserItem[]> {
+    return await $fetch<FollowUserItem[]>(`/api/v1/users/${id}/followers`, {
+      credentials: 'include',
+    });
+  }
+
+  async function getFollowing(id: string): Promise<FollowUserItem[]> {
+    return await $fetch<FollowUserItem[]>(`/api/v1/users/${id}/following`, {
+      credentials: 'include',
+    });
+  }
+
+  async function getFollowRequests(): Promise<FollowUserItem[]> {
+    return await $fetch<FollowUserItem[]>('/api/v1/profile/follow-requests', {
+      credentials: 'include',
+    });
+  }
+
+  async function acceptFollowRequest(followerId: string): Promise<FollowActionResult> {
+    return await $fetch<FollowActionResult>(`/api/v1/profile/follow-requests/${followerId}/accept`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+  }
+
+  async function rejectFollowRequest(followerId: string): Promise<FollowActionResult> {
+    return await $fetch<FollowActionResult>(`/api/v1/profile/follow-requests/${followerId}/reject`, {
+      method: 'POST',
+      credentials: 'include',
+    });
+  }
+
+  async function removeFollower(followerId: string): Promise<FollowActionResult> {
+    return await $fetch<FollowActionResult>(`/api/v1/profile/followers/${followerId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+  }
+
+  return {
+    currentUserId,
+    getUser,
+    searchUsers,
+    setFollow,
+    getFollowers,
+    getFollowing,
+    getFollowRequests,
+    acceptFollowRequest,
+    rejectFollowRequest,
+    removeFollower,
+  };
 }

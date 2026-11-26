@@ -8,28 +8,37 @@ import IconAccountPlus from '~icons/mdi/account-plus-outline';
 import IconBell from '~icons/mdi/bell-outline';
 import IconSparkles from '~icons/mdi/creation-outline';
 import IconClose from '~icons/mdi/close';
-import type { NotificationItem, NotificationType } from '~~/shared/types';
+import IconCheck from '~icons/mdi/check';
+import type { NotificationItem } from '~~/shared/types';
 
 const goBack = useGoBack('/');
+const notify = useNotify();
 const {
   notifications,
   unreadCount,
+  pendingFollowRequestCount,
+  fetchNotifications,
   markAsRead,
   markAllAsRead,
   removeNotification,
   clearAll,
   toggleFollow,
+  respondToFollowRequest,
 } = useNotifications();
 
-// Hydrate from server API
+// Hydrate from server API and always keep list fresh
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { data: initialNotifications } = await useFetch<NotificationItem[]>(
   '/api/v1/notifications',
   { credentials: 'include', headers }
 );
-if (initialNotifications.value && notifications.value.length === 0) {
+if (initialNotifications.value) {
   notifications.value = initialNotifications.value;
 }
+
+onMounted(() => {
+  void fetchNotifications(true);
+});
 
 // فیلتر تب‌ها
 type FilterTab = 'all' | 'event' | 'gift' | 'follow';
@@ -56,6 +65,8 @@ const earlierNotifications = computed(() =>
   filteredNotifications.value.filter((n) => n.isRead)
 );
 
+const busyMap = ref<Record<string, boolean>>({});
+
 function handleNotificationClick(item: NotificationItem) {
   void markAsRead(item.id);
   if (item.targetUrl) {
@@ -63,14 +74,57 @@ function handleNotificationClick(item: NotificationItem) {
   }
 }
 
-function handleFollowClick(e: Event, userId: string) {
+async function handleFollowClick(e: Event, userId: string) {
   e.stopPropagation();
-  toggleFollow(userId);
+  if (busyMap.value[userId]) return;
+  busyMap.value[userId] = true;
+  try {
+    const res = await toggleFollow(userId);
+    if (!res) {
+      notify.error('خطا در به‌روزرسانی وضعیت دنبال کردن');
+    } else if (res.followStatus === 'pending') {
+      notify.success('درخواست دنبال کردن ارسال شد');
+    } else {
+      notify.info('وضعیت دنبال کردن به‌روزرسانی شد');
+    }
+  } finally {
+    busyMap.value[userId] = false;
+  }
+}
+
+async function handleRespondFollow(e: Event, userId: string, accept: boolean) {
+  e.stopPropagation();
+  if (busyMap.value[userId]) return;
+  busyMap.value[userId] = true;
+  try {
+    const res = await respondToFollowRequest(userId, accept);
+    if (!res) {
+      notify.error('ثبت پاسخ انجام نشد');
+    } else {
+      notify.success(accept ? 'درخواست دنبال کردن تایید شد' : 'درخواست رد شد');
+    }
+  } finally {
+    busyMap.value[userId] = false;
+  }
 }
 
 function handleDeleteClick(e: Event, id: string) {
   e.stopPropagation();
   void removeNotification(id);
+}
+
+function getFollowButtonLabel(item: NotificationItem) {
+  const status = item.user?.followStatus ?? (item.user?.isFollowing ? 'accepted' : 'none');
+  if (status === 'accepted') return 'دنبال می‌کنید';
+  if (status === 'pending') return 'درخواست ارسال شد';
+  return 'دنبال کردن';
+}
+
+function getFollowButtonClass(item: NotificationItem) {
+  const status = item.user?.followStatus ?? (item.user?.isFollowing ? 'accepted' : 'none');
+  if (status === 'accepted') return 'border border-box-300 bg-box-secondary text-primary-500';
+  if (status === 'pending') return 'border border-accent-300 bg-accent-100/70 text-accent-700';
+  return 'bg-black text-white hover:bg-neutral-800';
 }
 </script>
 
@@ -127,7 +181,22 @@ function handleDeleteClick(e: Event, id: string) {
         </div>
       </header>
 
-      <!-- تب‌های فیلتر (مثل اینستاگرام) -->
+      <!-- بنر درخواست‌های دنبال کردن در انتظار تایید -->
+      <div
+        v-if="pendingFollowRequestCount > 0"
+        class="mt-3 flex items-center justify-between rounded-2xl border border-accent-300/60 bg-accent-100/40 px-4 py-2.5 text-xs font-medium text-accent-700"
+      >
+        <span>{{ pendingFollowRequestCount.toLocaleString('fa-IR') }} درخواست دنبال کردن در انتظار تایید شماست</span>
+        <button
+          type="button"
+          class="font-bold underline"
+          @click="activeTab = 'follow'"
+        >
+          مشاهده
+        </button>
+      </div>
+
+      <!-- تب‌های فیلتر -->
       <div class="mt-4 flex gap-2 overflow-x-auto pb-2 [&::-webkit-scrollbar]:hidden" style="scrollbar-width: none">
         <button
           v-for="t in tabs"
@@ -200,7 +269,6 @@ function handleDeleteClick(e: Event, id: string) {
                   <p class="truncate text-sm font-bold text-primary-700">
                     {{ item.title }}
                   </p>
-                  <!-- نقطه نشانگر خوانده نشده -->
                   <span class="h-2 w-2 flex-shrink-0 rounded-full bg-accent-500"></span>
                 </div>
                 <p class="mt-1 line-clamp-2 text-xs sm:text-sm text-primary-500 leading-5">
@@ -214,21 +282,39 @@ function handleDeleteClick(e: Event, id: string) {
                 </div>
               </div>
 
-              <!-- اکشن سمت چپ (دکمه فالو، تصویر کادو، یا دکمه حذف) -->
-              <div class="flex flex-shrink-0 items-center gap-2">
-                <!-- دکمه فالو بک -->
+              <!-- اکشن سمت چپ -->
+              <div class="flex flex-shrink-0 items-center gap-1.5">
+                <!-- دکمه‌های تایید/رد درخواست دنبال کردن -->
+                <template v-if="item.type === 'follow' && item.user && item.user.incomingFollowStatus === 'pending'">
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.user.id]"
+                    class="flex items-center gap-1 rounded-full bg-accent-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-600 active:scale-95 shadow-sm disabled:opacity-50"
+                    @click="handleRespondFollow($event, item.user.id, true)"
+                  >
+                    <IconCheck class="h-3.5 w-3.5" />
+                    تایید
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.user.id]"
+                    class="rounded-full border border-box-300 bg-box-secondary px-3 py-1.5 text-xs font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                    @click="handleRespondFollow($event, item.user.id, false)"
+                  >
+                    رد
+                  </button>
+                </template>
+
+                <!-- دکمه دنبال کردن متقابل -->
                 <button
-                  v-if="item.type === 'follow' && item.user"
+                  v-else-if="item.type === 'follow' && item.user"
                   type="button"
-                  class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 shadow-sm"
-                  :class="
-                    item.user.isFollowing
-                      ? 'border border-box-300 bg-box-secondary text-primary-500'
-                      : 'bg-black text-white hover:bg-neutral-800'
-                  "
+                  :disabled="busyMap[item.user.id]"
+                  class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 shadow-sm disabled:opacity-50"
+                  :class="getFollowButtonClass(item)"
                   @click="handleFollowClick($event, item.user.id)"
                 >
-                  {{ item.user.isFollowing ? 'دنبال می‌کنید' : 'دنبال کردن' }}
+                  {{ getFollowButtonLabel(item) }}
                 </button>
 
                 <!-- پیش‌نمایش تصویر کادو -->
@@ -246,7 +332,7 @@ function handleDeleteClick(e: Event, id: string) {
                 <!-- دکمه حذف اعلان -->
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-full text-primary-350 opacity-0 transition group-hover:opacity-100 hover:bg-box-secondary hover:text-red-500"
+                  class="flex h-7 w-7 items-center justify-center rounded-full text-primary-350 opacity-70 transition group-hover:opacity-100 hover:bg-box-secondary hover:text-red-500"
                   aria-label="حذف"
                   @click="handleDeleteClick($event, item.id)"
                 >
@@ -301,10 +387,41 @@ function handleDeleteClick(e: Event, id: string) {
                 </p>
               </div>
 
-              <!-- تصویر یا دکمه -->
-              <div class="flex flex-shrink-0 items-center gap-2">
+              <!-- اکشن -->
+              <div class="flex flex-shrink-0 items-center gap-1.5">
+                <template v-if="item.type === 'follow' && item.user && item.user.incomingFollowStatus === 'pending'">
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.user.id]"
+                    class="flex items-center gap-1 rounded-full bg-accent-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-600 active:scale-95 shadow-sm disabled:opacity-50"
+                    @click="handleRespondFollow($event, item.user.id, true)"
+                  >
+                    <IconCheck class="h-3.5 w-3.5" />
+                    تایید
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.user.id]"
+                    class="rounded-full border border-box-300 bg-box-secondary px-3 py-1.5 text-xs font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                    @click="handleRespondFollow($event, item.user.id, false)"
+                  >
+                    رد
+                  </button>
+                </template>
+
+                <button
+                  v-else-if="item.type === 'follow' && item.user"
+                  type="button"
+                  :disabled="busyMap[item.user.id]"
+                  class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 shadow-sm disabled:opacity-50"
+                  :class="getFollowButtonClass(item)"
+                  @click="handleFollowClick($event, item.user.id)"
+                >
+                  {{ getFollowButtonLabel(item) }}
+                </button>
+
                 <div
-                  v-if="item.gift?.image"
+                  v-else-if="item.gift?.image"
                   class="h-10 w-10 overflow-hidden rounded-xl bg-box-secondary opacity-80"
                 >
                   <img
@@ -316,7 +433,7 @@ function handleDeleteClick(e: Event, id: string) {
 
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-full text-primary-350 opacity-0 transition group-hover:opacity-100 hover:bg-box-secondary hover:text-red-500"
+                  class="flex h-7 w-7 items-center justify-center rounded-full text-primary-350 opacity-70 transition group-hover:opacity-100 hover:bg-box-secondary hover:text-red-500"
                   aria-label="حذف"
                   @click="handleDeleteClick($event, item.id)"
                 >

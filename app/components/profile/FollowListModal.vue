@@ -1,0 +1,321 @@
+<script lang="ts" setup>
+import IconClose from '~icons/mdi/close';
+import IconCheck from '~icons/mdi/check';
+import IconTrash from '~icons/mdi/trash-can-outline';
+import type { FollowUserItem } from '~~/shared/types';
+import type { FollowActionResult } from '~/composables/useUsers';
+
+export type FollowListTab = 'followers' | 'following' | 'requests';
+
+const props = defineProps<{
+  open: boolean;
+  userId: string;
+  isOwner: boolean;
+  initialTab: FollowListTab;
+  followersCount: number;
+  followingCount: number;
+  requestsCount: number;
+}>();
+
+const emit = defineEmits<{
+  (e: 'close'): void;
+  (e: 'counts-updated', payload: { followers?: number; following?: number; requests?: number }): void;
+}>();
+
+const {
+  currentUserId,
+  getFollowers,
+  getFollowing,
+  getFollowRequests,
+  setFollow,
+  acceptFollowRequest,
+  rejectFollowRequest,
+  removeFollower,
+} = useUsers();
+const { fetchNotifications } = useNotifications();
+const notify = useNotify();
+
+const activeTab = ref<FollowListTab>(props.initialTab);
+const items = ref<FollowUserItem[]>([]);
+const loading = ref(false);
+const busyMap = ref<Record<string, boolean>>({});
+
+watch(
+  () => [props.open, props.initialTab] as const,
+  ([isOpen, tab]) => {
+    if (isOpen) {
+      activeTab.value = tab;
+      void loadTab(tab);
+    }
+  },
+  { immediate: true }
+);
+
+function selectTab(tab: FollowListTab) {
+  if (activeTab.value === tab && items.value.length > 0) return;
+  activeTab.value = tab;
+  void loadTab(tab);
+}
+
+async function loadTab(tab: FollowListTab) {
+  if (!props.open || !props.userId) return;
+  loading.value = true;
+  try {
+    if (tab === 'followers') {
+      items.value = await getFollowers(props.userId);
+    } else if (tab === 'following') {
+      items.value = await getFollowing(props.userId);
+    } else if (props.isOwner) {
+      items.value = await getFollowRequests();
+    } else {
+      items.value = [];
+    }
+  } catch {
+    notify.error('خطا در دریافت لیست');
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function onToggleFollowUser(user: FollowUserItem) {
+  if (busyMap.value[user.id] || user.id === currentUserId.value) return;
+  const prevStatus = user.followStatus;
+  const prevIsFollowing = user.isFollowing;
+  const nextFollow = prevStatus === 'none';
+
+  busyMap.value[user.id] = true;
+  user.followStatus = nextFollow ? 'pending' : 'none';
+  user.isFollowing = false;
+
+  try {
+    const res = await setFollow(user.id, nextFollow);
+    if (res) {
+      user.followStatus = res.followStatus;
+      user.isFollowing = res.isFollowing;
+      user.isMutualFollow = res.isMutualFollow;
+      if (props.isOwner && activeTab.value === 'following' && !nextFollow) {
+        items.value = items.value.filter((i) => i.id !== user.id);
+        emit('counts-updated', { following: Math.max(0, props.followingCount - 1) });
+      }
+      notify.success(nextFollow ? 'درخواست دنبال کردن ارسال شد' : 'لغو شد');
+    }
+  } catch {
+    user.followStatus = prevStatus;
+    user.isFollowing = prevIsFollowing;
+    notify.error('به‌روزرسانی وضعیت دنبال کردن انجام نشد');
+  } finally {
+    busyMap.value[user.id] = false;
+  }
+}
+
+async function onRespondRequest(user: FollowUserItem, accept: boolean) {
+  if (busyMap.value[user.id]) return;
+  busyMap.value[user.id] = true;
+  const prevItems = [...items.value];
+  items.value = items.value.filter((i) => i.id !== user.id);
+
+  try {
+    const res: FollowActionResult = accept
+      ? await acceptFollowRequest(user.id)
+      : await rejectFollowRequest(user.id);
+    emit('counts-updated', {
+      followers: res.followers,
+      following: res.following,
+      requests: res.pendingFollowRequestsCount,
+    });
+    void fetchNotifications(true);
+    void refreshNuxtData();
+    notify.success(accept ? `درخواست ${user.name} تایید شد` : 'درخواست رد شد');
+  } catch {
+    items.value = prevItems;
+    notify.error('ثبت پاسخ با خطا مواجه شد');
+  } finally {
+    busyMap.value[user.id] = false;
+  }
+}
+
+async function onRemoveFollower(user: FollowUserItem) {
+  if (busyMap.value[user.id]) return;
+  busyMap.value[user.id] = true;
+  const prevItems = [...items.value];
+  items.value = items.value.filter((i) => i.id !== user.id);
+
+  try {
+    const res = await removeFollower(user.id);
+    emit('counts-updated', {
+      followers: res.followers,
+      following: res.following,
+      requests: res.pendingFollowRequestsCount,
+    });
+    void refreshNuxtData();
+    notify.success('دنبال‌کننده حذف شد');
+  } catch {
+    items.value = prevItems;
+    notify.error('حذف دنبال‌کننده انجام نشد');
+  } finally {
+    busyMap.value[user.id] = false;
+  }
+}
+</script>
+
+<template>
+  <ClientOnly>
+    <Teleport to="body">
+      <div
+        v-if="open"
+        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-4 backdrop-blur-sm"
+        @click.self="emit('close')"
+      >
+        <div
+          dir="rtl"
+          class="flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-3xl border border-box-300 bg-background-secondary shadow-2xl sm:max-w-lg sm:rounded-3xl"
+          role="dialog"
+          aria-modal="true"
+        >
+          <!-- Header -->
+          <div class="flex items-center justify-between border-b border-box-300 px-5 py-4">
+            <h2 class="text-base font-bold text-primary-700">روابط و درخواست‌ها</h2>
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full bg-box-secondary text-primary-500 transition hover:bg-box-tertiary active:scale-90"
+              aria-label="بستن"
+              @click="emit('close')"
+            >
+              <IconClose class="h-4 w-4" />
+            </button>
+          </div>
+
+          <!-- Tabs -->
+          <div class="flex gap-1.5 border-b border-box-300 bg-box-primary px-4 py-2.5">
+            <button
+              type="button"
+              class="flex-1 rounded-full py-2 text-xs font-semibold transition"
+              :class="activeTab === 'followers' ? 'bg-accent-500 text-white shadow-sm' : 'text-primary-400 hover:bg-box-secondary'"
+              @click="selectTab('followers')"
+            >
+              دنبال‌کننده ({{ followersCount.toLocaleString('fa-IR') }})
+            </button>
+            <button
+              type="button"
+              class="flex-1 rounded-full py-2 text-xs font-semibold transition"
+              :class="activeTab === 'following' ? 'bg-accent-500 text-white shadow-sm' : 'text-primary-400 hover:bg-box-secondary'"
+              @click="selectTab('following')"
+            >
+              دنبال‌شونده ({{ followingCount.toLocaleString('fa-IR') }})
+            </button>
+            <button
+              v-if="isOwner"
+              type="button"
+              class="flex-1 rounded-full py-2 text-xs font-semibold transition"
+              :class="activeTab === 'requests' ? 'bg-accent-500 text-white shadow-sm' : 'text-primary-400 hover:bg-box-secondary'"
+              @click="selectTab('requests')"
+            >
+              درخواست‌ها ({{ requestsCount.toLocaleString('fa-IR') }})
+            </button>
+          </div>
+
+          <!-- Body -->
+          <div class="flex-1 overflow-y-auto p-4">
+            <div v-if="loading" class="flex justify-center py-10">
+              <div class="h-8 w-8 animate-spin rounded-full border-4 border-box-300 border-t-accent-500"></div>
+            </div>
+
+            <ul v-else-if="items.length" class="flex flex-col gap-2">
+              <li
+                v-for="item in items"
+                :key="item.id"
+                class="flex items-center justify-between gap-2 rounded-2xl border border-box-300/60 bg-box-primary p-3"
+              >
+                <NuxtLink
+                  :to="`/users/${item.id}`"
+                  class="flex min-w-0 flex-1 items-center gap-3"
+                  @click="emit('close')"
+                >
+                  <img
+                    :src="item.avatar"
+                    alt=""
+                    class="h-11 w-11 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
+                  />
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-primary-700">{{ item.name }}</p>
+                    <p class="truncate text-xs text-primary-400" dir="ltr" style="text-align: right">
+                      @{{ item.username }}
+                    </p>
+                  </div>
+                </NuxtLink>
+
+                <!-- Requests tab actions -->
+                <div v-if="activeTab === 'requests'" class="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.id]"
+                    class="flex items-center gap-1 rounded-full bg-accent-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                    @click="onRespondRequest(item, true)"
+                  >
+                    <IconCheck class="h-3.5 w-3.5" />
+                    تایید
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.id]"
+                    class="rounded-full border border-box-300 bg-box-secondary px-3 py-1.5 text-xs font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                    @click="onRespondRequest(item, false)"
+                  >
+                    رد
+                  </button>
+                </div>
+
+                <!-- Followers / Following actions -->
+                <div v-else class="flex items-center gap-1.5">
+                  <button
+                    v-if="item.id !== currentUserId"
+                    type="button"
+                    :disabled="busyMap[item.id]"
+                    class="rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 disabled:opacity-50"
+                    :class="
+                      item.followStatus === 'accepted'
+                        ? 'border border-box-300 bg-box-secondary text-primary-500'
+                        : item.followStatus === 'pending'
+                          ? 'border border-accent-300 bg-accent-100/60 text-accent-700'
+                          : 'bg-black text-white hover:bg-neutral-800'
+                    "
+                    @click="onToggleFollowUser(item)"
+                  >
+                    {{
+                      item.followStatus === 'accepted'
+                        ? 'دنبال می‌کنید'
+                        : item.followStatus === 'pending'
+                          ? 'درخواست ارسال شد'
+                          : 'دنبال کردن'
+                    }}
+                  </button>
+                  <button
+                    v-if="isOwner && activeTab === 'followers'"
+                    type="button"
+                    :disabled="busyMap[item.id]"
+                    class="flex h-8 w-8 items-center justify-center rounded-full text-primary-400 transition hover:bg-box-secondary hover:text-red-500 active:scale-90"
+                    aria-label="حذف دنبال‌کننده"
+                    title="حذف دنبال‌کننده"
+                    @click="onRemoveFollower(item)"
+                  >
+                    <IconTrash class="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            </ul>
+
+            <p v-else class="py-10 text-center text-xs text-primary-400">
+              {{
+                activeTab === 'requests'
+                  ? 'درخواست دنبال کردن جدیدی وجود ندارد.'
+                  : activeTab === 'followers'
+                    ? 'هنوز دنبال‌کننده‌ای ثبت نشده است.'
+                    : 'هنوز کاربری را دنبال نمی‌کنید.'
+              }}
+            </p>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+  </ClientOnly>
+</template>

@@ -1,4 +1,5 @@
 using Chikado.Domain.Entities;
+using Chikado.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,6 +12,12 @@ public sealed class UserFollowConfiguration : IEntityTypeConfiguration<UserFollo
         builder.ToTable("user_follows");
         builder.HasKey(f => new { f.FollowerId, f.FolloweeId });
 
+        builder.Property(f => f.Status)
+            .HasConversion<string>()
+            .HasMaxLength(16)
+            .HasDefaultValue(FollowStatus.Pending)
+            .IsRequired();
+
         builder.HasOne(f => f.Follower)
             .WithMany(u => u.Following)
             .HasForeignKey(f => f.FollowerId)
@@ -21,6 +28,7 @@ public sealed class UserFollowConfiguration : IEntityTypeConfiguration<UserFollo
             .HasForeignKey(f => f.FolloweeId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasIndex(f => f.FolloweeId);
+        builder.HasIndex(f => new { f.FolloweeId, f.Status });
+        builder.HasIndex(f => new { f.FollowerId, f.Status });
     }
 }

@@ -5,7 +5,9 @@ public sealed record NotificationUserDto(
     string Name,
     string Username,
     string Avatar,
-    bool IsFollowing);
+    bool IsFollowing,
+    string FollowStatus = "none",
+    string IncomingFollowStatus = "none");
 
 public sealed record NotificationDto(
     Guid Id,

@@ -131,6 +131,7 @@ export function useAuth() {
       useState<unknown[]>('notifications_list', () => []).value = [];
       useState<boolean>('notifications_loaded', () => false).value = false;
       useState<boolean>('notifications_fetching', () => false).value = false;
+      useState<number>('notifications_last_fetched', () => 0).value = 0;
       useState<unknown[]>('contacts_list', () => []).value = [];
       useState<boolean>('contacts_loaded', () => false).value = false;
     }

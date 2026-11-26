@@ -22,6 +22,7 @@ public sealed class BirthdayReminderJob(ChikadoDbContext dbContext)
 
         var allFollows = await dbContext.UserFollows
             .AsNoTracking()
+            .Where(f => f.Status == FollowStatus.Accepted)
             .Select(f => new { f.FollowerId, f.FolloweeId })
             .ToListAsync(cancellationToken);
 
