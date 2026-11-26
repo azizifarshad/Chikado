@@ -1,12 +1,17 @@
 import type { Contact, ProfileUser } from '~~/shared/types';
 
 export function useContacts() {
+  const config = useRuntimeConfig();
+  const apiBase = config.public.apiBase;
+
   const contacts = useState<Contact[]>('contacts_list', () => []);
   const isLoaded = useState<boolean>('contacts_loaded', () => false);
 
   async function fetchContacts(): Promise<Contact[]> {
     try {
-      const data = await $fetch<Contact[]>('/api/contacts');
+      const data = await $fetch<Contact[]>(`${apiBase}/api/v1/contacts`, {
+        credentials: 'include',
+      });
       contacts.value = data;
       isLoaded.value = true;
       return data;
@@ -21,9 +26,10 @@ export function useContacts() {
   async function addContact(u: ProfileUser): Promise<void> {
     if (isContact(u.id)) return;
     try {
-      const created = await $fetch<Contact>('/api/contacts', {
+      const created = await $fetch<Contact>(`${apiBase}/api/v1/contacts`, {
         method: 'POST',
         body: { userId: u.id },
+        credentials: 'include',
       });
       contacts.value.unshift(created);
     } catch {
@@ -33,9 +39,10 @@ export function useContacts() {
 
   async function updateContact(id: string, patch: { name: string }): Promise<void> {
     try {
-      const updated = await $fetch<Contact>(`/api/contacts/${id}`, {
+      const updated = await $fetch<Contact>(`${apiBase}/api/v1/contacts/${id}`, {
         method: 'PATCH',
         body: patch,
+        credentials: 'include',
       });
       const index = contacts.value.findIndex((c) => c.id === id);
       if (index !== -1) {
@@ -48,8 +55,9 @@ export function useContacts() {
 
   async function removeContact(id: string): Promise<void> {
     try {
-      await $fetch(`/api/contacts/${id}`, {
+      await $fetch(`${apiBase}/api/v1/contacts/${id}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
       contacts.value = contacts.value.filter((c) => c.id !== id);
     } catch {

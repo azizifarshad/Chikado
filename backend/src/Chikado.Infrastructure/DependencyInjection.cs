@@ -1,9 +1,16 @@
 using Chikado.Application.Auth.Interfaces;
+using Chikado.Application.Calendar.Interfaces;
+using Chikado.Application.Contacts.Interfaces;
+using Chikado.Application.Notifications.Interfaces;
 using Chikado.Application.Storage;
 using Chikado.Application.Users.Interfaces;
 using Chikado.Application.Wishlists.Interfaces;
 using Chikado.Infrastructure.Auth;
 using Chikado.Infrastructure.Auth.Options;
+using Chikado.Infrastructure.Calendar;
+using Chikado.Infrastructure.Contacts;
+using Chikado.Infrastructure.Jobs;
+using Chikado.Infrastructure.Notifications;
 using Chikado.Infrastructure.Persistence;
 using Chikado.Infrastructure.Storage;
 using Chikado.Infrastructure.Users;
@@ -46,6 +53,10 @@ public static class DependencyInjection
         services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
         services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddScoped<IWishlistService, WishlistService>();
+        services.AddScoped<ICalendarService, CalendarService>();
+        services.AddScoped<IContactService, ContactService>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<BirthdayReminderJob>();
 
         var smsProvider = configuration.GetValue<string>($"{SmsOptions.SectionName}:Provider");
         if (string.Equals(smsProvider, "Melipayamak", StringComparison.OrdinalIgnoreCase))

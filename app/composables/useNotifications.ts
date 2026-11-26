@@ -3,12 +3,17 @@ import type { NotificationItem, NotificationType } from '~~/shared/types';
 export type { NotificationType };
 
 export function useNotifications() {
+  const config = useRuntimeConfig();
+  const apiBase = config.public.apiBase;
+
   const notifications = useState<NotificationItem[]>('notifications_list', () => []);
   const isLoaded = useState<boolean>('notifications_loaded', () => false);
 
   async function fetchNotifications(): Promise<NotificationItem[]> {
     try {
-      const data = await $fetch<NotificationItem[]>('/api/notifications');
+      const data = await $fetch<NotificationItem[]>(`${apiBase}/api/v1/notifications`, {
+        credentials: 'include',
+      });
       notifications.value = data;
       isLoaded.value = true;
       return data;
@@ -17,7 +22,6 @@ export function useNotifications() {
     }
   }
 
-  // Auto-fetch if not loaded yet on client side
   if (import.meta.client && !isLoaded.value) {
     void fetchNotifications();
   }
@@ -31,9 +35,12 @@ export function useNotifications() {
     if (item && !item.isRead) {
       item.isRead = true;
       try {
-        await $fetch(`/api/notifications/${id}/read`, { method: 'PATCH' });
+        await $fetch(`${apiBase}/api/v1/notifications/${id}/read`, {
+          method: 'PATCH',
+          credentials: 'include',
+        });
       } catch {
-        // Revert on failure
+        item.isRead = false;
       }
     }
   }
@@ -43,27 +50,38 @@ export function useNotifications() {
       n.isRead = true;
     });
     try {
-      await $fetch('/api/notifications/mark-all-read', { method: 'POST' });
+      await $fetch(`${apiBase}/api/v1/notifications/mark-all-read`, {
+        method: 'POST',
+        credentials: 'include',
+      });
     } catch {
       // Handle error gracefully
     }
   }
 
   async function removeNotification(id: string): Promise<void> {
+    const prev = [...notifications.value];
     notifications.value = notifications.value.filter((n) => n.id !== id);
     try {
-      await $fetch(`/api/notifications/${id}`, { method: 'DELETE' });
+      await $fetch(`${apiBase}/api/v1/notifications/${id}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
     } catch {
-      // Handle error gracefully
+      notifications.value = prev;
     }
   }
 
   async function clearAll(): Promise<void> {
+    const prev = [...notifications.value];
     notifications.value = [];
     try {
-      await $fetch('/api/notifications', { method: 'DELETE' });
+      await $fetch(`${apiBase}/api/v1/notifications`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
     } catch {
-      // Handle error gracefully
+      notifications.value = prev;
     }
   }
 
@@ -73,7 +91,10 @@ export function useNotifications() {
         n.user.isFollowing = !n.user.isFollowing;
       }
     });
-    void $fetch(`/api/users/${userId}/follow`, { method: 'POST' }).catch(() => {
+    void $fetch(`${apiBase}/api/v1/users/${userId}/follow`, {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => {
       // Handle error gracefully
     });
   }

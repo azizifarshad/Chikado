@@ -4,7 +4,10 @@ using Chikado.Api.Endpoints;
 using Chikado.Api.Middleware;
 using Chikado.Infrastructure;
 using Chikado.Infrastructure.Auth.Options;
+using Chikado.Infrastructure.Jobs;
 using Chikado.Infrastructure.Storage;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -84,6 +87,15 @@ var postgresConnection = builder.Configuration.GetConnectionString("Postgres");
 if (!string.IsNullOrWhiteSpace(postgresConnection))
 {
     healthChecks.AddNpgSql(postgresConnection, name: "postgresql", tags: ["ready"]);
+
+    if (!builder.Environment.IsEnvironment("Testing"))
+    {
+        builder.Services.AddHangfire(config =>
+            config.UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings()
+                .UsePostgreSqlStorage(c => c.UseNpgsqlConnection(postgresConnection)));
+        builder.Services.AddHangfireServer();
+    }
 }
 
 var redisConnection = builder.Configuration.GetConnectionString("Redis");
@@ -111,6 +123,15 @@ app.UseStaticFiles(new StaticFileOptions
 app.MapAuthEndpoints();
 app.MapProfileAndUsersEndpoints();
 app.MapWishlistEndpoints();
+app.MapCalendarContactsNotificationsEndpoints();
+
+if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(postgresConnection))
+{
+    RecurringJob.AddOrUpdate<BirthdayReminderJob>(
+        "daily-birthday-reminders",
+        job => job.ExecuteAsync(null, CancellationToken.None),
+        Cron.Daily);
+}
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
