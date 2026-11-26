@@ -2,7 +2,6 @@
 import type { ProfileUser, WishlistData } from '~~/shared/types';
 
 const route = useRoute();
-const config = useRuntimeConfig();
 const { currentUserId, setFollow } = useUsers();
 const goBack = useGoBack('/contacts');
 
@@ -16,7 +15,7 @@ if (isSelf.value) {
 
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { data: user, error: userError } = await useFetch<ProfileUser>(
-  `${config.public.apiBase}/api/v1/users/${id}`,
+  `/api/v1/users/${id}`,
   { credentials: 'include', headers }
 );
 if (!isSelf.value && (userError.value || !user.value)) {
@@ -27,7 +26,10 @@ if (!isSelf.value && (userError.value || !user.value)) {
   });
 }
 
-const { data: wishlistData } = await useFetch<WishlistData>(`/api/users/${id}/wishlist`);
+const { data: wishlistData } = await useFetch<WishlistData>(`/api/v1/users/${id}/wishlist`, {
+  credentials: 'include',
+  headers,
+});
 
 // فقط ۴ کادوی اول برای پیش‌نمایش
 const preview = computed(() =>

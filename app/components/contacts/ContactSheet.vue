@@ -21,9 +21,10 @@ watch(
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      v-if="contact"
+  <ClientOnly>
+    <Teleport to="body">
+      <div
+        v-if="contact"
       class="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4 backdrop-blur-sm"
       @click.self="emit('close')"
     >
@@ -93,4 +94,5 @@ watch(
       </div>
     </div>
   </Teleport>
+</ClientOnly>
 </template>

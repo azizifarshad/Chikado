@@ -2,7 +2,6 @@
 import type { WishlistItemDetailResponse } from '~~/shared/types';
 
 const route = useRoute();
-const config = useRuntimeConfig();
 const auth = useAuth();
 const goBack = useGoBack('/profile/wishlist');
 const itemId = String(route.params.itemId);
@@ -14,7 +13,7 @@ if (!auth.user.value) {
 const ownerId = auth.user.value?.id;
 
 const { data: res, error } = await useFetch<WishlistItemDetailResponse>(
-  () => `${config.public.apiBase}/api/v1/users/${ownerId}/wishlist/${itemId}`,
+  () => `/api/v1/users/${ownerId}/wishlist/${itemId}`,
   { credentials: 'include', headers, immediate: Boolean(ownerId) }
 );
 

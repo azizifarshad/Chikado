@@ -99,7 +99,7 @@ async function handleAddItem() {
       return;
     }
 
-    await addItem(ownerId, {
+    const created = await addItem(ownerId, {
       title: title.value.trim(),
       link: link.value.trim() || undefined,
       note: note.value.trim() || undefined,
@@ -107,6 +107,12 @@ async function handleAddItem() {
       image: uploadedImageUrl,
     });
 
+    if (!created) {
+      errorMessage.value = 'ثبت کادو با خطا مواجه شد.';
+      return;
+    }
+
+    await refreshNuxtData();
     notify.success('کادو با موفقیت به ویش‌لیست اضافه شد');
     emit('close');
   } catch {

@@ -3,6 +3,7 @@ export interface AuthUser {
   username: string;
   phoneNumber: string;
   name: string;
+  avatar: string;
   birthDate: string;
   role: string;
   isPhoneVerified: boolean;
@@ -15,23 +16,23 @@ export interface AuthApiResponse {
 }
 
 export function useAuth() {
-  const config = useRuntimeConfig();
-  const apiBase = config.public.apiBase;
-
   const user = useState<AuthUser | null>('auth_user', () => null);
+  const checked = useState<boolean>('auth_checked', () => false);
   const isAuthenticated = computed(() => user.value !== null);
 
   async function fetchMe(): Promise<AuthUser | null> {
     try {
       const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-      const me = await $fetch<AuthUser>(`${apiBase}/api/v1/auth/me`, {
+      const me = await $fetch<AuthUser>('/api/v1/auth/me', {
         credentials: 'include',
         headers,
       });
       user.value = me;
+      checked.value = true;
       return me;
     } catch {
       user.value = null;
+      checked.value = true;
       return null;
     }
   }
@@ -43,7 +44,7 @@ export function useAuth() {
     birthDate: string;
     name?: string;
   }): Promise<AuthApiResponse> {
-    return await $fetch<AuthApiResponse>(`${apiBase}/api/v1/auth/register`, {
+    return await $fetch<AuthApiResponse>('/api/v1/auth/register', {
       method: 'POST',
       body: payload,
       credentials: 'include',
@@ -54,19 +55,20 @@ export function useAuth() {
     phoneNumber: string;
     code: string;
   }): Promise<AuthApiResponse> {
-    const res = await $fetch<AuthApiResponse>(`${apiBase}/api/v1/auth/verify-otp`, {
+    const res = await $fetch<AuthApiResponse>('/api/v1/auth/verify-otp', {
       method: 'POST',
       body: payload,
       credentials: 'include',
     });
     if (res.success && res.user) {
       user.value = res.user;
+      checked.value = true;
     }
     return res;
   }
 
   async function sendOtp(phoneNumber: string, purpose: 0 | 1 | 2): Promise<AuthApiResponse> {
-    return await $fetch<AuthApiResponse>(`${apiBase}/api/v1/auth/send-otp`, {
+    return await $fetch<AuthApiResponse>('/api/v1/auth/send-otp', {
       method: 'POST',
       body: { phoneNumber, purpose },
       credentials: 'include',
@@ -77,13 +79,14 @@ export function useAuth() {
     identifier: string;
     password: string;
   }): Promise<AuthApiResponse> {
-    const res = await $fetch<AuthApiResponse>(`${apiBase}/api/v1/auth/login`, {
+    const res = await $fetch<AuthApiResponse>('/api/v1/auth/login', {
       method: 'POST',
       body: payload,
       credentials: 'include',
     });
     if (res.success && res.user) {
       user.value = res.user;
+      checked.value = true;
     }
     return res;
   }
@@ -92,13 +95,14 @@ export function useAuth() {
     phoneNumber: string;
     code: string;
   }): Promise<AuthApiResponse> {
-    const res = await $fetch<AuthApiResponse>(`${apiBase}/api/v1/auth/login-otp`, {
+    const res = await $fetch<AuthApiResponse>('/api/v1/auth/login-otp', {
       method: 'POST',
       body: payload,
       credentials: 'include',
     });
     if (res.success && res.user) {
       user.value = res.user;
+      checked.value = true;
     }
     return res;
   }
@@ -108,7 +112,7 @@ export function useAuth() {
     code: string;
     newPassword: string;
   }): Promise<AuthApiResponse> {
-    return await $fetch<AuthApiResponse>(`${apiBase}/api/v1/auth/reset-password`, {
+    return await $fetch<AuthApiResponse>('/api/v1/auth/reset-password', {
       method: 'POST',
       body: payload,
       credentials: 'include',
@@ -117,17 +121,24 @@ export function useAuth() {
 
   async function logout(): Promise<void> {
     try {
-      await $fetch(`${apiBase}/api/v1/auth/logout`, {
+      await $fetch('/api/v1/auth/logout', {
         method: 'POST',
         credentials: 'include',
       });
     } finally {
       user.value = null;
+      checked.value = true;
+      useState<unknown[]>('notifications_list', () => []).value = [];
+      useState<boolean>('notifications_loaded', () => false).value = false;
+      useState<boolean>('notifications_fetching', () => false).value = false;
+      useState<unknown[]>('contacts_list', () => []).value = [];
+      useState<boolean>('contacts_loaded', () => false).value = false;
     }
   }
 
   return {
     user,
+    checked,
     isAuthenticated,
     fetchMe,
     register,

@@ -4,11 +4,11 @@ import IconCalendar from '~icons/mdi/calendar-blank-outline';
 import IconPlus from '~icons/mdi/plus';
 
 const route = useRoute();
+const auth = useAuth();
 
 const isAddModalOpen = ref(false);
 
-// TODO: آواتار کاربر لاگین‌شده را از auth store بگیرید
-const myAvatar = '/images/avatar-placeholder.jpg';
+const myAvatar = computed(() => auth.user.value?.avatar || '/images/avatar-placeholder.jpg');
 
 // ترتیب در RTL از راست به چپ: پروفایل، مخاطبین، تقویم (مثل طرح)
 // match: مسیرهایی که این تب را فعال نگه می‌دارند

@@ -1,33 +1,39 @@
-import pkg from 'vue-toastification';
-import type { TYPE as ToastType } from 'vue-toastification';
+import type { TYPE as ToastType, useToast } from 'vue-toastification';
 
-const { useToast, TYPE } = pkg;
+type ToastClient = ReturnType<typeof useToast>;
 
 export function useNotify() {
-  const toast = useToast();
+  const getToast = (): ToastClient | null => {
+    if (!import.meta.client) {
+      return null;
+    }
+
+    const nuxtApp = useNuxtApp();
+    return (nuxtApp.$toast as ToastClient | undefined) ?? null;
+  };
 
   const success = (message: string, options?: Record<string, unknown>): void => {
-    toast.success(message, options);
+    getToast()?.success(message, options);
   };
 
   const error = (message: string, options?: Record<string, unknown>): void => {
-    toast.error(message, options);
+    getToast()?.error(message, options);
   };
 
   const warning = (message: string, options?: Record<string, unknown>): void => {
-    toast.warning(message, options);
+    getToast()?.warning(message, options);
   };
 
   const info = (message: string, options?: Record<string, unknown>): void => {
-    toast.info(message, options);
+    getToast()?.info(message, options);
   };
 
   const show = (
     message: string,
-    type: ToastType = TYPE.DEFAULT,
+    type: ToastType = 'default' as ToastType,
     options?: Record<string, unknown>
   ): void => {
-    toast(message, {
+    getToast()?.(message, {
       type,
       ...options,
     });

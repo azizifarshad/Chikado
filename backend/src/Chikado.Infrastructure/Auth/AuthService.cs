@@ -304,6 +304,7 @@ public sealed class AuthService(
         user.Username,
         user.PhoneNumber,
         user.Name,
+        user.AvatarUrl ?? "/images/avatar-placeholder.jpg",
         user.BirthDate,
         user.Role.ToString(),
         user.IsPhoneVerified);

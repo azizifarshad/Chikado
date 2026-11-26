@@ -2,13 +2,11 @@
 import IconChevronRight from '~icons/mdi/chevron-right';
 import type { ProfileResponse } from '~~/shared/types';
 
-const config = useRuntimeConfig();
-const apiBase = config.public.apiBase;
 const goBack = useGoBack('/');
 const notify = useNotify();
 
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: profile } = await useFetch<ProfileResponse>(`${apiBase}/api/v1/profile`, {
+const { data: profile } = await useFetch<ProfileResponse>('/api/v1/profile', {
   credentials: 'include',
   headers,
 });
@@ -22,7 +20,7 @@ async function handleSave() {
   if (isSaving.value) return;
   isSaving.value = true;
   try {
-    await $fetch(`${apiBase}/api/v1/profile`, {
+    await $fetch('/api/v1/profile', {
       method: 'PATCH',
       body: {
         name: name.value,
@@ -31,6 +29,7 @@ async function handleSave() {
       },
       credentials: 'include',
     });
+    await useAuth().fetchMe();
     notify.success('پروفایل با موفقیت به‌روزرسانی شد');
     await navigateTo('/', { replace: true });
   } catch {
@@ -49,11 +48,13 @@ async function handleUpload(type: 'avatar' | 'cover', event: Event) {
   formData.append('file', file);
 
   try {
-    await $fetch(`${apiBase}/api/v1/profile/${type}`, {
+    await $fetch(`/api/v1/profile/${type}`, {
       method: 'POST',
       body: formData,
       credentials: 'include',
     });
+    await useAuth().fetchMe();
+    await refreshNuxtData();
     notify.success(type === 'avatar' ? 'تصویر پروفایل تغییر یافت' : 'تصویر کاور تغییر یافت');
   } catch {
     notify.error('آپلود تصویر ناموفق بود');

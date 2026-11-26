@@ -6,6 +6,12 @@ import { useNotifications } from '~/composables/useNotifications'
 
 const { isDark, toggleTheme } = useTheme()
 const { unreadCount } = useNotifications()
+const auth = useAuth()
+
+async function handleLogout() {
+  await auth.logout()
+  await navigateTo('/login', { replace: true })
+}
 </script>
 
 <template>
@@ -97,7 +103,20 @@ const { unreadCount } = useNotifications()
             />
           </button>
 
+          <template v-if="auth.isAuthenticated.value">
+            <span class="hidden sm:inline text-xs font-medium text-primary-500">
+              {{ auth.user.value?.name }}
+            </span>
+            <button
+              type="button"
+              class="rounded-xl border border-box-300 bg-box-secondary px-3.5 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"
+              @click="handleLogout"
+            >
+              خروج
+            </button>
+          </template>
           <NuxtLink
+            v-else
             to="/login"
             class="rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-accent-600 hover:opacity-95 active:scale-95"
           >

@@ -5,16 +5,16 @@ import IconPlus from '~icons/mdi/plus';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconTrash from '~icons/mdi/trash-can-outline';
 import IconCheck from '~icons/mdi/check';
+import ContactSheet from '~/components/contacts/ContactSheet.vue';
 import type { Contact, ProfileUser } from '~~/shared/types';
 
-const config = useRuntimeConfig();
 const { contacts, isContact, addContact, updateContact, removeContact, fetchContacts } =
   useContacts();
 const { searchUsers, currentUserId } = useUsers();
 
 // Server-side hydration for contacts
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: initialContacts } = await useFetch<Contact[]>(`${config.public.apiBase}/api/v1/contacts`, {
+const { data: initialContacts } = await useFetch<Contact[]>('/api/v1/contacts', {
   credentials: 'include',
   headers,
 });

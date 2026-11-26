@@ -34,10 +34,8 @@ import {
 /* Data                                                                       */
 /* -------------------------------------------------------------------------- */
 
-const config = useRuntimeConfig()
-const apiBase = config.public.apiBase
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
-const { data: eventsData, refresh: refreshEvents } = await useFetch<CalendarEvent[]>(`${apiBase}/api/v1/calendar/events`, {
+const { data: eventsData, refresh: refreshEvents } = await useFetch<CalendarEvent[]>('/api/v1/calendar/events', {
   credentials: 'include',
   headers,
 })
@@ -249,7 +247,7 @@ async function saveEvent() {
 
   if (editingId.value !== null) {
     const id = editingId.value
-    await $fetch(`${apiBase}/api/v1/calendar/events/${id}`, {
+    await $fetch(`/api/v1/calendar/events/${id}`, {
       method: 'PUT',
       body: {
         title,
@@ -262,7 +260,7 @@ async function saveEvent() {
       credentials: 'include',
     })
   } else {
-    await $fetch(`${apiBase}/api/v1/calendar/events`, {
+    await $fetch('/api/v1/calendar/events', {
       method: 'POST',
       body: {
         title,
@@ -311,7 +309,7 @@ function finishDelete() {
 async function deleteAll() {
   const target = deleteTarget.value
   if (!target) return
-  await $fetch(`${apiBase}/api/v1/calendar/events/${target.event.id}`, {
+  await $fetch(`/api/v1/calendar/events/${target.event.id}`, {
     method: 'DELETE',
     credentials: 'include',
   })
@@ -322,7 +320,7 @@ async function deleteAll() {
 async function deleteThisYear() {
   const target = deleteTarget.value
   if (!target) return
-  await $fetch(`${apiBase}/api/v1/calendar/events/${target.event.id}`, {
+  await $fetch(`/api/v1/calendar/events/${target.event.id}`, {
     method: 'DELETE',
     query: { year: target.jy },
     credentials: 'include',

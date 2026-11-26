@@ -2,7 +2,6 @@
 import type { WishlistEntry, WishlistItemDetailResponse } from '~~/shared/types';
 
 const route = useRoute();
-const config = useRuntimeConfig();
 const { currentUserId } = useUsers();
 const { setReserve, setFavorite } = useWishlist();
 
@@ -16,7 +15,7 @@ if (currentUserId.value && id === currentUserId.value) {
 
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { data: res, error } = await useFetch<WishlistItemDetailResponse>(
-  `${config.public.apiBase}/api/v1/users/${id}/wishlist/${itemId}`,
+  `/api/v1/users/${id}/wishlist/${itemId}`,
   { credentials: 'include', headers }
 );
 

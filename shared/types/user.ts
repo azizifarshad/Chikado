@@ -1,11 +1,11 @@
 export interface WishlistItem {
-  id: number;
+  id: string;
   image: string;
   alt: string;
 }
 
 export interface ReservedItem {
-  id: number;
+  id: string;
   image: string;
   alt: string;
   title: string;

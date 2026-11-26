@@ -6,7 +6,7 @@ export interface WishlistReserver {
 }
 
 export interface WishlistEntry {
-  id: number;
+  id: string;
   title: string;
   price: number;
   brand?: string;

@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { WishlistData } from '~~/shared/types';
 
-const config = useRuntimeConfig();
 const auth = useAuth();
 const goBack = useGoBack('/profile');
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
@@ -12,7 +11,7 @@ if (!auth.user.value) {
 const ownerId = auth.user.value?.id;
 
 const { data, error } = await useFetch<WishlistData>(
-  () => `${config.public.apiBase}/api/v1/users/${ownerId}/wishlist`,
+  () => `/api/v1/users/${ownerId}/wishlist`,
   { credentials: 'include', headers, immediate: Boolean(ownerId) }
 );
 if (error.value || !data.value) {

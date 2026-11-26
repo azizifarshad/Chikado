@@ -9,7 +9,7 @@ export interface NotificationUser {
 }
 
 export interface NotificationGift {
-  id: number;
+  id: string;
   title: string;
   image: string;
 }

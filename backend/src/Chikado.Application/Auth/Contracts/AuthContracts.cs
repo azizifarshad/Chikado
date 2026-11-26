@@ -40,6 +40,7 @@ public sealed record AuthUserDto(
     string Username,
     string PhoneNumber,
     string Name,
+    string Avatar,
     DateOnly BirthDate,
     string Role,
     bool IsPhoneVerified);

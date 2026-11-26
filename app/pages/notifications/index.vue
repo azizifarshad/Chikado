@@ -22,10 +22,9 @@ const {
 } = useNotifications();
 
 // Hydrate from server API
-const config = useRuntimeConfig();
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 const { data: initialNotifications } = await useFetch<NotificationItem[]>(
-  `${config.public.apiBase}/api/v1/notifications`,
+  '/api/v1/notifications',
   { credentials: 'include', headers }
 );
 if (initialNotifications.value && notifications.value.length === 0) {

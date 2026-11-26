@@ -6,14 +6,11 @@ import type {
 } from '~~/shared/types';
 
 export function useWishlist() {
-  const config = useRuntimeConfig();
-  const apiBase = config.public.apiBase;
-
   async function uploadImage(file: File): Promise<string | null> {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await $fetch<{ url: string }>(`${apiBase}/api/v1/wishlist/upload-image`, {
+      const res = await $fetch<{ url: string }>('/api/v1/wishlist/upload-image', {
         method: 'POST',
         body: formData,
         credentials: 'include',
@@ -26,7 +23,7 @@ export function useWishlist() {
 
   async function getWishlist(userId: string): Promise<WishlistData | null> {
     try {
-      return await $fetch<WishlistData>(`${apiBase}/api/v1/users/${userId}/wishlist`, {
+      return await $fetch<WishlistData>(`/api/v1/users/${userId}/wishlist`, {
         credentials: 'include',
       });
     } catch {
@@ -40,7 +37,7 @@ export function useWishlist() {
   ): Promise<WishlistItemDetailResponse | null> {
     try {
       return await $fetch<WishlistItemDetailResponse>(
-        `${apiBase}/api/v1/users/${userId}/wishlist/${itemId}`,
+        `/api/v1/users/${userId}/wishlist/${itemId}`,
         { credentials: 'include' }
       );
     } catch {
@@ -53,7 +50,7 @@ export function useWishlist() {
     item: CreateWishlistItemInput
   ): Promise<WishlistEntry | null> {
     try {
-      return await $fetch<WishlistEntry>(`${apiBase}/api/v1/users/${userId}/wishlist`, {
+      return await $fetch<WishlistEntry>(`/api/v1/users/${userId}/wishlist`, {
         method: 'POST',
         body: item,
         credentials: 'include',
@@ -69,7 +66,7 @@ export function useWishlist() {
     reserve: boolean
   ): Promise<boolean> {
     try {
-      await $fetch(`${apiBase}/api/v1/users/${userId}/wishlist/${itemId}/reserve`, {
+      await $fetch(`/api/v1/users/${userId}/wishlist/${itemId}/reserve`, {
         method: 'POST',
         body: { reserve },
         credentials: 'include',
@@ -86,7 +83,7 @@ export function useWishlist() {
     fav: boolean
   ): Promise<boolean> {
     try {
-      await $fetch(`${apiBase}/api/v1/users/${userId}/wishlist/${itemId}/favorite`, {
+      await $fetch(`/api/v1/users/${userId}/wishlist/${itemId}/favorite`, {
         method: 'POST',
         body: { fav },
         credentials: 'include',
