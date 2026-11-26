@@ -4,9 +4,12 @@ using Chikado.Api.Endpoints;
 using Chikado.Api.Middleware;
 using Chikado.Infrastructure;
 using Chikado.Infrastructure.Auth.Options;
+using Chikado.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 
@@ -97,7 +100,16 @@ app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
+var storageOptions = app.Services.GetRequiredService<IOptions<StorageOptions>>().Value;
+Directory.CreateDirectory(storageOptions.LocalPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(storageOptions.LocalPath),
+    RequestPath = "/uploads"
+});
+
 app.MapAuthEndpoints();
+app.MapProfileAndUsersEndpoints();
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

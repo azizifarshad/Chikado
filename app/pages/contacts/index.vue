@@ -47,7 +47,7 @@ watch(query, (q) => {
     const res = await searchUsers(q);
     // جواب قدیمی را نادیده بگیر
     if (q === query.value) {
-      remoteResults.value = res.filter((u) => u.id !== currentUserId);
+      remoteResults.value = res.filter((u) => u.id !== currentUserId.value);
       searching.value = false;
     }
   }, 300);

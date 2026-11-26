@@ -1,7 +1,15 @@
 <script lang="ts" setup>
 import type { ProfileResponse } from '~~/shared/types';
 
-const { data: profile, status, error, refresh } = await useFetch<ProfileResponse>('/api/profile');
+const config = useRuntimeConfig();
+const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
+const { data: profile, status, error, refresh } = await useFetch<ProfileResponse>(
+  `${config.public.apiBase}/api/v1/profile`,
+  {
+    credentials: 'include',
+    headers,
+  }
+);
 
 function handleEditProfile() {
   navigateTo('/profile/edit');

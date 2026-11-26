@@ -1,7 +1,11 @@
 using Chikado.Application.Auth.Interfaces;
+using Chikado.Application.Storage;
+using Chikado.Application.Users.Interfaces;
 using Chikado.Infrastructure.Auth;
 using Chikado.Infrastructure.Auth.Options;
 using Chikado.Infrastructure.Persistence;
+using Chikado.Infrastructure.Storage;
+using Chikado.Infrastructure.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +28,7 @@ public static class DependencyInjection
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
 
         var redisConnection = configuration.GetConnectionString("Redis");
         services.AddSingleton<IConnectionMultiplexer>(_ =>
@@ -36,6 +41,8 @@ public static class DependencyInjection
         services.AddScoped<IOtpService, RedisOtpService>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
+        services.AddScoped<IUserProfileService, UserProfileService>();
 
         var smsProvider = configuration.GetValue<string>($"{SmsOptions.SectionName}:Provider");
         if (string.Equals(smsProvider, "Melipayamak", StringComparison.OrdinalIgnoreCase))

@@ -1,12 +1,17 @@
 import type { ProfileUser } from '~~/shared/types';
 
-const CURRENT_USER_ID = 'me';
-
 export function useUsers() {
+  const config = useRuntimeConfig();
+  const apiBase = config.public.apiBase;
+  const auth = useAuth();
+
+  const currentUserId = computed(() => auth.user.value?.id ?? '');
+
   async function getUser(id: string): Promise<ProfileUser | null> {
     try {
-      const user = await $fetch<ProfileUser>(`/api/users/${id}`);
-      return user;
+      return await $fetch<ProfileUser>(`${apiBase}/api/v1/users/${id}`, {
+        credentials: 'include',
+      });
     } catch {
       return null;
     }
@@ -16,25 +21,32 @@ export function useUsers() {
     const s = q.trim().toLowerCase().replace(/^@/, '');
     if (!s) return [];
     try {
-      const users = await $fetch<ProfileUser[]>('/api/users/search', {
+      return await $fetch<ProfileUser[]>(`${apiBase}/api/v1/users/search`, {
         query: { q: s },
+        credentials: 'include',
       });
-      return users;
     } catch {
       return [];
     }
   }
 
-  async function setFollow(id: string, follow: boolean): Promise<{ isFollowing: boolean; followers: number } | null> {
+  async function setFollow(
+    id: string,
+    follow: boolean
+  ): Promise<{ isFollowing: boolean; isMutualFollow: boolean; followers: number } | null> {
     try {
-      const res = await $fetch<{ isFollowing: boolean; followers: number }>(`/api/users/${id}/follow`, {
-        method: 'POST',
-      });
-      return res;
+      return await $fetch<{ isFollowing: boolean; isMutualFollow: boolean; followers: number }>(
+        `${apiBase}/api/v1/users/${id}/follow`,
+        {
+          method: 'POST',
+          body: { follow },
+          credentials: 'include',
+        }
+      );
     } catch {
       return null;
     }
   }
 
-  return { currentUserId: CURRENT_USER_ID, getUser, searchUsers, setFollow };
+  return { currentUserId, getUser, searchUsers, setFollow };
 }

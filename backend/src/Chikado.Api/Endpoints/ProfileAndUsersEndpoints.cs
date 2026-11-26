@@ -1,0 +1,154 @@
+using System.Security.Claims;
+using Chikado.Application.Users.Contracts;
+using Chikado.Application.Users.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Chikado.Api.Endpoints;
+
+public static class ProfileAndUsersEndpoints
+{
+    public static IEndpointRouteBuilder MapProfileAndUsersEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var profileGroup = endpoints.MapGroup("/api/v1/profile")
+            .WithTags("Profile")
+            .RequireAuthorization();
+
+        profileGroup.MapGet("/", async (
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var profile = await profileService.GetMyProfileAsync(userId, ct);
+            return profile is null ? Results.NotFound() : Results.Ok(profile);
+        });
+
+        profileGroup.MapPatch("/", async (
+            [FromBody] UpdateProfileRequest request,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var updated = await profileService.UpdateMyProfileAsync(userId, request, ct);
+            return updated is null ? Results.NotFound() : Results.Ok(updated);
+        });
+
+        profileGroup.MapPost("/avatar", async (
+            IFormFile file,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var url = await profileService.UpdateAvatarAsync(userId, stream, file.FileName, file.ContentType, ct);
+                return url is null ? Results.NotFound() : Results.Ok(new { url });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { success = false, message = ex.Message });
+            }
+        }).DisableAntiforgery();
+
+        profileGroup.MapPost("/cover", async (
+            IFormFile file,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                await using var stream = file.OpenReadStream();
+                var url = await profileService.UpdateCoverAsync(userId, stream, file.FileName, file.ContentType, ct);
+                return url is null ? Results.NotFound() : Results.Ok(new { url });
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { success = false, message = ex.Message });
+            }
+        }).DisableAntiforgery();
+
+        var usersGroup = endpoints.MapGroup("/api/v1/users").WithTags("Users");
+
+        usersGroup.MapGet("/search", async (
+            [FromQuery] string? q,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            Guid? requesterId = TryGetUserId(principal, out var id) ? id : null;
+            var users = await profileService.SearchUsersAsync(q ?? string.Empty, requesterId, ct);
+            return Results.Ok(users);
+        });
+
+        usersGroup.MapGet("/{id:guid}", async (
+            Guid id,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            Guid? requesterId = TryGetUserId(principal, out var reqId) ? reqId : null;
+            var user = await profileService.GetUserByIdAsync(id, requesterId, ct);
+            return user is null ? Results.NotFound() : Results.Ok(user);
+        });
+
+        usersGroup.MapPost("/{id:guid}/follow", async (
+            Guid id,
+            [FromBody] FollowRequest? request,
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, result) = await profileService.SetFollowAsync(
+                requesterId,
+                id,
+                request?.Follow,
+                ct);
+
+            if (!succeeded)
+            {
+                return statusCode switch
+                {
+                    400 => Results.BadRequest(new { success = false, message }),
+                    404 => Results.NotFound(new { success = false, message }),
+                    _ => Results.Json(new { success = false, message }, statusCode: statusCode)
+                };
+            }
+
+            return Results.Ok(result);
+        }).RequireAuthorization();
+
+        return endpoints;
+    }
+
+    internal static bool TryGetUserId(ClaimsPrincipal principal, out Guid userId)
+    {
+        var sub = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(sub, out userId);
+    }
+}

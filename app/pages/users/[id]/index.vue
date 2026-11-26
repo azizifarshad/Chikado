@@ -2,19 +2,24 @@
 import type { ProfileUser, WishlistData } from '~~/shared/types';
 
 const route = useRoute();
+const config = useRuntimeConfig();
 const { currentUserId, setFollow } = useUsers();
 const goBack = useGoBack('/contacts');
 
 const id = route.params.id as string;
-const isSelf = id === currentUserId;
+const isSelf = computed(() => !!currentUserId.value && id === currentUserId.value);
 
 // آیدی خودم → صفحه پروفایل خودم
-if (isSelf) {
+if (isSelf.value) {
   await navigateTo('/', { replace: true });
 }
 
-const { data: user, error: userError } = await useFetch<ProfileUser>(`/api/users/${id}`);
-if (!isSelf && (userError.value || !user.value)) {
+const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
+const { data: user, error: userError } = await useFetch<ProfileUser>(
+  `${config.public.apiBase}/api/v1/users/${id}`,
+  { credentials: 'include', headers }
+);
+if (!isSelf.value && (userError.value || !user.value)) {
   throw createError({
     statusCode: 404,
     statusMessage: 'کاربر پیدا نشد',

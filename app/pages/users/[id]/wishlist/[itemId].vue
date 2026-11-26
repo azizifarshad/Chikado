@@ -9,7 +9,7 @@ const id = route.params.id as string;
 const itemId = Number(route.params.itemId);
 const goBack = useGoBack(`/users/${id}/wishlist`);
 
-if (id === currentUserId) {
+if (currentUserId.value && id === currentUserId.value) {
   await navigateTo(`/profile/wishlist/${itemId}`, { replace: true });
 }
 
