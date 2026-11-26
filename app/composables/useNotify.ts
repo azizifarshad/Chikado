@@ -1,4 +1,7 @@
-import { useToast, TYPE } from 'vue-toastification';
+import pkg from 'vue-toastification';
+import type { TYPE as ToastType } from 'vue-toastification';
+
+const { useToast, TYPE } = pkg;
 
 export function useNotify() {
   const toast = useToast();
@@ -21,7 +24,7 @@ export function useNotify() {
 
   const show = (
     message: string,
-    type: TYPE = TYPE.DEFAULT,
+    type: ToastType = TYPE.DEFAULT,
     options?: Record<string, unknown>
   ): void => {
     toast(message, {
