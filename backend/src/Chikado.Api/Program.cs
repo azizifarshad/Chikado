@@ -5,11 +5,14 @@ using Chikado.Api.Middleware;
 using Chikado.Infrastructure;
 using Chikado.Infrastructure.Auth.Options;
 using Chikado.Infrastructure.Jobs;
+using Chikado.Infrastructure.Persistence;
+using Chikado.Infrastructure.Persistence.Seed;
 using Chikado.Infrastructure.Storage;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
@@ -127,7 +130,15 @@ app.MapCalendarContactsNotificationsEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(postgresConnection))
 {
-    RecurringJob.AddOrUpdate<BirthdayReminderJob>(
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<ChikadoDbContext>();
+        await dbContext.Database.MigrateAsync();
+        await SystemCalendarSeeder.SeedAsync(dbContext);
+    }
+
+    var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
+    recurringJobs.AddOrUpdate<BirthdayReminderJob>(
         "daily-birthday-reminders",
         job => job.ExecuteAsync(null, CancellationToken.None),
         Cron.Daily);
