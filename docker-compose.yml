@@ -47,6 +47,11 @@ services:
       Jwt__Issuer: ${Jwt__Issuer:-Chikado.Api}
       Jwt__Audience: ${Jwt__Audience:-Chikado.Web}
       Jwt__SigningKey: ${Jwt__SigningKey:?Jwt__SigningKey is required}
+      Sms__Provider: ${Sms__Provider:-Mock}
+      Sms__MockBypassCode: ${Sms__MockBypassCode:-1111}
+      Sms__MelipayamakUsername: ${Sms__MelipayamakUsername:-}
+      Sms__MelipayamakPassword: ${Sms__MelipayamakPassword:-}
+      Sms__MelipayamakFrom: ${Sms__MelipayamakFrom:-}
       Storage__LocalPath: ${Storage__LocalPath:-/app/uploads}
     ports:
       - "${BACKEND_PORT:-8080}:8080"

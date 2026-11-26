@@ -136,6 +136,28 @@ public sealed class AuthIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, meAfterLogout.StatusCode);
     }
 
+    [Fact]
+    public async Task VerifyOtp_InMockMode_AcceptsMasterCode1111()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = true
+        });
+
+        var registerRes = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(
+            "MockOtpUser",
+            "09129998877",
+            "Password123!",
+            new DateOnly(1998, 5, 15)));
+        Assert.Equal(HttpStatusCode.Created, registerRes.StatusCode);
+
+        var verifyRes = await client.PostAsJsonAsync("/api/v1/auth/verify-otp", new VerifyOtpRequest("09129998877", "1111"));
+        Assert.Equal(HttpStatusCode.OK, verifyRes.StatusCode);
+
+        var meRes = await client.GetAsync("/api/v1/auth/me");
+        Assert.Equal(HttpStatusCode.OK, meRes.StatusCode);
+    }
+
     private sealed class CapturingSmsSender : ISmsSender
     {
         private readonly ConcurrentDictionary<string, string> _codes = new();

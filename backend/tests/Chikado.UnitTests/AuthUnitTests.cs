@@ -66,4 +66,15 @@ public sealed class AuthUnitTests
         Assert.False(string.IsNullOrWhiteSpace(tokens.RefreshToken));
         Assert.NotEqual(tokens.RefreshToken, service.HashRefreshToken(tokens.RefreshToken));
     }
+
+    [Theory]
+    [InlineData("Mock", "1111", true)]
+    [InlineData("Mock", "۱۱۱۱", true)]
+    [InlineData("Mock", "2222", false)]
+    [InlineData("Melipayamak", "1111", false)]
+    public void RedisOtpService_MockBypassRespectsProviderAndCode(string provider, string code, bool expected)
+    {
+        var options = new SmsOptions { Provider = provider, MockBypassCode = "1111" };
+        Assert.Equal(expected, RedisOtpService.IsMockBypassMatch(options, code));
+    }
 }

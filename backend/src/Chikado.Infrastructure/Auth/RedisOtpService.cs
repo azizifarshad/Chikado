@@ -1,11 +1,15 @@
 using System.Security.Cryptography;
 using Chikado.Application.Auth.Contracts;
 using Chikado.Application.Auth.Interfaces;
+using Chikado.Infrastructure.Auth.Options;
+using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
 namespace Chikado.Infrastructure.Auth;
 
-public sealed class RedisOtpService(IConnectionMultiplexer redis) : IOtpService
+public sealed class RedisOtpService(
+    IConnectionMultiplexer redis,
+    IOptions<SmsOptions> smsOptions) : IOtpService
 {
     public static readonly TimeSpan OtpTtl = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan CooldownTtl = TimeSpan.FromSeconds(60);
@@ -47,6 +51,13 @@ public sealed class RedisOtpService(IConnectionMultiplexer redis) : IOtpService
         var db = redis.GetDatabase();
         var otpKey = BuildOtpKey(normalizedPhone, purpose);
         var attemptsKey = BuildAttemptsKey(normalizedPhone, purpose);
+        var normalizedCode = NormalizeDigits(code.Trim());
+
+        if (IsMockBypassMatch(smsOptions.Value, normalizedCode))
+        {
+            await db.KeyDeleteAsync([otpKey, attemptsKey]);
+            return OtpVerifyStatus.Valid;
+        }
 
         var stored = await db.StringGetAsync(otpKey);
         if (stored.IsNullOrEmpty)
@@ -54,7 +65,7 @@ public sealed class RedisOtpService(IConnectionMultiplexer redis) : IOtpService
             return OtpVerifyStatus.InvalidOrExpired;
         }
 
-        if (string.Equals(stored.ToString(), code.Trim(), StringComparison.Ordinal))
+        if (string.Equals(stored.ToString(), normalizedCode, StringComparison.Ordinal))
         {
             await db.KeyDeleteAsync([otpKey, attemptsKey]);
             return OtpVerifyStatus.Valid;
@@ -73,6 +84,35 @@ public sealed class RedisOtpService(IConnectionMultiplexer redis) : IOtpService
         }
 
         return OtpVerifyStatus.InvalidOrExpired;
+    }
+
+    public static bool IsMockBypassMatch(SmsOptions options, string code)
+    {
+        if (string.Equals(options.Provider, "Melipayamak", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var bypass = options.MockBypassCode.Trim();
+        return !string.IsNullOrEmpty(bypass)
+            && string.Equals(NormalizeDigits(code.Trim()), bypass, StringComparison.Ordinal);
+    }
+
+    private static string NormalizeDigits(string input)
+    {
+        return string.Create(input.Length, input, static (span, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+            {
+                var c = source[i];
+                span[i] = c switch
+                {
+                    >= '\u06F0' and <= '\u06F9' => (char)('0' + (c - '\u06F0')),
+                    >= '\u0660' and <= '\u0669' => (char)('0' + (c - '\u0660')),
+                    _ => c
+                };
+            }
+        });
     }
 
     private static string BuildOtpKey(string phone, OtpPurpose purpose) => $"otp:code:{purpose}:{phone}";
