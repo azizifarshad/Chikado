@@ -28,9 +28,9 @@ async function handleLogout() {
         <div class="flex items-center gap-6">
           <NuxtLink
             to="/"
-            class="flex items-center gap-2 text-xl font-bold tracking-tight text-accent-500 transition hover:opacity-90"
+            class="flex items-center transition hover:opacity-90"
           >
-            <span>✦ Chikado</span>
+            <BrandLogo />
           </NuxtLink>
 
           <!-- Desktop Navigation -->

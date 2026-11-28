@@ -65,10 +65,8 @@ async function handleResetPassword() {
     <div
       class="flex w-full max-w-sm sm:max-w-md flex-col gap-6 rounded-3xl border border-box-300 bg-box-primary p-6 sm:p-8 shadow-xl transition-colors duration-300"
     >
-      <div class="flex flex-col gap-1 text-center">
-        <span class="text-3xl font-extrabold tracking-tight text-accent-500">
-          ✦ Chikado
-        </span>
+      <div class="flex flex-col items-center gap-1 text-center">
+        <BrandLogo variant="stacked" />
         <p class="text-sm text-primary-350">فراموشی گذرواژه</p>
       </div>
 
