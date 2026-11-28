@@ -270,8 +270,8 @@ function getFollowButtonClass(item: NotificationItem) {
                   class="absolute -bottom-1 -left-1 flex h-5 w-5 items-center justify-center rounded-full text-white shadow-sm"
                   :class="{
                     'bg-accent-500': item.type === 'event',
-                    'bg-purple-600': item.type === 'gift',
-                    'bg-blue-600': item.type === 'follow',
+                    'bg-[#286970]': item.type === 'gift',
+                    'bg-blue-400': item.type === 'follow',
                     'bg-emerald-600': item.type === 'system',
                   }"
                 >

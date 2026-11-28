@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where(.dark, .dark *));
 
 
 @font-face {
@@ -54,11 +55,11 @@
   --color-box-secondary: var(--theme-box-secondary);
   --color-box-tertiary: var(--theme-box-tertiary);
 
-  /* BLUE */
-  --color-blue-200: #04c3fa;
-  --color-blue-400: #367cff;
-  --color-blue-600: #0826f5;
-  --color-blue-800: #29349a;
+  /* TEAL / BLUE (harmonized with #286970) */
+  --color-blue-200: #5eb9c2;
+  --color-blue-400: #398e97;
+  --color-blue-600: #286970;
+  --color-blue-800: #1a464b;
 
   /* ACCENT — brand primary (coral/salmon CTA color from new mockups) */
   --color-accent-100: var(--theme-accent-100);
@@ -72,6 +73,7 @@
   --color-accent-600: var(--theme-accent-600);
   --color-accent-700: var(--theme-accent-700);
   --color-accent-800: var(--theme-accent-800);
+  --color-accent-950: var(--theme-accent-950);
 }
 
 /* =========================
@@ -82,7 +84,7 @@
   /* PRIMARY */
   --theme-primary-50: #FFFFFF;
   --theme-primary-100: #F2F1F0;
-  --theme-primary-200: #dbe4ff;
+  --theme-primary-200: #d3e8ea;
   --theme-primary-300: #757575;
   --theme-primary-400: #a0a0a0;
   --theme-primary-500: #6D6D6D;
@@ -115,8 +117,8 @@
   --theme-box-secondary: #f1f5f9;
   --theme-box-tertiary: #e2e8f0;
 
-  --theme-box-gradient-start: #6366f1;
-  --theme-box-gradient-end: #8b5cf6;
+  --theme-box-gradient-start: #286970;
+  --theme-box-gradient-end: #398e97;
 
   /* ACCENT — coral/salmon CTA (buttons, active tab, links) */
   --theme-accent-100: #fff1ee;
@@ -130,6 +132,7 @@
   --theme-accent-600: #e2432f;
   --theme-accent-700: #c23324;
   --theme-accent-800: #8f2216;
+  --theme-accent-950: #4a1810;
 
   /* DARK GREEN */
   --theme-dark-300: #4ade80;
@@ -157,18 +160,18 @@
 ========================= */
 
 .dark {
-  /* PRIMARY */
-  --theme-primary-100: #1e1b4b;
-  --theme-primary-200: #312e81;
-  --theme-primary-250: #3730a3;
-  --theme-primary-300: #4338ca;
-  --theme-primary-350: #4f46e5;
-  --theme-primary-400: #6366f1;
-  --theme-primary-450: #7c83fd;
-  --theme-primary-500: #8b5cf6;
-  --theme-primary-600: #a78bfa;
-  --theme-primary-700: #c4b5fd;
-  --theme-primary-800: #ddd6fe;
+  /* PRIMARY — petrol teal scale based on #286970 */
+  --theme-primary-100: #08191b;
+  --theme-primary-200: #0e292c;
+  --theme-primary-250: #13363a;
+  --theme-primary-300: #19454a;
+  --theme-primary-350: #1f5359;
+  --theme-primary-400: #235e65;
+  --theme-primary-450: #246168;
+  --theme-primary-500: #286970;
+  --theme-primary-600: #3d878f;
+  --theme-primary-700: #68aeb6;
+  --theme-primary-800: #a2d4d9;
 
   /* SECONDARY */
   --theme-secondary-100: #4c0519;
@@ -183,21 +186,21 @@
   --theme-secondary-700: #ffe4e6;
   --theme-secondary-800: #fff1f2;
 
-  /* BACKGROUND */
-  --theme-background-primary: #020617;
-  --theme-background-secondary: #0f172a;
+  /* BACKGROUND — deep petrol teal surfaces matching #286970 */
+  --theme-background-primary: #071315;
+  --theme-background-secondary: #0b1d20;
 
   /* BOX */
-  --theme-box-100: #0f172a;
-  --theme-box-200: #1e293b;
-  --theme-box-300: #334155;
+  --theme-box-100: #0f2427;
+  --theme-box-200: #163337;
+  --theme-box-300: #224a4f;
 
-  --theme-box-primary: #0f172a;
-  --theme-box-secondary: #1e293b;
-  --theme-box-tertiary: #334155;
+  --theme-box-primary: #0f2427;
+  --theme-box-secondary: #163337;
+  --theme-box-tertiary: #224a4f;
 
-  --theme-box-gradient-start: #7c3aed;
-  --theme-box-gradient-end: #6366f1;
+  --theme-box-gradient-start: #286970;
+  --theme-box-gradient-end: #19454a;
 
   /* ACCENT — coral/salmon CTA, brightened for dark backgrounds */
   --theme-accent-100: #4a1810;
@@ -211,6 +214,7 @@
   --theme-accent-600: #ffa392;
   --theme-accent-700: #ffc2b6;
   --theme-accent-800: #ffe0da;
+  --theme-accent-950: #2e0e08;
 
   /* DARK GREEN */
   --theme-dark-300: #14532d;
@@ -219,18 +223,18 @@
 
   /* TEXT COLORS */
   --color-primary-100: #ffffff;
-  --color-primary-200: #f1f5f9;
-  --color-primary-250: #e2e8f0;
-  --color-primary-300: #cbd5e1;
-  --color-primary-350: #94a3b8;
-  --color-primary-400: #64748b;
-  --color-primary-450: #475569;
-  --color-primary-500: #e2e8f0;
-  --color-primary-600: #f8fafc;
+  --color-primary-200: #eef5f5;
+  --color-primary-250: #dce8e9;
+  --color-primary-300: #c2d5d7;
+  --color-primary-350: #8faab0;
+  --color-primary-400: #668589;
+  --color-primary-450: #476468;
+  --color-primary-500: #e3eeee;
+  --color-primary-600: #f4f9f9;
   --color-primary-700: #ffffff;
   --color-primary-800: #ffffff;
 
-  --color-secondary-100: #94a3b8;
+  --color-secondary-100: #8faab0;
 }
 
 /* =========================
