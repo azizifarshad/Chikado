@@ -1,18 +1,28 @@
 <script lang="ts" setup>
-import type { WishlistData } from '~~/shared/types';
+import type { WishlistData, WishlistVisibility } from '~~/shared/types';
 
+const route = useRoute();
 const auth = useAuth();
-const goBack = useGoBack('/profile');
+const goBack = useGoBack('/');
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 
 if (!auth.user.value) {
   await auth.fetchMe();
 }
 const ownerId = auth.user.value?.id;
+const visibility = computed<WishlistVisibility>(() =>
+  route.query.list === 'close_friends' ? 'close_friends' : 'followers'
+);
 
 const { data, error } = await useFetch<WishlistData>(
   () => `/api/v1/users/${ownerId}/wishlist`,
-  { credentials: 'include', headers, immediate: Boolean(ownerId) }
+  {
+    query: computed(() => ({ visibility: visibility.value })),
+    credentials: 'include',
+    headers,
+    immediate: Boolean(ownerId),
+    watch: [visibility],
+  }
 );
 if (error.value || !data.value) {
   throw createError({
@@ -29,7 +39,9 @@ if (error.value || !data.value) {
     is-owner
     :owner="data.owner"
     :title="data.title"
+    :visibility="data.visibility"
     :items="data.items"
+    @title-updated="(t) => { if (data) data.title = t; }"
     @back="goBack"
   />
 </template>

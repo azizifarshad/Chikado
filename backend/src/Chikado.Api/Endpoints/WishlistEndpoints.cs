@@ -12,13 +12,26 @@ public static class WishlistEndpoints
     {
         endpoints.MapGet("/api/v1/users/{id:guid}/wishlist", async (
             Guid id,
+            [FromQuery] string? visibility,
             ClaimsPrincipal principal,
             IWishlistService wishlistService,
             CancellationToken ct) =>
         {
             Guid? requesterId = ProfileAndUsersEndpoints.TryGetUserId(principal, out var reqId) ? reqId : null;
-            var data = await wishlistService.GetWishlistByUserIdAsync(id, requesterId, ct);
-            return data is null ? Results.NotFound() : Results.Ok(data);
+            var (found, forbidden, invalidVisibility, data) = await wishlistService.GetWishlistByUserIdAsync(id, requesterId, visibility, ct);
+            if (invalidVisibility)
+            {
+                return Results.BadRequest(new { success = false, message = "Invalid wishlist visibility." });
+            }
+            if (!found)
+            {
+                return Results.NotFound();
+            }
+            if (forbidden)
+            {
+                return Results.Json(new { success = false, message = "You do not have access to this wishlist." }, statusCode: 403);
+            }
+            return Results.Ok(data);
         }).WithTags("Wishlist");
 
         endpoints.MapPost("/api/v1/users/{id:guid}/wishlist", async (
@@ -47,9 +60,80 @@ public static class WishlistEndpoints
             CancellationToken ct) =>
         {
             Guid? requesterId = ProfileAndUsersEndpoints.TryGetUserId(principal, out var reqId) ? reqId : null;
-            var detail = await wishlistService.GetWishlistItemAsync(id, itemId, requesterId, ct);
-            return detail is null ? Results.NotFound() : Results.Ok(detail);
+            var (found, forbidden, detail) = await wishlistService.GetWishlistItemAsync(id, itemId, requesterId, ct);
+            if (!found)
+            {
+                return Results.NotFound();
+            }
+            if (forbidden)
+            {
+                return Results.Json(new { success = false, message = "You do not have access to this wishlist." }, statusCode: 403);
+            }
+            return Results.Ok(detail);
         }).WithTags("Wishlist");
+
+        endpoints.MapPatch("/api/v1/profile/wishlists/{visibility}", async (
+            string visibility,
+            [FromBody] UpdateWishlistTitleRequest request,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, summary) = await wishlistService.UpdateWishlistTitleAsync(requesterId, visibility, request.Title, ct);
+            return succeeded
+                ? Results.Ok(summary)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapGet("/api/v1/profile/wishlists/close-friends", async (
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await wishlistService.GetCloseFriendsAsync(requesterId, ct));
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapPost("/api/v1/profile/wishlists/close-friends/{viewerId:guid}", async (
+            Guid viewerId,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, friend) = await wishlistService.AddCloseFriendAsync(requesterId, viewerId, ct);
+            return succeeded
+                ? Results.Ok(friend)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapDelete("/api/v1/profile/wishlists/close-friends/{viewerId:guid}", async (
+            Guid viewerId,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var removed = await wishlistService.RemoveCloseFriendAsync(requesterId, viewerId, ct);
+            return removed ? Results.Ok(new { success = true }) : Results.NotFound();
+        }).WithTags("Wishlist").RequireAuthorization();
 
         endpoints.MapPatch("/api/v1/wishlist/items/{itemId:guid}", async (
             Guid itemId,

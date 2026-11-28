@@ -2,6 +2,7 @@ using Chikado.Application.Storage;
 using Chikado.Application.Users;
 using Chikado.Application.Users.Contracts;
 using Chikado.Application.Users.Interfaces;
+using Chikado.Application.Wishlists.Contracts;
 using Chikado.Domain.Entities;
 using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Persistence;
@@ -185,7 +186,7 @@ public sealed class UserProfileService(
 
         var wishlistCounts = await dbContext.WishlistItems
             .AsNoTracking()
-            .Where(wi => matchedIds.Contains(wi.Wishlist.OwnerId))
+            .Where(wi => matchedIds.Contains(wi.Wishlist.OwnerId) && wi.Wishlist.Visibility == WishlistVisibility.Followers)
             .GroupBy(wi => wi.Wishlist.OwnerId)
             .Select(g => new { OwnerId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.OwnerId, x => x.Count, cancellationToken);
@@ -235,7 +236,8 @@ public sealed class UserProfileService(
                 followingCounts.GetValueOrDefault(u.Id),
                 isFollowing,
                 isMutual,
-                wishlistCounts.GetValueOrDefault(u.Id),
+                isFollowing ? wishlistCounts.GetValueOrDefault(u.Id) : 0,
+                [],
                 [],
                 hasOut ? MapStatus(outStatus) : "none",
                 hasIn ? MapStatus(inStatus) : "none");
@@ -675,18 +677,65 @@ public sealed class UserProfileService(
                 .FirstOrDefault(f => f.FollowerId == user.Id && f.FolloweeId == reqId)?.Status;
         }
 
+        var isOwner = requesterId.HasValue && requesterId.Value == user.Id;
         var isFollowing = outgoingStatus == FollowStatus.Accepted;
         var isMutualFollow = isFollowing && incomingStatus == FollowStatus.Accepted;
 
-        var wishlistItems = await dbContext.WishlistItems
+        var userWishlists = await dbContext.Wishlists
             .AsNoTracking()
-            .Where(wi => wi.Wishlist.OwnerId == user.Id)
-            .OrderByDescending(wi => wi.CreatedAt)
-            .Select(wi => new WishlistPreviewDto(
-                wi.Id,
-                wi.ImageUrl ?? DefaultWishlistImage,
-                wi.Title))
+            .Include(w => w.Items)
+            .Where(w => w.OwnerId == user.Id)
             .ToListAsync(cancellationToken);
+
+        var followersWishlist = userWishlists.FirstOrDefault(w => w.Visibility == WishlistVisibility.Followers);
+        var closeFriendsWishlist = userWishlists.FirstOrDefault(w => w.Visibility == WishlistVisibility.CloseFriends);
+
+        var canViewCloseFriends = isOwner || (requesterId.HasValue
+            && closeFriendsWishlist is not null
+            && await dbContext.WishlistAllowedViewers.AsNoTracking().AnyAsync(
+                v => v.WishlistId == closeFriendsWishlist.Id && v.ViewerUserId == requesterId.Value,
+                cancellationToken));
+
+        var visibleWishlists = new List<UserWishlistSummaryDto>();
+
+        if (isOwner || isFollowing)
+        {
+            var items = followersWishlist?.Items
+                .OrderByDescending(wi => wi.CreatedAt)
+                .Select(wi => new WishlistPreviewDto(
+                    wi.Id,
+                    wi.ImageUrl ?? DefaultWishlistImage,
+                    wi.Title))
+                .ToList() ?? [];
+
+            visibleWishlists.Add(new UserWishlistSummaryDto(
+                followersWishlist?.Id ?? Guid.Empty,
+                followersWishlist?.Title ?? WishlistVisibilityMapper.DefaultTitle(WishlistVisibility.Followers, user.Name),
+                WishlistVisibilityMapper.ToApiString(WishlistVisibility.Followers),
+                items.Count,
+                items.Take(4).ToList()));
+        }
+
+        if (isOwner || canViewCloseFriends)
+        {
+            var items = closeFriendsWishlist?.Items
+                .OrderByDescending(wi => wi.CreatedAt)
+                .Select(wi => new WishlistPreviewDto(
+                    wi.Id,
+                    wi.ImageUrl ?? DefaultWishlistImage,
+                    wi.Title))
+                .ToList() ?? [];
+
+            visibleWishlists.Add(new UserWishlistSummaryDto(
+                closeFriendsWishlist?.Id ?? Guid.Empty,
+                closeFriendsWishlist?.Title ?? WishlistVisibilityMapper.DefaultTitle(WishlistVisibility.CloseFriends, user.Name),
+                WishlistVisibilityMapper.ToApiString(WishlistVisibility.CloseFriends),
+                items.Count,
+                items.Take(4).ToList()));
+        }
+
+        var primaryPreview = visibleWishlists.FirstOrDefault()?.Items ?? [];
+        var totalVisibleCount = visibleWishlists.Sum(w => w.ItemCount);
 
         return new UserProfileDto(
             user.Id,
@@ -701,8 +750,9 @@ public sealed class UserProfileService(
             followingCount,
             isFollowing,
             isMutualFollow,
-            wishlistItems.Count,
-            wishlistItems.Take(4).ToList(),
+            totalVisibleCount,
+            primaryPreview,
+            visibleWishlists,
             MapStatus(outgoingStatus),
             MapStatus(incomingStatus),
             pendingFollowRequestsCount);

@@ -1,4 +1,4 @@
-import type { WishlistItem } from './user';
+import type { WishlistItem, WishlistVisibility } from './user';
 
 export interface WishlistReserver {
   id: string;
@@ -28,6 +28,8 @@ export interface WishlistOwner {
 }
 
 export interface WishlistData {
+  id: string;
+  visibility: WishlistVisibility;
   owner: WishlistOwner;
   title: string;
   items: WishlistEntry[];
@@ -36,6 +38,8 @@ export interface WishlistData {
 export interface WishlistItemDetailResponse {
   owner: WishlistOwner;
   item: WishlistEntry;
+  visibility?: WishlistVisibility;
+  wishlistTitle?: string;
 }
 
 export interface CreateWishlistItemInput {
@@ -44,4 +48,12 @@ export interface CreateWishlistItemInput {
   note?: string;
   price?: number;
   image?: string;
+  visibility?: WishlistVisibility;
+}
+
+export interface CloseFriendUser {
+  id: string;
+  name: string;
+  username: string;
+  avatar: string;
 }

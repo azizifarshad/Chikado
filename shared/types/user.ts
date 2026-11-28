@@ -1,10 +1,19 @@
 export type FollowRelationStatus = 'none' | 'pending' | 'accepted';
 export type UserGender = 'male' | 'female' | 'prefer_not_to_say';
+export type WishlistVisibility = 'followers' | 'close_friends';
 
 export interface WishlistItem {
   id: string;
   image: string;
   alt: string;
+}
+
+export interface UserWishlistSummary {
+  id: string;
+  title: string;
+  visibility: WishlistVisibility;
+  itemCount: number;
+  items: WishlistItem[];
 }
 
 export interface ReservedItem {
@@ -47,6 +56,7 @@ export interface ProfileUser {
   mutualAvatars?: string[];
   wishlistCount: number;
   wishlist: WishlistItem[];
+  wishlists?: UserWishlistSummary[];
 }
 
 export interface HeaderUser {

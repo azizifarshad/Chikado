@@ -13,17 +13,25 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 {
     private const string DefaultItemImage = "/images/wishlist-1.jpg";
 
-    public async Task<WishlistDataDto?> GetWishlistByUserIdAsync(
+    public async Task<(bool Found, bool Forbidden, bool InvalidVisibility, WishlistDataDto? Data)> GetWishlistByUserIdAsync(
         Guid targetUserId,
         Guid? requesterId,
+        string? visibility = null,
         CancellationToken cancellationToken = default)
     {
+        if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
+        {
+            return (false, false, true, null);
+        }
+
+        var isOwner = requesterId.HasValue && requesterId.Value == targetUserId;
+
         var owner = await dbContext.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == targetUserId && u.IsPhoneVerified, cancellationToken);
+            .FirstOrDefaultAsync(u => u.Id == targetUserId && (u.IsPhoneVerified || isOwner), cancellationToken);
         if (owner is null)
         {
-            return null;
+            return (false, false, false, null);
         }
 
         var wishlist = await dbContext.Wishlists
@@ -33,26 +41,37 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
                     .ThenInclude(r => r.Reserver)
             .Include(w => w.Items)
                 .ThenInclude(i => i.Favorites)
-            .FirstOrDefaultAsync(w => w.OwnerId == targetUserId, cancellationToken);
+            .FirstOrDefaultAsync(w => w.OwnerId == targetUserId && w.Visibility == parsedVisibility, cancellationToken);
 
-        var isOwner = requesterId.HasValue && requesterId.Value == targetUserId;
+        var hasAccess = await CanAccessWishlistAsync(targetUserId, parsedVisibility, wishlist?.Id, requesterId, cancellationToken);
+        if (!hasAccess)
+        {
+            return (true, true, false, null);
+        }
+
         var items = wishlist?.Items
             .OrderByDescending(i => i.CreatedAt)
             .Select(i => MapItem(i, isOwner, requesterId))
             .ToList() ?? [];
 
-        return new WishlistDataDto(
+        var data = new WishlistDataDto(
+            wishlist?.Id ?? Guid.Empty,
+            WishlistVisibilityMapper.ToApiString(parsedVisibility),
             new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
-            wishlist?.Title ?? $"ویش‌لیست {owner.Name}",
+            wishlist?.Title ?? WishlistVisibilityMapper.DefaultTitle(parsedVisibility, owner.Name),
             items);
+
+        return (true, false, false, data);
     }
 
-    public async Task<WishlistItemDetailDto?> GetWishlistItemAsync(
+    public async Task<(bool Found, bool Forbidden, WishlistItemDetailDto? Detail)> GetWishlistItemAsync(
         Guid targetUserId,
         Guid itemId,
         Guid? requesterId,
         CancellationToken cancellationToken = default)
     {
+        var isOwner = requesterId.HasValue && requesterId.Value == targetUserId;
+
         var item = await dbContext.WishlistItems
             .AsNoTracking()
             .Include(i => i.Wishlist)
@@ -64,15 +83,34 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (item is null)
         {
-            return null;
+            return (false, false, null);
         }
 
-        var isOwner = requesterId.HasValue && requesterId.Value == targetUserId;
         var owner = item.Wishlist.Owner;
+        if (!owner.IsPhoneVerified && !isOwner)
+        {
+            return (false, false, null);
+        }
 
-        return new WishlistItemDetailDto(
+        var hasAccess = await CanAccessWishlistAsync(
+            targetUserId,
+            item.Wishlist.Visibility,
+            item.Wishlist.Id,
+            requesterId,
+            cancellationToken);
+
+        if (!hasAccess)
+        {
+            return (true, true, null);
+        }
+
+        var detail = new WishlistItemDetailDto(
             new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
-            MapItem(item, isOwner, requesterId));
+            MapItem(item, isOwner, requesterId),
+            WishlistVisibilityMapper.ToApiString(item.Wishlist.Visibility),
+            item.Wishlist.Title);
+
+        return (true, false, detail);
     }
 
     public async Task<(bool Succeeded, int StatusCode, string Message, WishlistEntryDto? Item)> CreateItemAsync(
@@ -101,22 +139,18 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             return (false, 400, "Shop link must be an HTTP or HTTPS URL.", null);
         }
 
+        if (!WishlistVisibilityMapper.TryParseApiString(request.Visibility, out var parsedVisibility))
+        {
+            return (false, 400, "Invalid wishlist visibility.", null);
+        }
+
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == targetUserId, cancellationToken);
         if (owner is null)
         {
             return (false, 404, "User not found.", null);
         }
 
-        var wishlist = await dbContext.Wishlists.FirstOrDefaultAsync(w => w.OwnerId == targetUserId, cancellationToken);
-        if (wishlist is null)
-        {
-            wishlist = new Wishlist
-            {
-                OwnerId = targetUserId,
-                Title = $"ویش‌لیست {owner.Name}"
-            };
-            dbContext.Wishlists.Add(wishlist);
-        }
+        var wishlist = await GetOrCreateWishlistAsync(owner, parsedVisibility, cancellationToken);
 
         var item = new WishlistItem
         {
@@ -224,6 +258,133 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         return (true, 200, "Wishlist item deleted.");
     }
 
+    public async Task<(bool Succeeded, int StatusCode, string Message, WishlistSummaryDto? Summary)> UpdateWishlistTitleAsync(
+        Guid ownerId,
+        string visibility,
+        string title,
+        CancellationToken cancellationToken = default)
+    {
+        if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
+        {
+            return (false, 400, "Invalid wishlist visibility.", null);
+        }
+
+        var trimmed = title?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 200)
+        {
+            return (false, 400, "Wishlist title must be between 1 and 200 characters.", null);
+        }
+
+        var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
+        if (owner is null)
+        {
+            return (false, 404, "User not found.", null);
+        }
+
+        var wishlist = await GetOrCreateWishlistAsync(owner, parsedVisibility, cancellationToken);
+        wishlist.Title = trimmed;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var count = await dbContext.WishlistItems.CountAsync(i => i.WishlistId == wishlist.Id, cancellationToken);
+        return (true, 200, "Wishlist title updated.", new WishlistSummaryDto(
+            wishlist.Id,
+            wishlist.Title,
+            WishlistVisibilityMapper.ToApiString(wishlist.Visibility),
+            count));
+    }
+
+    public async Task<IReadOnlyList<CloseFriendUserDto>> GetCloseFriendsAsync(
+        Guid ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await dbContext.WishlistAllowedViewers
+            .AsNoTracking()
+            .Where(v => v.Wishlist.OwnerId == ownerId && v.Wishlist.Visibility == WishlistVisibility.CloseFriends)
+            .OrderByDescending(v => v.CreatedAt)
+            .Select(v => new
+            {
+                v.ViewerUser.Id,
+                v.ViewerUser.Name,
+                v.ViewerUser.Username,
+                v.ViewerUser.AvatarUrl,
+                v.ViewerUser.Gender
+            })
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(u => new CloseFriendUserDto(
+            u.Id,
+            u.Name,
+            u.Username,
+            DefaultAvatars.Resolve(u.AvatarUrl, u.Gender))).ToList();
+    }
+
+    public async Task<(bool Succeeded, int StatusCode, string Message, CloseFriendUserDto? Friend)> AddCloseFriendAsync(
+        Guid ownerId,
+        Guid viewerUserId,
+        CancellationToken cancellationToken = default)
+    {
+        if (ownerId == viewerUserId)
+        {
+            return (false, 400, "Cannot add yourself to close friends.", null);
+        }
+
+        var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
+        if (owner is null)
+        {
+            return (false, 404, "Owner not found.", null);
+        }
+
+        var target = await dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == viewerUserId && u.IsPhoneVerified, cancellationToken);
+        if (target is null)
+        {
+            return (false, 404, "Target user not found.", null);
+        }
+
+        var wishlist = await GetOrCreateWishlistAsync(owner, WishlistVisibility.CloseFriends, cancellationToken);
+        var exists = await dbContext.WishlistAllowedViewers
+            .AnyAsync(v => v.WishlistId == wishlist.Id && v.ViewerUserId == viewerUserId, cancellationToken);
+
+        if (!exists)
+        {
+            dbContext.WishlistAllowedViewers.Add(new WishlistAllowedViewer
+            {
+                WishlistId = wishlist.Id,
+                ViewerUserId = viewerUserId
+            });
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return (true, 200, "Close friend added.", new CloseFriendUserDto(
+            target.Id,
+            target.Name,
+            target.Username,
+            DefaultAvatars.Resolve(target.AvatarUrl, target.Gender)));
+    }
+
+    public async Task<bool> RemoveCloseFriendAsync(
+        Guid ownerId,
+        Guid viewerUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var entry = await dbContext.WishlistAllowedViewers
+            .FirstOrDefaultAsync(
+                v => v.Wishlist.OwnerId == ownerId
+                    && v.Wishlist.Visibility == WishlistVisibility.CloseFriends
+                    && v.ViewerUserId == viewerUserId,
+                cancellationToken);
+
+        if (entry is null)
+        {
+            return false;
+        }
+
+        dbContext.WishlistAllowedViewers.Remove(entry);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
     public async Task<(bool Succeeded, int StatusCode, string Message, ReserveResultDto? Result)> SetReserveAsync(
         Guid requesterId,
         Guid targetUserId,
@@ -243,6 +404,18 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         if (item is null)
         {
             return (false, 404, "Wishlist item not found.", null);
+        }
+
+        var hasAccess = await CanAccessWishlistAsync(
+            targetUserId,
+            item.Wishlist.Visibility,
+            item.Wishlist.Id,
+            requesterId,
+            cancellationToken);
+
+        if (!hasAccess)
+        {
+            return (false, 403, "You do not have access to this wishlist.", null);
         }
 
         var activeReservation = await dbContext.GiftReservations
@@ -313,11 +486,25 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         bool? favorite,
         CancellationToken cancellationToken = default)
     {
-        var itemExists = await dbContext.WishlistItems
-            .AnyAsync(i => i.Id == itemId && i.Wishlist.OwnerId == targetUserId, cancellationToken);
-        if (!itemExists)
+        var item = await dbContext.WishlistItems
+            .AsNoTracking()
+            .Include(i => i.Wishlist)
+            .FirstOrDefaultAsync(i => i.Id == itemId && i.Wishlist.OwnerId == targetUserId, cancellationToken);
+        if (item is null)
         {
             return (false, 404, "Wishlist item not found.", null);
+        }
+
+        var hasAccess = await CanAccessWishlistAsync(
+            targetUserId,
+            item.Wishlist.Visibility,
+            item.Wishlist.Id,
+            requesterId,
+            cancellationToken);
+
+        if (!hasAccess)
+        {
+            return (false, 403, "You do not have access to this wishlist.", null);
         }
 
         var existing = await dbContext.WishlistFavorites
@@ -369,6 +556,64 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
                 "در حال رزرو",
                 avatar))
             .ToListAsync(cancellationToken);
+    }
+
+    private async Task<Wishlist> GetOrCreateWishlistAsync(
+        User owner,
+        WishlistVisibility visibility,
+        CancellationToken cancellationToken)
+    {
+        var existing = await dbContext.Wishlists
+            .FirstOrDefaultAsync(w => w.OwnerId == owner.Id && w.Visibility == visibility, cancellationToken);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var created = new Wishlist
+        {
+            OwnerId = owner.Id,
+            Title = WishlistVisibilityMapper.DefaultTitle(visibility, owner.Name),
+            Visibility = visibility
+        };
+        dbContext.Wishlists.Add(created);
+        return created;
+    }
+
+    private async Task<bool> CanAccessWishlistAsync(
+        Guid ownerId,
+        WishlistVisibility visibility,
+        Guid? wishlistId,
+        Guid? requesterId,
+        CancellationToken cancellationToken)
+    {
+        if (requesterId.HasValue && requesterId.Value == ownerId)
+        {
+            return true;
+        }
+
+        if (!requesterId.HasValue)
+        {
+            return false;
+        }
+
+        if (visibility == WishlistVisibility.Followers)
+        {
+            return await dbContext.UserFollows.AsNoTracking().AnyAsync(
+                f => f.FollowerId == requesterId.Value
+                    && f.FolloweeId == ownerId
+                    && f.Status == FollowStatus.Accepted,
+                cancellationToken);
+        }
+
+        if (wishlistId.HasValue)
+        {
+            return await dbContext.WishlistAllowedViewers.AsNoTracking().AnyAsync(
+                v => v.WishlistId == wishlistId.Value && v.ViewerUserId == requesterId.Value,
+                cancellationToken);
+        }
+
+        return false;
     }
 
     private static WishlistEntryDto MapItem(WishlistItem item, bool isOwner, Guid? requesterId)

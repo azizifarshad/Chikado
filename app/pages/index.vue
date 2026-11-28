@@ -43,6 +43,7 @@ function handleEditProfile() {
     :user="profile.user"
     :wishlist="profile.wishlist"
     :wishlist-count="profile.wishlistCount"
+    :wishlists="profile.user.wishlists"
     :reserved="profile.reserved"
     :reserved-count="profile.reservedCount"
     @edit="handleEditProfile"

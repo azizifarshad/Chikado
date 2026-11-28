@@ -1,4 +1,47 @@
+using Chikado.Domain.Enums;
+
 namespace Chikado.Application.Wishlists.Contracts;
+
+public static class WishlistVisibilityMapper
+{
+    public static string ToApiString(WishlistVisibility visibility) => visibility switch
+    {
+        WishlistVisibility.CloseFriends => "close_friends",
+        _ => "followers"
+    };
+
+    public static bool TryParseApiString(string? value, out WishlistVisibility visibility)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            visibility = WishlistVisibility.Followers;
+            return true;
+        }
+
+        switch (value.Trim().ToLowerInvariant())
+        {
+            case "followers":
+            case "public":
+            case "default":
+                visibility = WishlistVisibility.Followers;
+                return true;
+            case "close_friends":
+            case "close-friends":
+            case "closefriends":
+                visibility = WishlistVisibility.CloseFriends;
+                return true;
+            default:
+                visibility = WishlistVisibility.Followers;
+                return false;
+        }
+    }
+
+    public static string DefaultTitle(WishlistVisibility visibility, string ownerName) => visibility switch
+    {
+        WishlistVisibility.CloseFriends => "دوستان نزدیک",
+        _ => $"ویش لیست {ownerName}"
+    };
+}
 
 public sealed record WishlistReserverDto(Guid Id, string Avatar);
 
@@ -19,13 +62,17 @@ public sealed record WishlistEntryDto(
     bool IsFavorite);
 
 public sealed record WishlistDataDto(
+    Guid Id,
+    string Visibility,
     WishlistOwnerDto Owner,
     string Title,
     IReadOnlyList<WishlistEntryDto> Items);
 
 public sealed record WishlistItemDetailDto(
     WishlistOwnerDto Owner,
-    WishlistEntryDto Item);
+    WishlistEntryDto Item,
+    string Visibility,
+    string WishlistTitle);
 
 public sealed record CreateWishlistItemRequest(
     string Title,
@@ -34,7 +81,8 @@ public sealed record CreateWishlistItemRequest(
     decimal? Price,
     string? Image,
     string? Size = null,
-    string[]? Colors = null);
+    string[]? Colors = null,
+    string? Visibility = null);
 
 public sealed record UpdateWishlistItemRequest(
     string? Title,
@@ -44,6 +92,20 @@ public sealed record UpdateWishlistItemRequest(
     string? Image,
     string? Size,
     string[]? Colors);
+
+public sealed record UpdateWishlistTitleRequest(string Title);
+
+public sealed record WishlistSummaryDto(
+    Guid Id,
+    string Title,
+    string Visibility,
+    int ItemCount);
+
+public sealed record CloseFriendUserDto(
+    Guid Id,
+    string Name,
+    string Username,
+    string Avatar);
 
 public sealed record ReserveWishlistItemRequest(bool? Reserve = null);
 

@@ -6,13 +6,18 @@ import IconPencil from '~icons/mdi/pencil-outline';
 import IconChevronLeft from '~icons/mdi/chevron-left';
 import IconChevronRight from '~icons/mdi/chevron-right';
 import IconCheck from '~icons/mdi/check';
+import IconStar from '~icons/mdi/star';
+import IconLock from '~icons/mdi/lock-outline';
+import IconAccountGroup from '~icons/mdi/account-group-outline';
 import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
-import type { HeaderUser, ReservedItem, WishlistItem } from '~~/shared/types';
+import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
+import type { HeaderUser, ReservedItem, UserWishlistSummary, WishlistItem, WishlistVisibility } from '~~/shared/types';
 
 const props = defineProps<{
   user: HeaderUser;
   wishlist: WishlistItem[];
   wishlistCount: number;
+  wishlists?: UserWishlistSummary[];
   /** فقط وقتی isOwner=true استفاده می‌شود */
   reserved?: ReservedItem[];
   reservedCount?: number;
@@ -29,6 +34,8 @@ const emit = defineEmits<{
 }>();
 
 const { unreadCount, pendingFollowRequestCount } = useNotifications();
+const { updateWishlistTitle } = useWishlist();
+const notify = useNotify();
 
 const fa = (n: number) => n.toLocaleString('fa-IR');
 
@@ -95,6 +102,55 @@ const wishlistTitle = computed(() =>
 const wishlistBase = computed(() =>
   props.isOwner ? '/profile/wishlist' : `/users/${props.user.id}/wishlist`,
 );
+
+const displayedWishlists = computed<UserWishlistSummary[]>(() => {
+  if (props.wishlists) return props.wishlists;
+  if (props.wishlist.length || props.wishlistCount > 0 || props.isOwner || effectiveFollowStatus.value === 'accepted') {
+    return [
+      {
+        id: 'default',
+        title: props.isOwner ? 'ویش لیست من' : `ویش لیست ${props.user.name}`,
+        visibility: 'followers',
+        itemCount: props.wishlistCount,
+        items: props.wishlist,
+      },
+    ];
+  }
+  return [];
+});
+
+const closeFriendsModalOpen = ref(false);
+const editingVisibility = ref<WishlistVisibility | null>(null);
+const editingTitleInput = ref('');
+const renamingBusy = ref(false);
+
+function startEditTitle(w: UserWishlistSummary) {
+  editingVisibility.value = w.visibility;
+  editingTitleInput.value = w.title;
+}
+
+function cancelEditTitle() {
+  editingVisibility.value = null;
+  editingTitleInput.value = '';
+}
+
+async function saveEditTitle(w: UserWishlistSummary) {
+  const nextTitle = editingTitleInput.value.trim();
+  if (!nextTitle || renamingBusy.value) return;
+  renamingBusy.value = true;
+  try {
+    const updated = await updateWishlistTitle(w.visibility, nextTitle);
+    if (updated) {
+      w.title = updated.title;
+    }
+    editingVisibility.value = null;
+    notify.success('عنوان ویش‌لیست ذخیره شد');
+  } catch {
+    notify.error('ویرایش عنوان ویش‌لیست انجام نشد');
+  } finally {
+    renamingBusy.value = false;
+  }
+}
 
 const iconBtn =
   'flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-primary-700 backdrop-blur-sm transition active:scale-90 hover:bg-white';
@@ -260,29 +316,102 @@ const iconBtn =
         </button>
       </div>
 
-      <!-- Wishlist -->
-      <section class="mt-8 sm:mt-10 border-t border-box-300/60 pt-5">
-        <div class="flex items-center justify-between px-4 sm:px-0">
-          <h2 class="flex items-center gap-2 text-sm sm:text-base font-semibold text-primary-500">
-            {{ wishlistTitle }}
-            <span class="rounded-full bg-box-secondary px-2.5 py-0.5 text-xs font-normal text-primary-350">
-              {{ fa(wishlistCount) }}
-            </span>
-          </h2>
-          <NuxtLink :to="wishlistBase" class="flex items-center gap-0.5 text-xs sm:text-sm font-medium text-accent-500 hover:underline">
-            دیدن همه
-            <IconChevronLeft class="h-4 w-4" />
-          </NuxtLink>
+      <!-- Wishlists -->
+      <section
+        v-for="w in displayedWishlists"
+        :key="w.visibility"
+        class="mt-8 sm:mt-10 border-t border-box-300/60 pt-5"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-0">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <template v-if="isOwner && editingVisibility === w.visibility">
+              <form class="flex flex-wrap items-center gap-1.5" @submit.prevent="saveEditTitle(w)">
+                <input
+                  v-model="editingTitleInput"
+                  type="text"
+                  maxlength="200"
+                  class="w-40 sm:w-52 rounded-xl border border-accent-500 bg-box-primary px-3 py-1.5 text-sm font-semibold text-primary-700 outline-none"
+                />
+                <button
+                  type="submit"
+                  :disabled="renamingBusy || !editingTitleInput.trim()"
+                  class="rounded-full bg-accent-500 px-3 py-1 text-xs font-semibold text-white transition hover:bg-accent-600 disabled:opacity-50"
+                >
+                  ذخیره
+                </button>
+                <button
+                  type="button"
+                  class="rounded-full border border-box-300 px-3 py-1 text-xs text-primary-500 hover:bg-box-secondary"
+                  @click="cancelEditTitle"
+                >
+                  انصراف
+                </button>
+              </form>
+            </template>
+
+            <template v-else>
+              <h2 class="flex items-center gap-2 text-sm sm:text-base font-semibold text-primary-500">
+                {{ w.title }}
+                <span class="rounded-full bg-box-secondary px-2.5 py-0.5 text-xs font-normal text-primary-350">
+                  {{ fa(w.itemCount) }}
+                </span>
+              </h2>
+
+              <span
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+                :class="
+                  w.visibility === 'close_friends'
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-box-secondary text-primary-400'
+                "
+              >
+                <IconStar v-if="w.visibility === 'close_friends'" class="h-3 w-3" />
+                <IconAccountGroup v-else class="h-3 w-3" />
+                {{ w.visibility === 'close_friends' ? 'کلوز فرند' : 'فالوئرها' }}
+              </span>
+
+              <button
+                v-if="isOwner"
+                type="button"
+                class="flex h-7 w-7 items-center justify-center rounded-full text-primary-400 transition hover:bg-box-secondary hover:text-primary-700"
+                aria-label="ویرایش عنوان ویش‌لیست"
+                title="ویرایش عنوان"
+                @click="startEditTitle(w)"
+              >
+                <IconPencil class="h-3.5 w-3.5" />
+              </button>
+            </template>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <button
+              v-if="isOwner && w.visibility === 'close_friends'"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/20 active:scale-95"
+              @click="closeFriendsModalOpen = true"
+            >
+              <IconStar class="h-3.5 w-3.5" />
+              مدیریت کلوز فرند
+            </button>
+
+            <NuxtLink
+              :to="`${wishlistBase}?list=${w.visibility}`"
+              class="flex items-center gap-0.5 text-xs sm:text-sm font-medium text-accent-500 hover:underline"
+            >
+              دیدن همه
+              <IconChevronLeft class="h-4 w-4" />
+            </NuxtLink>
+          </div>
         </div>
 
         <!-- خودم: موبایل اسکرول افقی / تبلت و دسکتاپ گرید -->
         <div
-          v-if="isOwner && wishlist.length"
+          v-if="isOwner && w.items.length"
           class="mt-3 flex gap-3 overflow-x-auto px-4 pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 md:grid-cols-4 [&::-webkit-scrollbar]:hidden"
           style="scrollbar-width: none"
         >
           <NuxtLink
-            v-for="item in wishlist"
+            v-for="item in w.items"
             :key="item.id"
             :to="`${wishlistBase}/${item.id}`"
             class="h-36 w-28 sm:h-auto sm:w-auto sm:aspect-[3/4] flex-shrink-0 overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition hover:scale-[1.02]"
@@ -293,11 +422,11 @@ const iconBtn =
 
         <!-- دیگران: گرید ریسپانسیو -->
         <div
-          v-else-if="wishlist.length"
+          v-else-if="w.items.length"
           class="mt-3 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:gap-4 sm:px-0 md:grid-cols-4"
         >
           <NuxtLink
-            v-for="item in wishlist"
+            v-for="item in w.items"
             :key="item.id"
             :to="`${wishlistBase}/${item.id}`"
             class="aspect-square overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition hover:scale-[1.02]"
@@ -306,7 +435,27 @@ const iconBtn =
           </NuxtLink>
         </div>
 
-        <p v-else class="mt-6 text-center text-sm text-primary-350">هنوز کادویی به ویش لیست اضافه نشده.</p>
+        <p v-else class="mt-6 text-center text-sm text-primary-350">هنوز کادویی به این ویش‌لیست اضافه نشده.</p>
+      </section>
+
+      <!-- Visitor without access to any wishlist -->
+      <section
+        v-if="!isOwner && !displayedWishlists.length"
+        class="mt-8 sm:mt-10 border-t border-box-300/60 px-4 pt-8 text-center sm:px-0"
+      >
+        <div class="mx-auto flex max-w-sm flex-col items-center gap-2 rounded-3xl border border-box-300 bg-box-primary p-6 shadow-sm">
+          <span class="flex h-11 w-11 items-center justify-center rounded-full bg-box-secondary text-primary-400">
+            <IconLock class="h-5 w-5" />
+          </span>
+          <p class="text-sm font-semibold text-primary-700">ویش‌لیست خصوصی است</p>
+          <p class="text-xs leading-5 text-primary-400">
+            {{
+              effectiveFollowStatus === 'pending'
+                ? 'درخواست دنبال کردن شما در انتظار تایید است. پس از تایید می‌توانید ویش‌لیست را ببینید.'
+                : 'برای مشاهده ویش‌لیست این کاربر باید او را دنبال کنید.'
+            }}
+          </p>
+        </div>
       </section>
 
       <!-- رزرو شده توسط من — هرگز برای پروفایل دیگران رندر نمی‌شود -->
@@ -358,6 +507,12 @@ const iconBtn =
       :requests-count="localRequests"
       @close="followModalOpen = false"
       @counts-updated="handleCountsUpdated"
+    />
+
+    <CloseFriendsModal
+      v-if="isOwner"
+      :open="closeFriendsModalOpen"
+      @close="closeFriendsModalOpen = false"
     />
 
     <BottomNav />

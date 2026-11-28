@@ -61,6 +61,9 @@ async function onToggleFollow() {
       u.isFollowing = res.isFollowing;
       u.isMutualFollow = res.isMutualFollow;
       u.followers = res.followers;
+      if (!res.isFollowing && prevIsFollowing) {
+        await refreshNuxtData();
+      }
       notify.success(
         nextFollow
           ? 'درخواست دنبال کردن ارسال شد'
@@ -122,6 +125,7 @@ async function onRespondIncoming(accept: boolean) {
     :user="user"
     :wishlist="preview"
     :wishlist-count="user.wishlistCount"
+    :wishlists="user.wishlists"
     :follow-busy="followBusy"
     @toggle-follow="onToggleFollow"
     @respond-incoming="onRespondIncoming"

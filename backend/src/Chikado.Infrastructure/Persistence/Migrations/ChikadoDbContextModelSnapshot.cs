@@ -431,14 +431,45 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("title");
 
+                    b.Property<string>("Visibility")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("Followers")
+                        .HasColumnName("visibility");
+
                     b.HasKey("Id")
                         .HasName("pk_wishlists");
 
-                    b.HasIndex("OwnerId")
+                    b.HasIndex("OwnerId", "Visibility")
                         .IsUnique()
-                        .HasDatabaseName("ix_wishlists_owner_id");
+                        .HasDatabaseName("ix_wishlists_owner_id_visibility");
 
                     b.ToTable("wishlists", (string)null);
+                });
+
+            modelBuilder.Entity("Chikado.Domain.Entities.WishlistAllowedViewer", b =>
+                {
+                    b.Property<Guid>("WishlistId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("wishlist_id");
+
+                    b.Property<Guid>("ViewerUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("viewer_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("WishlistId", "ViewerUserId")
+                        .HasName("pk_wishlist_allowed_viewers");
+
+                    b.HasIndex("ViewerUserId")
+                        .HasDatabaseName("ix_wishlist_allowed_viewers_viewer_user_id");
+
+                    b.ToTable("wishlist_allowed_viewers", (string)null);
                 });
 
             modelBuilder.Entity("Chikado.Domain.Entities.WishlistFavorite", b =>
@@ -641,13 +672,34 @@ namespace Chikado.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Chikado.Domain.Entities.Wishlist", b =>
                 {
                     b.HasOne("Chikado.Domain.Entities.User", "Owner")
-                        .WithOne("Wishlist")
-                        .HasForeignKey("Chikado.Domain.Entities.Wishlist", "OwnerId")
+                        .WithMany("Wishlists")
+                        .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_wishlists_users_owner_id");
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Chikado.Domain.Entities.WishlistAllowedViewer", b =>
+                {
+                    b.HasOne("Chikado.Domain.Entities.User", "ViewerUser")
+                        .WithMany()
+                        .HasForeignKey("ViewerUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_wishlist_allowed_viewers_users_viewer_user_id");
+
+                    b.HasOne("Chikado.Domain.Entities.Wishlist", "Wishlist")
+                        .WithMany("AllowedViewers")
+                        .HasForeignKey("WishlistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_wishlist_allowed_viewers_wishlists_wishlist_id");
+
+                    b.Navigation("ViewerUser");
+
+                    b.Navigation("Wishlist");
                 });
 
             modelBuilder.Entity("Chikado.Domain.Entities.WishlistFavorite", b =>
@@ -697,11 +749,13 @@ namespace Chikado.Infrastructure.Persistence.Migrations
 
                     b.Navigation("RefreshTokens");
 
-                    b.Navigation("Wishlist");
+                    b.Navigation("Wishlists");
                 });
 
             modelBuilder.Entity("Chikado.Domain.Entities.Wishlist", b =>
                 {
+                    b.Navigation("AllowedViewers");
+
                     b.Navigation("Items");
                 });
 

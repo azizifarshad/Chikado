@@ -2,8 +2,10 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Chikado.Application.Users.Contracts;
 using Chikado.Application.Wishlists.Contracts;
 using Chikado.Domain.Entities;
+using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Auth;
 using Chikado.Infrastructure.Persistence;
 using DotNet.Testcontainers.Builders;
@@ -33,6 +35,9 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
     private readonly string _uploadsDir = Path.Combine(Path.GetTempPath(), $"chikado_wl_uploads_{Guid.NewGuid():N}");
     private WebApplicationFactory<Program> _factory = null!;
     private Guid _ownerId;
+    private Guid _guest1Id;
+    private Guid _guest2Id;
+    private Guid _closeFriendId;
 
     public async Task InitializeAsync()
     {
@@ -82,9 +87,22 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
             IsPhoneVerified = true
         };
 
-        db.Users.AddRange(owner, guest1, guest2);
+        var closeFriend = new User
+        {
+            Username = "closefriend",
+            PhoneNumber = "+989125550004",
+            Name = "Close Friend",
+            PasswordHash = PasswordHashHelper.Hash("Pass123!"),
+            BirthDate = new DateOnly(2001, 4, 4),
+            IsPhoneVerified = true
+        };
+
+        db.Users.AddRange(owner, guest1, guest2, closeFriend);
         await db.SaveChangesAsync();
         _ownerId = owner.Id;
+        _guest1Id = guest1.Id;
+        _guest2Id = guest2.Id;
+        _closeFriendId = closeFriend.Id;
     }
 
     public async Task DisposeAsync()
@@ -125,24 +143,37 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var createdJson = JsonDocument.Parse(await createRes.Content.ReadAsStringAsync());
         var itemId = createdJson.RootElement.GetProperty("id").GetGuid();
 
-        // 3. Unauthorized edit returns 403
+        // 3. Non-followers cannot view or reserve followers wishlist (403)
+        var nonFollowerGet = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}/wishlist");
+        Assert.Equal(HttpStatusCode.Forbidden, nonFollowerGet.StatusCode);
+
+        var nonFollowerReserve = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
+        Assert.Equal(HttpStatusCode.Forbidden, nonFollowerReserve.StatusCode);
+
+        // Guest1 and Guest2 follow Owner and Owner accepts
+        await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/follow", new FollowRequest(true));
+        await guest2Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/follow", new FollowRequest(true));
+        await ownerClient.PostAsync($"/api/v1/profile/follow-requests/{_guest1Id}/accept", null);
+        await ownerClient.PostAsync($"/api/v1/profile/follow-requests/{_guest2Id}/accept", null);
+
+        // 4. Unauthorized edit returns 403
         var forbiddenEdit = await guest1Client.PatchAsJsonAsync($"/api/v1/wishlist/items/{itemId}",
             new UpdateWishlistItemRequest("Hacked", null, null, null, null, null, null));
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenEdit.StatusCode);
 
-        // 4. Owner cannot reserve own item (400)
+        // 5. Owner cannot reserve own item (400)
         var selfReserve = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
         Assert.Equal(HttpStatusCode.BadRequest, selfReserve.StatusCode);
 
-        // 5. Guest1 reserves item (200)
+        // 6. Guest1 (follower) reserves item (200)
         var g1Reserve = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
         Assert.Equal(HttpStatusCode.OK, g1Reserve.StatusCode);
 
-        // 6. Guest2 cannot reserve same item (409 Conflict)
+        // 7. Guest2 cannot reserve same item (409 Conflict)
         var g2Reserve = await guest2Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
         Assert.Equal(HttpStatusCode.Conflict, g2Reserve.StatusCode);
 
-        // 7. Owner sees isReserved=true, but reservedBy is hidden (null) and reservedByMe=false!
+        // 8. Owner sees isReserved=true, but reservedBy is hidden (null) and reservedByMe=false!
         var ownerView = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}");
         Assert.Equal(HttpStatusCode.OK, ownerView.StatusCode);
         var ownerItem = JsonDocument.Parse(await ownerView.Content.ReadAsStringAsync()).RootElement.GetProperty("item");
@@ -150,10 +181,50 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         Assert.False(ownerItem.GetProperty("reservedByMe").GetBoolean());
         Assert.Equal(JsonValueKind.Null, ownerItem.GetProperty("reservedBy").ValueKind);
 
-        // 8. Guest1 sees it in /api/v1/profile/reserved
+        // 9. Guest1 sees it in /api/v1/profile/reserved
         var reservedList = await guest1Client.GetAsync("/api/v1/profile/reserved");
         Assert.Equal(HttpStatusCode.OK, reservedList.StatusCode);
         var reservedArr = JsonDocument.Parse(await reservedList.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(1, reservedArr.GetArrayLength());
+
+        // 10. Dual wishlists & Close Friends access control
+        using var cfClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        await cfClient.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "closefriend", password = "Pass123!" });
+
+        var renameRes = await ownerClient.PatchAsJsonAsync("/api/v1/profile/wishlists/close_friends", new UpdateWishlistTitleRequest("VIP List"));
+        Assert.Equal(HttpStatusCode.OK, renameRes.StatusCode);
+
+        var cfCreateRes = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist",
+            new CreateWishlistItemRequest("Watch", null, "Special", 12000000, imageUrl, Visibility: "close_friends"));
+        Assert.Equal(HttpStatusCode.Created, cfCreateRes.StatusCode);
+        var cfItemId = JsonDocument.Parse(await cfCreateRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        // Follower guest1 cannot see close_friends wishlist
+        var followerCfGet = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends");
+        Assert.Equal(HttpStatusCode.Forbidden, followerCfGet.StatusCode);
+
+        // Add non-follower closeFriend to Close Friends list
+        var addCfRes = await ownerClient.PostAsync($"/api/v1/profile/wishlists/close-friends/{_closeFriendId}", null);
+        Assert.Equal(HttpStatusCode.OK, addCfRes.StatusCode);
+
+        // closeFriend (even without following) cannot see followers wishlist, CAN see close_friends wishlist!
+        var cfFollowersGet = await cfClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=followers");
+        Assert.Equal(HttpStatusCode.Forbidden, cfFollowersGet.StatusCode);
+
+        var cfAllowedGet = await cfClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends");
+        Assert.Equal(HttpStatusCode.OK, cfAllowedGet.StatusCode);
+        var cfAllowedJson = JsonDocument.Parse(await cfAllowedGet.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("VIP List", cfAllowedJson.GetProperty("title").GetString());
+        Assert.Equal(1, cfAllowedJson.GetProperty("items").GetArrayLength());
+
+        var cfReserveRes = await cfClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}/reserve", new ReserveWishlistItemRequest(true));
+        Assert.Equal(HttpStatusCode.OK, cfReserveRes.StatusCode);
+
+        // Removing from Close Friends revokes access immediately
+        var removeCfRes = await ownerClient.DeleteAsync($"/api/v1/profile/wishlists/close-friends/{_closeFriendId}");
+        Assert.Equal(HttpStatusCode.OK, removeCfRes.StatusCode);
+
+        var cfAfterRemove = await cfClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends");
+        Assert.Equal(HttpStatusCode.Forbidden, cfAfterRemove.StatusCode);
     }
 }

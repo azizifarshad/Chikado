@@ -1,4 +1,5 @@
 using Chikado.Domain.Entities;
+using Chikado.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -12,12 +13,17 @@ public sealed class WishlistConfiguration : IEntityTypeConfiguration<Wishlist>
         builder.HasKey(w => w.Id);
 
         builder.Property(w => w.Title).HasMaxLength(200).IsRequired();
+        builder.Property(w => w.Visibility)
+            .HasConversion<string>()
+            .HasMaxLength(24)
+            .IsRequired()
+            .HasDefaultValue(WishlistVisibility.Followers);
 
         builder.HasOne(w => w.Owner)
-            .WithOne(u => u.Wishlist)
-            .HasForeignKey<Wishlist>(w => w.OwnerId)
+            .WithMany(u => u.Wishlists)
+            .HasForeignKey(w => w.OwnerId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasIndex(w => w.OwnerId).IsUnique();
+        builder.HasIndex(w => new { w.OwnerId, w.Visibility }).IsUnique();
     }
 }

@@ -1,8 +1,11 @@
 import type {
+  CloseFriendUser,
   CreateWishlistItemInput,
+  UserWishlistSummary,
   WishlistData,
   WishlistEntry,
   WishlistItemDetailResponse,
+  WishlistVisibility,
 } from '~~/shared/types';
 
 export function useWishlist() {
@@ -21,9 +24,13 @@ export function useWishlist() {
     }
   }
 
-  async function getWishlist(userId: string): Promise<WishlistData | null> {
+  async function getWishlist(
+    userId: string,
+    visibility?: WishlistVisibility
+  ): Promise<WishlistData | null> {
     try {
       return await $fetch<WishlistData>(`/api/v1/users/${userId}/wishlist`, {
+        query: visibility ? { visibility } : undefined,
         credentials: 'include',
       });
     } catch {
@@ -60,6 +67,40 @@ export function useWishlist() {
     }
   }
 
+  async function updateWishlistTitle(
+    visibility: WishlistVisibility,
+    title: string
+  ): Promise<UserWishlistSummary | null> {
+    return await $fetch<UserWishlistSummary>(`/api/v1/profile/wishlists/${visibility}`, {
+      method: 'PATCH',
+      body: { title },
+      credentials: 'include',
+    });
+  }
+
+  async function getCloseFriends(): Promise<CloseFriendUser[]> {
+    return await $fetch<CloseFriendUser[]>('/api/v1/profile/wishlists/close-friends', {
+      credentials: 'include',
+    });
+  }
+
+  async function addCloseFriend(viewerId: string): Promise<CloseFriendUser> {
+    return await $fetch<CloseFriendUser>(
+      `/api/v1/profile/wishlists/close-friends/${viewerId}`,
+      {
+        method: 'POST',
+        credentials: 'include',
+      }
+    );
+  }
+
+  async function removeCloseFriend(viewerId: string): Promise<void> {
+    await $fetch(`/api/v1/profile/wishlists/close-friends/${viewerId}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+  }
+
   async function setReserve(
     userId: string,
     itemId: string | number,
@@ -94,5 +135,16 @@ export function useWishlist() {
     }
   }
 
-  return { uploadImage, getWishlist, getItem, addItem, setReserve, setFavorite };
+  return {
+    uploadImage,
+    getWishlist,
+    getItem,
+    addItem,
+    updateWishlistTitle,
+    getCloseFriends,
+    addCloseFriend,
+    removeCloseFriend,
+    setReserve,
+    setFavorite,
+  };
 }

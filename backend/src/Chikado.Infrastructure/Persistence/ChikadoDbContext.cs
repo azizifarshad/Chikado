@@ -9,6 +9,7 @@ public sealed class ChikadoDbContext(DbContextOptions<ChikadoDbContext> options)
     public DbSet<UserFollow> UserFollows => Set<UserFollow>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Wishlist> Wishlists => Set<Wishlist>();
+    public DbSet<WishlistAllowedViewer> WishlistAllowedViewers => Set<WishlistAllowedViewer>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
     public DbSet<GiftReservation> GiftReservations => Set<GiftReservation>();
     public DbSet<WishlistFavorite> WishlistFavorites => Set<WishlistFavorite>();

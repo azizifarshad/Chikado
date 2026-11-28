@@ -5,6 +5,13 @@ public sealed record WishlistPreviewDto(
     string Image,
     string Alt);
 
+public sealed record UserWishlistSummaryDto(
+    Guid Id,
+    string Title,
+    string Visibility,
+    int ItemCount,
+    IReadOnlyList<WishlistPreviewDto> Items);
+
 public sealed record ReservedItemPreviewDto(
     Guid Id,
     string Image,
@@ -39,6 +46,7 @@ public sealed record UserProfileDto(
     bool IsMutualFollow,
     int WishlistCount,
     IReadOnlyList<WishlistPreviewDto> Wishlist,
+    IReadOnlyList<UserWishlistSummaryDto> Wishlists,
     string FollowStatus = "none",
     string IncomingFollowStatus = "none",
     int PendingFollowRequestsCount = 0);

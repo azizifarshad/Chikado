@@ -2,6 +2,7 @@
 import type { WishlistEntry, WishlistItemDetailResponse } from '~~/shared/types';
 
 const route = useRoute();
+const auth = useAuth();
 const { currentUserId } = useUsers();
 const { setReserve, setFavorite } = useWishlist();
 
@@ -20,9 +21,13 @@ const { data: res, error } = await useFetch<WishlistItemDetailResponse>(
 );
 
 if (error.value || !res.value) {
+  const status = (error.value as { statusCode?: number } | null)?.statusCode;
   throw createError({
-    statusCode: 404,
-    statusMessage: 'کادو پیدا نشد',
+    statusCode: status === 403 ? 403 : 404,
+    statusMessage:
+      status === 403
+        ? 'شما به این کادو دسترسی ندارید'
+        : 'کادو پیدا نشد',
     fatal: true,
   });
 }
@@ -36,7 +41,7 @@ async function onToggleReserve() {
   const next = !it.reservedByMe;
   it.reservedByMe = next;
   it.reservedBy = next
-    ? [{ id: 'me', avatar: '/images/avatar-placeholder.jpg' }]
+    ? [{ id: 'me', avatar: auth.user.value?.avatar || '/images/NOT-TO-SAY.webp' }]
     : undefined;
 
   const success = await setReserve(id, it.id, next);

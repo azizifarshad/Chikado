@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { ref, computed, onBeforeUnmount } from 'vue';
+import type { ProfileResponse, WishlistVisibility } from '~~/shared/types';
 
 import IconChevronLeft from '~icons/mdi/chevron-left';
 import IconDotsHorizontal from '~icons/mdi/dots-horizontal';
@@ -19,6 +20,18 @@ const title = ref('');
 const link = ref('');
 const note = ref('');
 const price = ref<string>('');
+const visibility = ref<WishlistVisibility>('followers');
+const followersTitle = ref('ویش لیست فالوئرها');
+const closeFriendsTitle = ref('دوستان نزدیک');
+
+void $fetch<ProfileResponse>('/api/v1/profile', { credentials: 'include' })
+  .then((profile) => {
+    const f = profile.user.wishlists?.find((w) => w.visibility === 'followers');
+    const cf = profile.user.wishlists?.find((w) => w.visibility === 'close_friends');
+    if (f?.title) followersTitle.value = f.title;
+    if (cf?.title) closeFriendsTitle.value = cf.title;
+  })
+  .catch(() => {});
 
 const imageFile = ref<File | null>(null);
 const imagePreview = ref('');
@@ -105,6 +118,7 @@ async function handleAddItem() {
       note: note.value.trim() || undefined,
       price: parsedPrice,
       image: uploadedImageUrl,
+      visibility: visibility.value,
     });
 
     if (!created) {
@@ -191,6 +205,44 @@ onBeforeUnmount(() => {
           class="flex flex-col gap-5"
           @submit.prevent="handleAddItem"
         >
+          <!-- Target wishlist selector -->
+          <div class="flex flex-col gap-2">
+            <span class="text-xs font-medium text-primary-400">افزودن به کدام ویش‌لیست؟</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                class="flex flex-col items-start gap-0.5 rounded-2xl border px-3.5 py-2.5 text-right transition active:scale-[0.98]"
+                :class="
+                  visibility === 'followers'
+                    ? 'border-accent-500 bg-accent-500/10 ring-1 ring-accent-500'
+                    : 'border-box-300 bg-box-primary hover:bg-box-secondary'
+                "
+                @click="visibility = 'followers'"
+              >
+                <span class="truncate w-full text-xs font-bold text-primary-700">
+                  {{ followersTitle }}
+                </span>
+                <span class="text-[10px] text-primary-400">همه فالوئرها می‌بینند</span>
+              </button>
+
+              <button
+                type="button"
+                class="flex flex-col items-start gap-0.5 rounded-2xl border px-3.5 py-2.5 text-right transition active:scale-[0.98]"
+                :class="
+                  visibility === 'close_friends'
+                    ? 'border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500'
+                    : 'border-box-300 bg-box-primary hover:bg-box-secondary'
+                "
+                @click="visibility = 'close_friends'"
+              >
+                <span class="truncate w-full text-xs font-bold text-primary-700">
+                  {{ closeFriendsTitle }}
+                </span>
+                <span class="text-[10px] text-emerald-600 dark:text-emerald-400">فقط کلوز فرند</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Image upload -->
           <div>
             <input
