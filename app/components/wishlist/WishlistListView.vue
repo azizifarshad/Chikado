@@ -242,10 +242,10 @@ const iconBtn =
                 :alt="item.title"
                 class="h-full w-full object-cover"
               />
-              <!-- فقط برای بازدیدکننده‌ها -->
+              <!-- وضعیت رزرو بدون نمایش هویت رزروکننده -->
               <span
-                v-if="!isOwner && item.reservedBy?.length"
-                class="absolute left-1/2 top-3 -translate-x-1/2 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur-md"
+                v-if="item.isReserved || item.reservedBy?.length"
+                class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md shadow-sm"
               >
                 رزرو شده
               </span>

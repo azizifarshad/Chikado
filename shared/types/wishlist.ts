@@ -15,6 +15,7 @@ export interface WishlistEntry {
   colors?: string[];
   color?: string;
   shopUrl?: string;
+  isReserved?: boolean;
   reservedBy?: WishlistReserver[];
   reservedByMe?: boolean;
   isFavorite?: boolean;

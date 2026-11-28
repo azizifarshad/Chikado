@@ -6,6 +6,7 @@ export interface WishlistItem {
   id: string;
   image: string;
   alt: string;
+  isReserved?: boolean;
 }
 
 export interface UserWishlistSummary {

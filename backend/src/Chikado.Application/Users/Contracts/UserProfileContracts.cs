@@ -3,7 +3,8 @@ namespace Chikado.Application.Users.Contracts;
 public sealed record WishlistPreviewDto(
     Guid Id,
     string Image,
-    string Alt);
+    string Alt,
+    bool IsReserved = false);
 
 public sealed record UserWishlistSummaryDto(
     Guid Id,

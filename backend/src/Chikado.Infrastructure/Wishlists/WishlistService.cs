@@ -462,7 +462,6 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         }
 
         var activeReservation = await dbContext.GiftReservations
-            .Include(r => r.Reserver)
             .FirstOrDefaultAsync(r => r.WishlistItemId == itemId && r.Status == ReservationStatus.Active, cancellationToken);
 
         var desiredReserve = reserve ?? (activeReservation is null || activeReservation.ReserverId != requesterId);
@@ -473,8 +472,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             {
                 if (activeReservation.ReserverId == requesterId)
                 {
-                    var avatar = DefaultAvatars.Resolve(activeReservation.Reserver.AvatarUrl, activeReservation.Reserver.Gender);
-                    return (true, 200, "Already reserved by you.", new ReserveResultDto(true, true, [new WishlistReserverDto(requesterId, avatar)]));
+                    return (true, 200, "Already reserved by you.", new ReserveResultDto(true, true, null));
                 }
 
                 return (false, 409, "This gift is already reserved by another user.", null);
@@ -496,15 +494,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
                 return (false, 409, "This gift was just reserved by another user.", null);
             }
 
-            var reserverInfo = await dbContext.Users
-                .Where(u => u.Id == requesterId)
-                .Select(u => new { u.AvatarUrl, u.Gender })
-                .FirstOrDefaultAsync(cancellationToken);
-            var reserverAvatar = reserverInfo is null
-                ? DefaultAvatars.PreferNotToSay
-                : DefaultAvatars.Resolve(reserverInfo.AvatarUrl, reserverInfo.Gender);
-
-            return (true, 200, "Gift reserved.", new ReserveResultDto(true, true, [new WishlistReserverDto(requesterId, reserverAvatar)]));
+            return (true, 200, "Gift reserved.", new ReserveResultDto(true, true, null));
         }
 
         if (activeReservation is null)
@@ -664,22 +654,12 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         var activeReservation = item.Reservations.FirstOrDefault(r => r.Status == ReservationStatus.Active);
         var isReserved = activeReservation is not null;
 
-        // Server-side privacy enforcement: never expose reserver identity to the wishlist owner
+        // Server-side privacy enforcement: never expose reserver identity to the owner or any third-party visitor
         IReadOnlyList<WishlistReserverDto>? reservedBy = null;
-        var reservedByMe = false;
-
-        if (!isOwner && activeReservation is not null)
-        {
-            reservedByMe = requesterId.HasValue && activeReservation.ReserverId == requesterId.Value;
-            reservedBy =
-            [
-                new WishlistReserverDto(
-                    activeReservation.ReserverId,
-                    activeReservation.Reserver is null
-                        ? DefaultAvatars.PreferNotToSay
-                        : DefaultAvatars.Resolve(activeReservation.Reserver.AvatarUrl, activeReservation.Reserver.Gender))
-            ];
-        }
+        var reservedByMe = !isOwner
+            && activeReservation is not null
+            && requesterId.HasValue
+            && activeReservation.ReserverId == requesterId.Value;
 
         var isFavorite = requesterId.HasValue
             && item.Favorites.Any(f => f.UserId == requesterId.Value);

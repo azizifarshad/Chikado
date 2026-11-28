@@ -717,6 +717,7 @@ public sealed class UserProfileService(
         var userWishlists = await dbContext.Wishlists
             .AsNoTracking()
             .Include(w => w.Items)
+                .ThenInclude(wi => wi.Reservations.Where(r => r.Status == ReservationStatus.Active))
             .Where(w => w.OwnerId == user.Id)
             .ToListAsync(cancellationToken);
 
@@ -738,7 +739,8 @@ public sealed class UserProfileService(
                 .Select(wi => new WishlistPreviewDto(
                     wi.Id,
                     wi.ImageUrl ?? DefaultWishlistImage,
-                    wi.Title))
+                    wi.Title,
+                    wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
                 .ToList() ?? [];
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
@@ -756,7 +758,8 @@ public sealed class UserProfileService(
                 .Select(wi => new WishlistPreviewDto(
                     wi.Id,
                     wi.ImageUrl ?? DefaultWishlistImage,
-                    wi.Title))
+                    wi.Title,
+                    wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
                 .ToList() ?? [];
 
             visibleWishlists.Add(new UserWishlistSummaryDto(

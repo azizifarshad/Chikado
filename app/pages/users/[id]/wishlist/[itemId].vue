@@ -37,15 +37,15 @@ const item = ref<WishlistEntry>(structuredClone(res.value.item));
 // رزرو (optimistic؛ با خطا برمی‌گردد)
 async function onToggleReserve() {
   const it = item.value;
-  const prev = { by: it.reservedBy, me: it.reservedByMe };
+  const prev = { isReserved: it.isReserved, by: it.reservedBy, me: it.reservedByMe };
   const next = !it.reservedByMe;
   it.reservedByMe = next;
-  it.reservedBy = next
-    ? [{ id: 'me', avatar: auth.user.value?.avatar || '/images/NOT-TO-SAY.webp' }]
-    : undefined;
+  it.isReserved = next;
+  it.reservedBy = undefined;
 
   const success = await setReserve(id, it.id, next);
   if (!success) {
+    it.isReserved = prev.isReserved;
     it.reservedBy = prev.by;
     it.reservedByMe = prev.me;
   }
