@@ -16,9 +16,9 @@ if (isSelf.value) {
 }
 
 const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: user, error: userError } = await useFetch<ProfileUser>(
+const { data: user, error: userError, refresh } = await useFetch<ProfileUser>(
   `/api/v1/users/${id}`,
-  { credentials: 'include', headers }
+  { credentials: 'include', headers, deep: true }
 );
 if (!isSelf.value && (userError.value || !user.value)) {
   throw createError({
@@ -46,23 +46,27 @@ async function onToggleFollow() {
   const nextFollow = prevStatus === 'none';
 
   followBusy.value = true;
-  u.followStatus = nextFollow ? 'pending' : 'none';
-  u.isFollowing = false;
-  u.isMutualFollow = false;
-  if (!nextFollow && prevIsFollowing) {
-    u.followers = Math.max(0, u.followers - 1);
-  }
+  user.value = {
+    ...u,
+    followStatus: nextFollow ? 'pending' : 'none',
+    isFollowing: false,
+    isMutualFollow: false,
+    followers: !nextFollow && prevIsFollowing ? Math.max(0, u.followers - 1) : u.followers,
+  };
 
   try {
     const res = await setFollow(u.id, nextFollow);
-    if (res) {
-      u.followStatus = res.followStatus;
-      u.incomingFollowStatus = res.incomingFollowStatus;
-      u.isFollowing = res.isFollowing;
-      u.isMutualFollow = res.isMutualFollow;
-      u.followers = res.followers;
+    if (res && user.value) {
+      user.value = {
+        ...user.value,
+        followStatus: res.followStatus,
+        incomingFollowStatus: res.incomingFollowStatus,
+        isFollowing: res.isFollowing,
+        isMutualFollow: res.isMutualFollow,
+        followers: res.followers,
+      };
       if (!res.isFollowing && prevIsFollowing) {
-        await refreshNuxtData();
+        await refresh();
       }
       notify.success(
         nextFollow
@@ -73,10 +77,13 @@ async function onToggleFollow() {
       );
     }
   } catch {
-    u.followStatus = prevStatus;
-    u.isFollowing = prevIsFollowing;
-    u.followers = prevFollowers;
-    u.isMutualFollow = prevMutual;
+    user.value = {
+      ...u,
+      followStatus: prevStatus,
+      isFollowing: prevIsFollowing,
+      followers: prevFollowers,
+      isMutualFollow: prevMutual,
+    };
     notify.error('به‌روزرسانی وضعیت دنبال کردن انجام نشد');
   } finally {
     followBusy.value = false;
@@ -92,25 +99,32 @@ async function onRespondIncoming(accept: boolean) {
   const prevMutual = !!u.isMutualFollow;
 
   followBusy.value = true;
-  u.incomingFollowStatus = accept ? 'accepted' : 'none';
-  if (accept) {
-    u.following += 1;
-    if (u.followStatus === 'accepted') {
-      u.isMutualFollow = true;
-    }
-  }
+  user.value = {
+    ...u,
+    incomingFollowStatus: accept ? 'accepted' : 'none',
+    following: accept ? u.following + 1 : u.following,
+    isMutualFollow: accept && u.followStatus === 'accepted' ? true : u.isMutualFollow,
+  };
 
   try {
     const res = accept
       ? await acceptFollowRequest(u.id)
       : await rejectFollowRequest(u.id);
-    u.isMutualFollow = res.isMutualFollow;
+    if (user.value) {
+      user.value = {
+        ...user.value,
+        isMutualFollow: res.isMutualFollow,
+      };
+    }
     void fetchNotifications(true);
     notify.success(accept ? `درخواست ${u.name} تایید شد` : 'درخواست رد شد');
   } catch {
-    u.incomingFollowStatus = prevIncoming;
-    u.following = prevFollowing;
-    u.isMutualFollow = prevMutual;
+    user.value = {
+      ...u,
+      incomingFollowStatus: prevIncoming,
+      following: prevFollowing,
+      isMutualFollow: prevMutual,
+    };
     notify.error('ثبت پاسخ با خطا مواجه شد');
   } finally {
     followBusy.value = false;

@@ -22,6 +22,7 @@ const { data, error, refresh } = await useFetch<WishlistData>(
     headers,
     immediate: Boolean(ownerId),
     watch: [visibility],
+    deep: true,
   }
 );
 if (error.value || !data.value) {
@@ -41,7 +42,7 @@ if (error.value || !data.value) {
     :title="data.title"
     :visibility="data.visibility"
     :items="data.items"
-    @title-updated="(t) => { if (data) data.title = t; }"
+    @title-updated="(t) => { if (data) data = { ...data, title: t }; }"
     @changed="() => refresh()"
     @back="goBack"
   />

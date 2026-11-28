@@ -7,6 +7,7 @@ const { data: profile, status, error, refresh } = await useFetch<ProfileResponse
   {
     credentials: 'include',
     headers,
+    deep: true,
   }
 );
 
