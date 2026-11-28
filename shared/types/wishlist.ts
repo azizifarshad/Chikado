@@ -51,6 +51,15 @@ export interface CreateWishlistItemInput {
   visibility?: WishlistVisibility;
 }
 
+export interface UpdateWishlistItemInput {
+  title?: string;
+  link?: string;
+  note?: string;
+  price?: number;
+  image?: string;
+  visibility?: WishlistVisibility;
+}
+
 export interface CloseFriendUser {
   id: string;
   name: string;

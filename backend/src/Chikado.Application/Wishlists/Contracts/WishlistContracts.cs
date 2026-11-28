@@ -91,7 +91,8 @@ public sealed record UpdateWishlistItemRequest(
     decimal? Price,
     string? Image,
     string? Size,
-    string[]? Colors);
+    string[]? Colors,
+    string? Visibility = null);
 
 public sealed record UpdateWishlistTitleRequest(string Title);
 

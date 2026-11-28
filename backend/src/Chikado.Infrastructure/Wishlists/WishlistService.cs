@@ -201,6 +201,27 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             return (false, 400, "Shop link must be an HTTP or HTTPS URL.", null);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Visibility))
+        {
+            if (!WishlistVisibilityMapper.TryParseApiString(request.Visibility, out var targetVisibility))
+            {
+                return (false, 400, "Invalid wishlist visibility.", null);
+            }
+
+            if (targetVisibility != item.Wishlist.Visibility)
+            {
+                var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == requesterId, cancellationToken);
+                if (owner is null)
+                {
+                    return (false, 404, "User not found.", null);
+                }
+
+                var targetWishlist = await GetOrCreateWishlistAsync(owner, targetVisibility, cancellationToken);
+                item.WishlistId = targetWishlist.Id;
+                item.Wishlist = targetWishlist;
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(request.Title))
         {
             item.Title = request.Title.Trim();
@@ -291,6 +312,28 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             wishlist.Title,
             WishlistVisibilityMapper.ToApiString(wishlist.Visibility),
             count));
+    }
+
+    public async Task<(bool Succeeded, int StatusCode, string Message)> DeleteWishlistAsync(
+        Guid ownerId,
+        string visibility,
+        CancellationToken cancellationToken = default)
+    {
+        if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
+        {
+            return (false, 400, "Invalid wishlist visibility.");
+        }
+
+        var wishlist = await dbContext.Wishlists
+            .FirstOrDefaultAsync(w => w.OwnerId == ownerId && w.Visibility == parsedVisibility, cancellationToken);
+
+        if (wishlist is not null)
+        {
+            dbContext.Wishlists.Remove(wishlist);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return (true, 200, "Wishlist deleted.");
     }
 
     public async Task<IReadOnlyList<CloseFriendUserDto>> GetCloseFriendsAsync(

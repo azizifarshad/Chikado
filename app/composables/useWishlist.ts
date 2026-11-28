@@ -1,6 +1,7 @@
 import type {
   CloseFriendUser,
   CreateWishlistItemInput,
+  UpdateWishlistItemInput,
   UserWishlistSummary,
   WishlistData,
   WishlistEntry,
@@ -64,6 +65,45 @@ export function useWishlist() {
       });
     } catch {
       return null;
+    }
+  }
+
+  async function updateItem(
+    itemId: string,
+    item: UpdateWishlistItemInput
+  ): Promise<WishlistEntry | null> {
+    try {
+      return await $fetch<WishlistEntry>(`/api/v1/wishlist/items/${itemId}`, {
+        method: 'PATCH',
+        body: item,
+        credentials: 'include',
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function deleteItem(itemId: string): Promise<boolean> {
+    try {
+      await $fetch(`/api/v1/wishlist/items/${itemId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function deleteWishlist(visibility: WishlistVisibility): Promise<boolean> {
+    try {
+      await $fetch(`/api/v1/profile/wishlists/${visibility}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -140,6 +180,9 @@ export function useWishlist() {
     getWishlist,
     getItem,
     addItem,
+    updateItem,
+    deleteItem,
+    deleteWishlist,
     updateWishlistTitle,
     getCloseFriends,
     addCloseFriend,

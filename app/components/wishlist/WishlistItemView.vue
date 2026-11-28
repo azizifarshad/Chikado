@@ -1,22 +1,37 @@
 <script lang="ts" setup>
-import IconDots from '~icons/mdi/dots-horizontal';
 import IconChevronRight from '~icons/mdi/chevron-right';
 import IconHeart from '~icons/mdi/heart';
 import IconHeartOutline from '~icons/mdi/heart-outline';
 import IconArrow from '~icons/mdi/arrow-top-right';
 import IconShare from '~icons/mdi/export-variant';
-import type { WishlistEntry } from '~~/shared/types';
+import IconPencil from '~icons/mdi/pencil-outline';
+import IconTrash from '~icons/mdi/delete-outline';
+import IconSwapHorizontal from '~icons/mdi/swap-horizontal';
+import IconStar from '~icons/mdi/star';
+import IconAccountGroup from '~icons/mdi/account-group-outline';
+import type { WishlistEntry, WishlistVisibility } from '~~/shared/types';
 
 const props = defineProps<{
   item: WishlistEntry;
   /** true = کادوی خودم (بدون رزرو و علاقه‌مندی) */
   isOwner: boolean;
+  visibility?: WishlistVisibility;
+  wishlistTitle?: string;
+  busy?: boolean;
 }>();
 const emit = defineEmits<{
   (e: 'back'): void;
   (e: 'toggle-reserve'): void;
   (e: 'toggle-favorite'): void;
+  (e: 'edit'): void;
+  (e: 'delete'): void;
+  (e: 'move', target: WishlistVisibility): void;
 }>();
+
+const confirmDelete = ref(false);
+const otherVisibility = computed<WishlistVisibility>(() =>
+  props.visibility === 'close_friends' ? 'followers' : 'close_friends'
+);
 
 const reservedByOther = computed(
   () => !props.item.reservedByMe && !!props.item.reservedBy?.length
@@ -52,9 +67,28 @@ const topBtn =
         >
           <IconChevronRight class="h-5 w-5" />
         </button>
-        <button v-if="isOwner" type="button" :class="topBtn" aria-label="بیشتر">
-          <IconDots class="h-5 w-5" />
-        </button>
+        <div v-if="isOwner" class="flex items-center gap-2">
+          <button
+            type="button"
+            :disabled="busy"
+            :class="topBtn"
+            aria-label="ویرایش کادو"
+            title="ویرایش کادو"
+            @click="emit('edit')"
+          >
+            <IconPencil class="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            :disabled="busy"
+            class="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition active:scale-90 hover:bg-red-500/20 disabled:opacity-50"
+            aria-label="حذف کادو"
+            title="حذف کادو"
+            @click="confirmDelete = true"
+          >
+            <IconTrash class="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       <!-- محتوای کادو: موبایل ستونی / دسکتاپ دو ستونه -->
@@ -115,6 +149,36 @@ const topBtn =
                 >
                   {{ item.brand }}
                 </p>
+
+                <!-- Owner wishlist badge + quick move -->
+                <div v-if="isOwner && visibility" class="mt-3 flex flex-wrap items-center gap-2">
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium"
+                    :class="
+                      visibility === 'close_friends'
+                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        : 'bg-box-secondary text-primary-500'
+                    "
+                  >
+                    <IconStar v-if="visibility === 'close_friends'" class="h-3.5 w-3.5" />
+                    <IconAccountGroup v-else class="h-3.5 w-3.5" />
+                    {{ wishlistTitle || (visibility === 'close_friends' ? 'دوستان نزدیک' : 'ویش لیست فالوئرها') }}
+                  </span>
+
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    class="inline-flex items-center gap-1 rounded-full border border-box-300 bg-box-secondary px-3 py-1 text-xs font-medium text-primary-600 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                    @click="emit('move', otherVisibility)"
+                  >
+                    <IconSwapHorizontal class="h-3.5 w-3.5" />
+                    {{
+                      otherVisibility === 'followers'
+                        ? 'انتقال به لیست اصلی (فالوئرها)'
+                        : 'انتقال به کلوز فرند'
+                    }}
+                  </button>
+                </div>
               </div>
 
               <!-- رزرو: فقط بازدیدکننده -->
@@ -192,6 +256,42 @@ const topBtn =
               مشاهده در فروشگاه
             </component>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Delete confirmation -->
+    <div
+      v-if="isOwner && confirmDelete"
+      class="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      @click.self="confirmDelete = false"
+    >
+      <div
+        dir="rtl"
+        role="alertdialog"
+        aria-modal="true"
+        class="w-full max-w-sm rounded-3xl border border-box-300 bg-box-primary p-6 shadow-2xl"
+      >
+        <h3 class="text-base font-bold text-primary-700">حذف کادو</h3>
+        <p class="mt-2 text-xs leading-6 text-primary-400">
+          آیا از حذف «{{ item.title }}» مطمئن هستید؟ این عمل قابل بازگشت نیست.
+        </p>
+        <div class="mt-5 flex gap-2.5">
+          <button
+            type="button"
+            :disabled="busy"
+            class="flex-1 rounded-full bg-red-600 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 active:scale-95 disabled:opacity-50"
+            @click="confirmDelete = false; emit('delete')"
+          >
+            بله، حذف شود
+          </button>
+          <button
+            type="button"
+            class="flex-1 rounded-full border border-box-300 bg-box-secondary py-2.5 text-xs font-medium text-primary-600 transition active:scale-95"
+            @click="confirmDelete = false"
+          >
+            انصراف
+          </button>
         </div>
       </div>
     </div>

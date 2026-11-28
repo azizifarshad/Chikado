@@ -220,11 +220,30 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var cfReserveRes = await cfClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}/reserve", new ReserveWishlistItemRequest(true));
         Assert.Equal(HttpStatusCode.OK, cfReserveRes.StatusCode);
 
+        // Moving item from close_friends to followers updates visibility for both followers and close friends
+        var moveRes = await ownerClient.PatchAsJsonAsync($"/api/v1/wishlist/items/{cfItemId}",
+            new UpdateWishlistItemRequest("Watch Moved", null, null, null, null, null, null, "followers"));
+        Assert.Equal(HttpStatusCode.OK, moveRes.StatusCode);
+
+        var followerNowSees = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}");
+        Assert.Equal(HttpStatusCode.OK, followerNowSees.StatusCode);
+
         // Removing from Close Friends revokes access immediately
         var removeCfRes = await ownerClient.DeleteAsync($"/api/v1/profile/wishlists/close-friends/{_closeFriendId}");
         Assert.Equal(HttpStatusCode.OK, removeCfRes.StatusCode);
 
         var cfAfterRemove = await cfClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends");
         Assert.Equal(HttpStatusCode.Forbidden, cfAfterRemove.StatusCode);
+
+        // Delete item and delete/clear wishlist
+        var delItemRes = await ownerClient.DeleteAsync($"/api/v1/wishlist/items/{cfItemId}");
+        Assert.Equal(HttpStatusCode.OK, delItemRes.StatusCode);
+
+        var delListRes = await ownerClient.DeleteAsync("/api/v1/profile/wishlists/followers");
+        Assert.Equal(HttpStatusCode.OK, delListRes.StatusCode);
+
+        var afterClear = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=followers");
+        Assert.Equal(HttpStatusCode.OK, afterClear.StatusCode);
+        Assert.Equal(0, JsonDocument.Parse(await afterClear.Content.ReadAsStringAsync()).RootElement.GetProperty("items").GetArrayLength());
     }
 }

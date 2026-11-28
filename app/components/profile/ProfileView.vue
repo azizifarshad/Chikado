@@ -9,6 +9,7 @@ import IconCheck from '~icons/mdi/check';
 import IconStar from '~icons/mdi/star';
 import IconLock from '~icons/mdi/lock-outline';
 import IconAccountGroup from '~icons/mdi/account-group-outline';
+import IconTrash from '~icons/mdi/delete-outline';
 import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
 import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
 import type { HeaderUser, ReservedItem, UserWishlistSummary, WishlistItem, WishlistVisibility } from '~~/shared/types';
@@ -34,7 +35,7 @@ const emit = defineEmits<{
 }>();
 
 const { unreadCount, pendingFollowRequestCount } = useNotifications();
-const { updateWishlistTitle } = useWishlist();
+const { updateWishlistTitle, deleteWishlist } = useWishlist();
 const notify = useNotify();
 
 const fa = (n: number) => n.toLocaleString('fa-IR');
@@ -123,6 +124,26 @@ const closeFriendsModalOpen = ref(false);
 const editingVisibility = ref<WishlistVisibility | null>(null);
 const editingTitleInput = ref('');
 const renamingBusy = ref(false);
+const deletingWishlistTarget = ref<UserWishlistSummary | null>(null);
+const deletingWishlistBusy = ref(false);
+
+async function confirmDeleteWishlist() {
+  const target = deletingWishlistTarget.value;
+  if (!target || deletingWishlistBusy.value) return;
+  deletingWishlistBusy.value = true;
+  try {
+    const ok = await deleteWishlist(target.visibility);
+    if (!ok) {
+      notify.error('حذف ویش‌لیست انجام نشد');
+      return;
+    }
+    deletingWishlistTarget.value = null;
+    await refreshNuxtData();
+    notify.success('ویش‌لیست پاک شد');
+  } finally {
+    deletingWishlistBusy.value = false;
+  }
+}
 
 function startEditTitle(w: UserWishlistSummary) {
   editingVisibility.value = w.visibility;
@@ -380,6 +401,17 @@ const iconBtn =
               >
                 <IconPencil class="h-3.5 w-3.5" />
               </button>
+
+              <button
+                v-if="isOwner && (w.itemCount > 0 || w.id !== '00000000-0000-0000-0000-000000000000')"
+                type="button"
+                class="flex h-7 w-7 items-center justify-center rounded-full text-red-500/80 transition hover:bg-red-500/10 hover:text-red-600"
+                aria-label="حذف ویش‌لیست"
+                title="حذف ویش‌لیست"
+                @click="deletingWishlistTarget = w"
+              >
+                <IconTrash class="h-3.5 w-3.5" />
+              </button>
             </template>
           </div>
 
@@ -514,6 +546,41 @@ const iconBtn =
       :open="closeFriendsModalOpen"
       @close="closeFriendsModalOpen = false"
     />
+
+    <div
+      v-if="isOwner && deletingWishlistTarget"
+      class="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      @click.self="deletingWishlistTarget = null"
+    >
+      <div
+        dir="rtl"
+        role="alertdialog"
+        aria-modal="true"
+        class="w-full max-w-sm rounded-3xl border border-box-300 bg-box-primary p-6 shadow-2xl"
+      >
+        <h3 class="text-base font-bold text-primary-700">حذف ویش‌لیست</h3>
+        <p class="mt-2 text-xs leading-6 text-primary-400">
+          تمام کادوهای داخل «{{ deletingWishlistTarget.title }}» حذف می‌شوند. مطمئن هستید؟
+        </p>
+        <div class="mt-5 flex gap-2.5">
+          <button
+            type="button"
+            :disabled="deletingWishlistBusy"
+            class="flex-1 rounded-full bg-red-600 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 active:scale-95 disabled:opacity-50"
+            @click="confirmDeleteWishlist"
+          >
+            بله، حذف شود
+          </button>
+          <button
+            type="button"
+            class="flex-1 rounded-full border border-box-300 bg-box-secondary py-2.5 text-xs font-medium text-primary-600 transition active:scale-95"
+            @click="deletingWishlistTarget = null"
+          >
+            انصراف
+          </button>
+        </div>
+      </div>
+    </div>
 
     <BottomNav />
   </div>

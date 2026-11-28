@@ -90,6 +90,23 @@ public static class WishlistEndpoints
                 : Results.Json(new { success = false, message }, statusCode: statusCode);
         }).WithTags("Wishlist").RequireAuthorization();
 
+        endpoints.MapDelete("/api/v1/profile/wishlists/{visibility}", async (
+            string visibility,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message) = await wishlistService.DeleteWishlistAsync(requesterId, visibility, ct);
+            return succeeded
+                ? Results.Ok(new { success = true })
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
         endpoints.MapGet("/api/v1/profile/wishlists/close-friends", async (
             ClaimsPrincipal principal,
             IWishlistService wishlistService,

@@ -5,6 +5,7 @@ import IconChevronRight from '~icons/mdi/chevron-right';
 import IconStar from '~icons/mdi/star';
 import IconAccountGroup from '~icons/mdi/account-group-outline';
 import IconPencil from '~icons/mdi/pencil-outline';
+import IconTrash from '~icons/mdi/delete-outline';
 import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
 import type { WishlistEntry, WishlistOwner, WishlistVisibility } from '~~/shared/types';
 
@@ -19,16 +20,58 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'back'): void;
   (e: 'title-updated', title: string): void;
+  (e: 'changed'): void;
 }>();
 
 const { unreadCount } = useNotifications();
-const { updateWishlistTitle } = useWishlist();
+const { updateWishlistTitle, deleteItem, deleteWishlist } = useWishlist();
 const notify = useNotify();
 
 const closeFriendsOpen = ref(false);
 const editingTitle = ref(false);
 const titleDraft = ref(props.title);
 const savingTitle = ref(false);
+const editingItem = ref<WishlistEntry | null>(null);
+const deletingItem = ref<WishlistEntry | null>(null);
+const confirmClearList = ref(false);
+const actionBusy = ref(false);
+
+async function confirmDeleteItem() {
+  const target = deletingItem.value;
+  if (!target || actionBusy.value) return;
+  actionBusy.value = true;
+  try {
+    const ok = await deleteItem(target.id);
+    if (!ok) {
+      notify.error('حذف کادو انجام نشد');
+      return;
+    }
+    deletingItem.value = null;
+    await refreshNuxtData();
+    emit('changed');
+    notify.success('کادو حذف شد');
+  } finally {
+    actionBusy.value = false;
+  }
+}
+
+async function confirmDeleteList() {
+  if (!props.visibility || actionBusy.value) return;
+  actionBusy.value = true;
+  try {
+    const ok = await deleteWishlist(props.visibility);
+    if (!ok) {
+      notify.error('حذف لیست انجام نشد');
+      return;
+    }
+    confirmClearList.value = false;
+    await refreshNuxtData();
+    emit('changed');
+    notify.success('لیست پاک شد');
+  } finally {
+    actionBusy.value = false;
+  }
+}
 
 watch(
   () => props.title,
@@ -163,22 +206,33 @@ const iconBtn =
           </span>
         </div>
 
-        <button
-          v-if="isOwner && visibility === 'close_friends'"
-          type="button"
-          class="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/20 active:scale-95"
-          @click="closeFriendsOpen = true"
-        >
-          <IconStar class="h-3.5 w-3.5" />
-          مدیریت کلوز فرند
-        </button>
+        <div v-if="isOwner && visibility" class="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <button
+            v-if="visibility === 'close_friends'"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/20 active:scale-95"
+            @click="closeFriendsOpen = true"
+          >
+            <IconStar class="h-3.5 w-3.5" />
+            مدیریت کلوز فرند
+          </button>
+
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-full border border-red-300/70 bg-red-500/5 px-3.5 py-1.5 text-xs font-medium text-red-500 transition hover:bg-red-500/15 active:scale-95"
+            @click="confirmClearList = true"
+          >
+            <IconTrash class="h-3.5 w-3.5" />
+            حذف لیست
+          </button>
+        </div>
       </header>
 
       <ul
         v-if="items.length"
         class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5"
       >
-        <li v-for="item in items" :key="item.id">
+        <li v-for="item in items" :key="item.id" class="relative">
           <NuxtLink :to="`${base}/${item.id}`" class="group block">
             <div
               class="relative aspect-[3/4] overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition duration-200 group-hover:scale-[1.02] group-hover:shadow-md"
@@ -205,6 +259,27 @@ const iconBtn =
               </p>
             </div>
           </NuxtLink>
+
+          <div v-if="isOwner" class="absolute left-2 top-2 z-10 flex items-center gap-1.5">
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-primary-700 shadow-sm backdrop-blur transition hover:bg-white active:scale-90"
+              aria-label="ویرایش کادو"
+              title="ویرایش کادو"
+              @click.prevent.stop="editingItem = item"
+            >
+              <IconPencil class="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-red-600 shadow-sm backdrop-blur transition hover:bg-white active:scale-90"
+              aria-label="حذف کادو"
+              title="حذف کادو"
+              @click.prevent.stop="deletingItem = item"
+            >
+              <IconTrash class="h-4 w-4" />
+            </button>
+          </div>
         </li>
       </ul>
       <p v-else class="mt-16 text-center text-sm text-primary-350">
@@ -217,6 +292,55 @@ const iconBtn =
       :open="closeFriendsOpen"
       @close="closeFriendsOpen = false"
     />
+
+    <AddWishlistItemModal
+      v-if="isOwner && editingItem"
+      :edit-item="{ item: editingItem, visibility }"
+      @close="editingItem = null"
+      @saved="emit('changed')"
+    />
+
+    <!-- Confirm delete item or clear list -->
+    <div
+      v-if="isOwner && (deletingItem || confirmClearList)"
+      class="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      @click.self="deletingItem = null; confirmClearList = false"
+    >
+      <div
+        dir="rtl"
+        role="alertdialog"
+        aria-modal="true"
+        class="w-full max-w-sm rounded-3xl border border-box-300 bg-box-primary p-6 shadow-2xl"
+      >
+        <h3 class="text-base font-bold text-primary-700">
+          {{ deletingItem ? 'حذف کادو' : 'حذف ویش‌لیست' }}
+        </h3>
+        <p class="mt-2 text-xs leading-6 text-primary-400">
+          {{
+            deletingItem
+              ? `آیا از حذف «${deletingItem.title}» مطمئن هستید؟`
+              : `تمام کادوهای لیست «${title}» حذف می‌شوند. مطمئن هستید؟`
+          }}
+        </p>
+        <div class="mt-5 flex gap-2.5">
+          <button
+            type="button"
+            :disabled="actionBusy"
+            class="flex-1 rounded-full bg-red-600 py-2.5 text-xs font-semibold text-white transition hover:bg-red-700 active:scale-95 disabled:opacity-50"
+            @click="deletingItem ? confirmDeleteItem() : confirmDeleteList()"
+          >
+            بله، حذف شود
+          </button>
+          <button
+            type="button"
+            class="flex-1 rounded-full border border-box-300 bg-box-secondary py-2.5 text-xs font-medium text-primary-600 transition active:scale-95"
+            @click="deletingItem = null; confirmClearList = false"
+          >
+            انصراف
+          </button>
+        </div>
+      </div>
+    </div>
 
     <BottomNav />
   </div>

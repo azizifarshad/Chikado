@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import { ref, computed, onBeforeUnmount } from 'vue';
-import type { ProfileResponse, WishlistVisibility } from '~~/shared/types';
+import { ref, computed, onBeforeUnmount, watch } from 'vue';
+import type { ProfileResponse, WishlistEntry, WishlistVisibility } from '~~/shared/types';
 
 import IconChevronLeft from '~icons/mdi/chevron-left';
 import IconDotsHorizontal from '~icons/mdi/dots-horizontal';
@@ -8,13 +8,23 @@ import IconImagePlus from '~icons/mdi/image-plus-outline';
 import IconLink from '~icons/mdi/link-variant';
 import IconClose from '~icons/mdi/close';
 
-const emit = defineEmits<{
-  close: [];
+const props = defineProps<{
+  editItem?: {
+    item: WishlistEntry;
+    visibility?: WishlistVisibility;
+  } | null;
 }>();
 
-const { addItem, uploadImage } = useWishlist();
+const emit = defineEmits<{
+  close: [];
+  saved: [item: WishlistEntry];
+}>();
+
+const { addItem, updateItem, uploadImage } = useWishlist();
 const { currentUserId } = useUsers();
 const notify = useNotify();
+
+const isEditMode = computed(() => Boolean(props.editItem));
 
 const title = ref('');
 const link = ref('');
@@ -24,6 +34,43 @@ const visibility = ref<WishlistVisibility>('followers');
 const followersTitle = ref('ویش لیست فالوئرها');
 const closeFriendsTitle = ref('دوستان نزدیک');
 
+const imageFile = ref<File | null>(null);
+const imagePreview = ref('');
+const fileInput = ref<HTMLInputElement | null>(null);
+const isLocalPreview = ref(false);
+
+const errorMessage = ref('');
+const isSubmitting = ref(false);
+
+watch(
+  () => props.editItem,
+  (val) => {
+    if (imagePreview.value && isLocalPreview.value) {
+      URL.revokeObjectURL(imagePreview.value);
+    }
+    imageFile.value = null;
+    isLocalPreview.value = false;
+
+    if (val) {
+      title.value = val.item.title;
+      link.value = val.item.shopUrl ?? '';
+      note.value = val.item.brand ?? '';
+      price.value = val.item.price > 0 ? String(val.item.price) : '';
+      visibility.value = val.visibility ?? 'followers';
+      imagePreview.value = val.item.image ?? '';
+    } else {
+      title.value = '';
+      link.value = '';
+      note.value = '';
+      price.value = '';
+      visibility.value = 'followers';
+      imagePreview.value = '';
+    }
+    errorMessage.value = '';
+  },
+  { immediate: true }
+);
+
 void $fetch<ProfileResponse>('/api/v1/profile', { credentials: 'include' })
   .then((profile) => {
     const f = profile.user.wishlists?.find((w) => w.visibility === 'followers');
@@ -32,13 +79,6 @@ void $fetch<ProfileResponse>('/api/v1/profile', { credentials: 'include' })
     if (cf?.title) closeFriendsTitle.value = cf.title;
   })
   .catch(() => {});
-
-const imageFile = ref<File | null>(null);
-const imagePreview = ref('');
-const fileInput = ref<HTMLInputElement | null>(null);
-
-const errorMessage = ref('');
-const isSubmitting = ref(false);
 
 const isFormValid = computed(() => {
   return title.value.trim().length > 0;
@@ -66,21 +106,23 @@ function handleImageChange(event: Event) {
 
   errorMessage.value = '';
 
-  if (imagePreview.value) {
+  if (imagePreview.value && isLocalPreview.value) {
     URL.revokeObjectURL(imagePreview.value);
   }
 
   imageFile.value = file;
   imagePreview.value = URL.createObjectURL(file);
+  isLocalPreview.value = true;
 }
 
 function removeImage() {
-  if (imagePreview.value) {
+  if (imagePreview.value && isLocalPreview.value) {
     URL.revokeObjectURL(imagePreview.value);
   }
 
   imageFile.value = null;
   imagePreview.value = '';
+  isLocalPreview.value = false;
 
   if (fileInput.value) {
     fileInput.value.value = '';
@@ -97,7 +139,7 @@ async function handleAddItem() {
   isSubmitting.value = true;
 
   try {
-    let uploadedImageUrl = '/images/wishlist-1.jpg';
+    let uploadedImageUrl = imagePreview.value || '/images/wishlist-1.jpg';
     if (imageFile.value) {
       const uploaded = await uploadImage(imageFile.value);
       if (uploaded) {
@@ -105,7 +147,30 @@ async function handleAddItem() {
       }
     }
 
-    const parsedPrice = price.value ? Number(price.value) : undefined;
+    const parsedPrice = price.value ? Number(price.value) : 0;
+
+    if (props.editItem) {
+      const updated = await updateItem(props.editItem.item.id, {
+        title: title.value.trim(),
+        link: link.value.trim(),
+        note: note.value.trim(),
+        price: parsedPrice,
+        image: uploadedImageUrl,
+        visibility: visibility.value,
+      });
+
+      if (!updated) {
+        errorMessage.value = 'ویرایش کادو با خطا مواجه شد.';
+        return;
+      }
+
+      await refreshNuxtData();
+      notify.success('تغییرات کادو ذخیره شد');
+      emit('saved', updated);
+      emit('close');
+      return;
+    }
+
     const ownerId = currentUserId.value;
     if (!ownerId) {
       errorMessage.value = 'ابتدا وارد حساب کاربری شوید.';
@@ -116,7 +181,7 @@ async function handleAddItem() {
       title: title.value.trim(),
       link: link.value.trim() || undefined,
       note: note.value.trim() || undefined,
-      price: parsedPrice,
+      price: price.value ? parsedPrice : undefined,
       image: uploadedImageUrl,
       visibility: visibility.value,
     });
@@ -128,6 +193,7 @@ async function handleAddItem() {
 
     await refreshNuxtData();
     notify.success('کادو با موفقیت به ویش‌لیست اضافه شد');
+    emit('saved', created);
     emit('close');
   } catch {
     errorMessage.value = 'خطایی در ثبت کادو رخ داد. لطفاً مجدداً تلاش کنید.';
@@ -147,7 +213,7 @@ function handleBackdropClick(event: MouseEvent) {
 }
 
 onBeforeUnmount(() => {
-  if (imagePreview.value) {
+  if (imagePreview.value && isLocalPreview.value) {
     URL.revokeObjectURL(imagePreview.value);
   }
 });
@@ -191,12 +257,15 @@ onBeforeUnmount(() => {
         <!-- Title -->
         <section class="mb-8 text-center">
           <h1 class="text-lg font-bold text-primary-700">
-            چیزی که دوستش داری اضافه کن
+            {{ isEditMode ? 'ویرایش کادو' : 'چیزی که دوستش داری اضافه کن' }}
           </h1>
 
           <p class="mt-1 text-xs leading-5 text-primary-400">
-            علاقه‌مندی‌های خود را با دوستانت به اشتراک بگذار
-            تا بتوانند آن‌ها را برایت بخرند.
+            {{
+              isEditMode
+                ? 'مشخصات کادو یا ویش‌لیست مقصد آن را تغییر بده.'
+                : 'علاقه‌مندی‌های خود را با دوستانت به اشتراک بگذار تا بتوانند آن‌ها را برایت بخرند.'
+            }}
           </p>
         </section>
 
@@ -207,7 +276,9 @@ onBeforeUnmount(() => {
         >
           <!-- Target wishlist selector -->
           <div class="flex flex-col gap-2">
-            <span class="text-xs font-medium text-primary-400">افزودن به کدام ویش‌لیست؟</span>
+            <span class="text-xs font-medium text-primary-400">
+              {{ isEditMode ? 'در کدام ویش‌لیست باشد؟' : 'افزودن به کدام ویش‌لیست؟' }}
+            </span>
             <div class="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -400,13 +471,13 @@ onBeforeUnmount(() => {
             :disabled="!isFormValid || isSubmitting"
             class="mt-1 flex h-[52px] w-full items-center justify-center rounded-2xl bg-accent-500 text-sm font-semibold text-white transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span v-if="!isSubmitting">افزودن به ویش‌لیست</span>
+            <span v-if="!isSubmitting">{{ isEditMode ? 'ذخیره تغییرات' : 'افزودن به ویش‌لیست' }}</span>
             <span v-else class="flex items-center gap-2">
               <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
               </svg>
-              در حال افزودن...
+              {{ isEditMode ? 'در حال ذخیره...' : 'در حال افزودن...' }}
             </span>
           </button>
         </form>

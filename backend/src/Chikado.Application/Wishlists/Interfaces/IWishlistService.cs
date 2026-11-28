@@ -33,6 +33,10 @@ public interface IWishlistService
         string visibility,
         string title,
         CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, int StatusCode, string Message)> DeleteWishlistAsync(
+        Guid ownerId,
+        string visibility,
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CloseFriendUserDto>> GetCloseFriendsAsync(
         Guid ownerId,
         CancellationToken cancellationToken = default);

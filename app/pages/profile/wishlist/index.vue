@@ -14,7 +14,7 @@ const visibility = computed<WishlistVisibility>(() =>
   route.query.list === 'close_friends' ? 'close_friends' : 'followers'
 );
 
-const { data, error } = await useFetch<WishlistData>(
+const { data, error, refresh } = await useFetch<WishlistData>(
   () => `/api/v1/users/${ownerId}/wishlist`,
   {
     query: computed(() => ({ visibility: visibility.value })),
@@ -42,6 +42,7 @@ if (error.value || !data.value) {
     :visibility="data.visibility"
     :items="data.items"
     @title-updated="(t) => { if (data) data.title = t; }"
+    @changed="() => refresh()"
     @back="goBack"
   />
 </template>
