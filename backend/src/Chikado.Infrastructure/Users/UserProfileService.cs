@@ -1,3 +1,4 @@
+using Chikado.Application.Auth;
 using Chikado.Application.Storage;
 using Chikado.Application.Users;
 using Chikado.Application.Users.Contracts;
@@ -7,6 +8,7 @@ using Chikado.Domain.Entities;
 using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Chikado.Infrastructure.Users;
 
@@ -51,7 +53,7 @@ public sealed class UserProfileService(
             reserved.Count);
     }
 
-    public async Task<UserProfileDto?> UpdateMyProfileAsync(
+    public async Task<(bool Succeeded, int StatusCode, string Message, UserProfileDto? Profile)> UpdateMyProfileAsync(
         Guid userId,
         UpdateProfileRequest request,
         CancellationToken cancellationToken = default)
@@ -59,7 +61,29 @@ public sealed class UserProfileService(
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
         {
-            return null;
+            return (false, 404, "User not found.", null);
+        }
+
+        if (request.Username is not null)
+        {
+            var normalizedUsername = PhoneNormalizer.NormalizeAndValidateUsername(request.Username, out var usernameError);
+            if (normalizedUsername is null)
+            {
+                return (false, 400, usernameError!, null);
+            }
+
+            if (!string.Equals(normalizedUsername, user.Username, StringComparison.Ordinal))
+            {
+                var taken = await dbContext.Users
+                    .AsNoTracking()
+                    .AnyAsync(u => u.Username == normalizedUsername && u.Id != userId, cancellationToken);
+                if (taken)
+                {
+                    return (false, 409, "این نام کاربری قبلاً انتخاب شده است.", null);
+                }
+
+                user.Username = normalizedUsername;
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -83,9 +107,18 @@ public sealed class UserProfileService(
         }
 
         user.UpdatedAt = DateTimeOffset.UtcNow;
-        await dbContext.SaveChangesAsync(cancellationToken);
 
-        return await BuildProfileDtoAsync(user, requesterId: userId, cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+        {
+            return (false, 409, "این نام کاربری قبلاً انتخاب شده است.", null);
+        }
+
+        var profile = await BuildProfileDtoAsync(user, requesterId: userId, cancellationToken);
+        return (true, 200, "Profile updated.", profile);
     }
 
     public async Task<string?> UpdateAvatarAsync(

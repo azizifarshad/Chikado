@@ -44,8 +44,10 @@ public static class ProfileAndUsersEndpoints
                 return Results.BadRequest(new { success = false, message = "Invalid gender value." });
             }
 
-            var updated = await profileService.UpdateMyProfileAsync(userId, request, ct);
-            return updated is null ? Results.NotFound() : Results.Ok(updated);
+            var (succeeded, statusCode, message, updated) = await profileService.UpdateMyProfileAsync(userId, request, ct);
+            return succeeded
+                ? Results.Ok(updated)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
         });
 
         profileGroup.MapPost("/avatar", async (

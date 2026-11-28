@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
 import type { UserGender } from '~~/shared/types';
+import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
 
+const name = ref('');
 const username = ref('');
 const phoneNumber = ref('');
 const birthDate = ref('');
@@ -12,12 +14,15 @@ const otpCode = ref('');
 const step = ref<'register' | 'verify-otp'>('register');
 const isLoading = ref(false);
 const errorMessage = ref('');
+const submitAttempted = ref(false);
 
 const notify = useNotify();
 const auth = useAuth();
 
 async function handleSubmit() {
+  submitAttempted.value = true;
   if (
+    !name.value.trim() ||
     !username.value ||
     !phoneNumber.value ||
     !birthDate.value ||
@@ -27,6 +32,12 @@ async function handleSubmit() {
     isLoading.value
   ) {
     errorMessage.value = 'لطفاً تمام فیلدهای اجباری را تکمیل کنید.';
+    return;
+  }
+
+  const usernameErr = validateInstagramUsername(username.value);
+  if (usernameErr) {
+    errorMessage.value = usernameErr;
     return;
   }
 
@@ -41,7 +52,8 @@ async function handleSubmit() {
 
   try {
     const res = await auth.register({
-      username: username.value,
+      name: name.value.trim(),
+      username: normalizeUsername(username.value),
       phoneNumber: phoneNumber.value,
       birthDate: birthDate.value,
       gender: gender.value,
@@ -111,18 +123,30 @@ async function handleVerifyOtp() {
         @submit.prevent="handleSubmit"
       >
         <div class="flex flex-col gap-1.5">
+          <label for="name" class="text-sm font-medium text-primary-400">
+            نام نمایشی
+          </label>
+          <input
+            id="name"
+            v-model="name"
+            name="name"
+            type="text"
+            autocomplete="name"
+            placeholder="مثلاً: سارا محمدی"
+            required
+            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
           <label for="username" class="text-sm font-medium text-primary-400">
             نام کاربری
           </label>
-          <input
+          <UsernameInput
             id="username"
             v-model="username"
-            name="username"
-            type="text"
-            autocomplete="username"
-            placeholder="نام کاربری خود را وارد کنید"
+            :force-validate="submitAttempted"
             required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
 

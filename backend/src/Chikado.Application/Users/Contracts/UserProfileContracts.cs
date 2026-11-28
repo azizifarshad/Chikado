@@ -62,7 +62,8 @@ public sealed record UpdateProfileRequest(
     string? Name,
     string? Bio,
     DateOnly? BirthDate,
-    string? Gender = null);
+    string? Gender = null,
+    string? Username = null);
 
 public sealed record FollowRequest(bool? Follow = null);
 

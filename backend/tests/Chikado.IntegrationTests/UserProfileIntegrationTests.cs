@@ -101,8 +101,14 @@ public sealed class UserProfileIntegrationTests : IAsyncLifetime
         await clientA.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "usera", password = "Pass123!" });
         await clientB.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "userb", password = "Pass123!" });
 
-        // 1. Update profile
-        var patchRes = await clientA.PatchAsJsonAsync("/api/v1/profile", new UpdateProfileRequest("Sadra Updated", "New bio", null));
+        // 1. Update profile (including valid username, and reject invalid/duplicate username)
+        var invalidUsernameRes = await clientA.PatchAsJsonAsync("/api/v1/profile", new UpdateProfileRequest("Sadra Updated", "New bio", null, Username: "علی رضا"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidUsernameRes.StatusCode);
+
+        var dupUsernameRes = await clientA.PatchAsJsonAsync("/api/v1/profile", new UpdateProfileRequest("Sadra Updated", "New bio", null, Username: "userb"));
+        Assert.Equal(HttpStatusCode.Conflict, dupUsernameRes.StatusCode);
+
+        var patchRes = await clientA.PatchAsJsonAsync("/api/v1/profile", new UpdateProfileRequest("Sadra Updated", "New bio", null, Username: "sadra.updated_1"));
         Assert.Equal(HttpStatusCode.OK, patchRes.StatusCode);
 
         // 2. Upload avatar

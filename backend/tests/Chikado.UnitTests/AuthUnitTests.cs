@@ -77,4 +77,34 @@ public sealed class AuthUnitTests
         var options = new SmsOptions { Provider = provider, MockBypassCode = "1111" };
         Assert.Equal(expected, RedisOtpService.IsMockBypassMatch(options, code));
     }
+
+    [Theory]
+    [InlineData("Ali.Reza_98", "ali.reza_98")]
+    [InlineData("  sara_mohammadi  ", "sara_mohammadi")]
+    [InlineData("user123", "user123")]
+    public void UsernameValidator_NormalizesValidUsernames(string input, string expected)
+    {
+        var result = PhoneNormalizer.NormalizeAndValidateUsername(input, out var error);
+        Assert.Equal(expected, result);
+        Assert.Null(error);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ab")]
+    [InlineData("سارا")]
+    [InlineData("ali reza")]
+    [InlineData("@alireza")]
+    [InlineData(".alireza")]
+    [InlineData("alireza.")]
+    [InlineData("ali..reza")]
+    [InlineData("123456")]
+    [InlineData("ali-reza")]
+    [InlineData("a_very_long_username_over_30_chars")]
+    public void UsernameValidator_RejectsInvalidUsernames(string input)
+    {
+        var result = PhoneNormalizer.NormalizeAndValidateUsername(input, out var error);
+        Assert.Null(result);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+    }
 }

@@ -7,6 +7,12 @@ public static partial class PhoneNormalizer
     [GeneratedRegex(@"^\+989\d{9}$", RegexOptions.Compiled)]
     private static partial Regex IranE164Regex();
 
+    [GeneratedRegex(@"^[a-z0-9._]+$", RegexOptions.Compiled)]
+    private static partial Regex UsernameAllowedCharsRegex();
+
+    [GeneratedRegex(@"[a-z]", RegexOptions.Compiled)]
+    private static partial Regex HasAsciiLetterRegex();
+
     public static string? NormalizeIranPhone(string? input)
     {
         if (string.IsNullOrWhiteSpace(input))
@@ -39,4 +45,48 @@ public static partial class PhoneNormalizer
     }
 
     public static string NormalizeUsername(string input) => input.Trim().ToLowerInvariant();
+
+    public static string? NormalizeAndValidateUsername(string? input, out string? error)
+    {
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            error = "نام کاربری الزامی است.";
+            return null;
+        }
+
+        var normalized = input.Trim().ToLowerInvariant();
+
+        if (normalized.Length is < 3 or > 30)
+        {
+            error = "نام کاربری باید بین ۳ تا ۳۰ کاراکتر باشد.";
+            return null;
+        }
+
+        if (!UsernameAllowedCharsRegex().IsMatch(normalized))
+        {
+            error = "نام کاربری فقط می‌تواند شامل حروف انگلیسی، اعداد، نقطه (.) و آندرلاین (_) باشد.";
+            return null;
+        }
+
+        if (normalized.StartsWith('.') || normalized.EndsWith('.'))
+        {
+            error = "نام کاربری نمی‌تواند با نقطه شروع یا تمام شود.";
+            return null;
+        }
+
+        if (normalized.Contains("..", StringComparison.Ordinal))
+        {
+            error = "نام کاربری نمی‌تواند شامل دو نقطه پشت سر هم باشد.";
+            return null;
+        }
+
+        if (!HasAsciiLetterRegex().IsMatch(normalized))
+        {
+            error = "نام کاربری باید حداقل شامل یک حرف انگلیسی باشد.";
+            return null;
+        }
+
+        error = null;
+        return normalized;
+    }
 }

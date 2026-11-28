@@ -22,9 +22,10 @@ public sealed class AuthService(
             return new AuthOperationResult(false, 400, "Invalid phone number format.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.Username) || request.Username.Trim().Length < 3)
+        var normalizedUsername = PhoneNormalizer.NormalizeAndValidateUsername(request.Username, out var usernameError);
+        if (normalizedUsername is null)
         {
-            return new AuthOperationResult(false, 400, "Username must be at least 3 characters.");
+            return new AuthOperationResult(false, 400, usernameError!);
         }
 
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
@@ -36,8 +37,6 @@ public sealed class AuthService(
         {
             return new AuthOperationResult(false, 400, "Invalid gender value.");
         }
-
-        var normalizedUsername = PhoneNormalizer.NormalizeUsername(request.Username);
 
         var existingByPhone = await dbContext.Users
             .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone, cancellationToken);
