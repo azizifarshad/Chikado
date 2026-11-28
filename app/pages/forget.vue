@@ -135,15 +135,13 @@ async function handleResetPassword() {
           <label for="newPassword" class="text-sm font-medium text-primary-400">
             گذرواژه جدید
           </label>
-          <input
+          <PasswordInput
             id="newPassword"
             v-model="newPassword"
             name="newPassword"
-            type="password"
             autocomplete="new-password"
             placeholder="حداقل ۶ کاراکتر"
             required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
 

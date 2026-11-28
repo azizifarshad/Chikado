@@ -165,15 +165,13 @@ async function handleVerifyOtp() {
           <label for="password" class="text-sm font-medium text-primary-400">
             گذرواژه
           </label>
-          <input
+          <PasswordInput
             id="password"
             v-model="password"
             name="password"
-            type="password"
             autocomplete="new-password"
             placeholder="حداقل ۶ کاراکتر"
             required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
 
@@ -181,15 +179,13 @@ async function handleVerifyOtp() {
           <label for="confirmPassword" class="text-sm font-medium text-primary-400">
             تایید گذرواژه
           </label>
-          <input
+          <PasswordInput
             id="confirmPassword"
             v-model="confirmPassword"
             name="confirmPassword"
-            type="password"
             autocomplete="new-password"
             placeholder="تایید گذرواژه خود را وارد کنید"
             required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
         </div>
 
