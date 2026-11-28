@@ -32,6 +32,7 @@ public sealed record UserProfileDto(
     string Avatar,
     string Cover,
     DateOnly BirthDate,
+    string Gender,
     int Followers,
     int Following,
     bool IsFollowing,
@@ -52,7 +53,8 @@ public sealed record MyProfileResponse(
 public sealed record UpdateProfileRequest(
     string? Name,
     string? Bio,
-    DateOnly? BirthDate);
+    DateOnly? BirthDate,
+    string? Gender = null);
 
 public sealed record FollowRequest(bool? Follow = null);
 

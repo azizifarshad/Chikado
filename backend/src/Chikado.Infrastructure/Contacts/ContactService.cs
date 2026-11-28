@@ -1,5 +1,6 @@
 using Chikado.Application.Contacts.Contracts;
 using Chikado.Application.Contacts.Interfaces;
+using Chikado.Application.Users;
 using Chikado.Domain.Entities;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -8,21 +9,29 @@ namespace Chikado.Infrastructure.Contacts;
 
 public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
 {
-    private const string DefaultAvatar = "/images/avatar-placeholder.jpg";
-
     public async Task<IReadOnlyList<ContactDto>> GetContactsAsync(Guid ownerId, CancellationToken cancellationToken = default)
     {
-        return await dbContext.Contacts
+        var rows = await dbContext.Contacts
             .AsNoTracking()
             .Where(c => c.OwnerId == ownerId)
             .OrderByDescending(c => c.CreatedAt)
-            .Select(c => new ContactDto(
+            .Select(c => new
+            {
                 c.Id,
                 c.TargetUserId,
                 c.DisplayName,
                 c.TargetUser.Username,
-                c.TargetUser.AvatarUrl ?? DefaultAvatar))
+                c.TargetUser.AvatarUrl,
+                c.TargetUser.Gender
+            })
             .ToListAsync(cancellationToken);
+
+        return rows.Select(c => new ContactDto(
+            c.Id,
+            c.TargetUserId,
+            c.DisplayName,
+            c.Username,
+            DefaultAvatars.Resolve(c.AvatarUrl, c.Gender))).ToList();
     }
 
     public async Task<(bool Succeeded, int StatusCode, string Message, ContactDto? Contact)> AddContactAsync(
@@ -46,7 +55,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
                 existing.TargetUserId,
                 existing.DisplayName,
                 existing.TargetUser.Username,
-                existing.TargetUser.AvatarUrl ?? DefaultAvatar));
+                DefaultAvatars.Resolve(existing.TargetUser.AvatarUrl, existing.TargetUser.Gender)));
         }
 
         var target = await dbContext.Users
@@ -72,7 +81,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
             target.Id,
             contact.DisplayName,
             target.Username,
-            target.AvatarUrl ?? DefaultAvatar));
+            DefaultAvatars.Resolve(target.AvatarUrl, target.Gender)));
     }
 
     public async Task<(bool Succeeded, int StatusCode, string Message, ContactDto? Contact)> UpdateContactAsync(
@@ -102,7 +111,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
             contact.TargetUserId,
             contact.DisplayName,
             contact.TargetUser.Username,
-            contact.TargetUser.AvatarUrl ?? DefaultAvatar));
+            DefaultAvatars.Resolve(contact.TargetUser.AvatarUrl, contact.TargetUser.Gender)));
     }
 
     public async Task<bool> DeleteContactAsync(Guid ownerId, Guid contactId, CancellationToken cancellationToken = default)

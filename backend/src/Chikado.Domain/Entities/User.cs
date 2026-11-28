@@ -13,6 +13,7 @@ public sealed class User
     public string? CoverUrl { get; set; }
     public required string PasswordHash { get; set; }
     public required DateOnly BirthDate { get; set; }
+    public UserGender Gender { get; set; } = UserGender.PreferNotToSay;
     public UserRole Role { get; set; } = UserRole.User;
     public bool IsPhoneVerified { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

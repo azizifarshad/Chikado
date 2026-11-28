@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import IconChevronRight from '~icons/mdi/chevron-right';
-import type { ProfileResponse } from '~~/shared/types';
+import type { ProfileResponse, UserGender } from '~~/shared/types';
 
 const goBack = useGoBack('/');
 const notify = useNotify();
@@ -14,6 +14,7 @@ const { data: profile } = await useFetch<ProfileResponse>('/api/v1/profile', {
 const name = ref(profile.value?.user.name ?? '');
 const bio = ref(profile.value?.user.bio ?? '');
 const birthDate = ref(profile.value?.user.birthDate ?? '');
+const gender = ref<UserGender>(profile.value?.user.gender ?? 'prefer_not_to_say');
 const isSaving = ref(false);
 
 async function handleSave() {
@@ -26,6 +27,7 @@ async function handleSave() {
         name: name.value,
         bio: bio.value,
         birthDate: birthDate.value || null,
+        gender: gender.value,
       },
       credentials: 'include',
     });
@@ -108,6 +110,11 @@ async function handleUpload(type: 'avatar' | 'cover', event: Event) {
               v-model="birthDate"
               placeholder="انتخاب تاریخ تولد"
             />
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="gender" class="text-sm font-medium text-primary-400">جنسیت</label>
+            <GenderSelector id="gender" v-model="gender" />
           </div>
 
           <div class="flex flex-col gap-1.5">

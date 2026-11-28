@@ -8,7 +8,7 @@ const auth = useAuth();
 
 const isAddModalOpen = ref(false);
 
-const myAvatar = computed(() => auth.user.value?.avatar || '/images/avatar-placeholder.jpg');
+const myAvatar = computed(() => auth.user.value?.avatar || '/images/NOT-TO-SAY.webp');
 
 // ترتیب در RTL از راست به چپ: پروفایل، مخاطبین، تقویم (مثل طرح)
 // match: مسیرهایی که این تب را فعال نگه می‌دارند

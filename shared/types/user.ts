@@ -1,4 +1,5 @@
 export type FollowRelationStatus = 'none' | 'pending' | 'accepted';
+export type UserGender = 'male' | 'female' | 'prefer_not_to_say';
 
 export interface WishlistItem {
   id: string;
@@ -35,6 +36,7 @@ export interface ProfileUser {
   avatar: string;
   cover: string;
   birthDate?: string;
+  gender?: UserGender;
   followers: number;
   following: number;
   isFollowing?: boolean;
@@ -55,6 +57,7 @@ export interface HeaderUser {
   avatar: string;
   cover: string;
   birthDate?: string;
+  gender?: UserGender;
   followers: number;
   following: number;
   isFollowing?: boolean;

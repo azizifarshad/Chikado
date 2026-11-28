@@ -12,7 +12,8 @@ public sealed record RegisterRequest(
     string PhoneNumber,
     string Password,
     DateOnly BirthDate,
-    string? Name = null);
+    string? Name = null,
+    string? Gender = null);
 
 public sealed record VerifyOtpRequest(
     string PhoneNumber,
@@ -42,6 +43,7 @@ public sealed record AuthUserDto(
     string Name,
     string Avatar,
     DateOnly BirthDate,
+    string Gender,
     string Role,
     bool IsPhoneVerified);
 

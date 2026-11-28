@@ -1,3 +1,5 @@
+import type { UserGender } from '~~/shared/types';
+
 export interface AuthUser {
   id: string;
   username: string;
@@ -5,6 +7,7 @@ export interface AuthUser {
   name: string;
   avatar: string;
   birthDate: string;
+  gender: UserGender;
   role: string;
   isPhoneVerified: boolean;
 }
@@ -42,6 +45,7 @@ export function useAuth() {
     phoneNumber: string;
     password: string;
     birthDate: string;
+    gender?: UserGender;
     name?: string;
   }): Promise<AuthApiResponse> {
     return await $fetch<AuthApiResponse>('/api/v1/auth/register', {

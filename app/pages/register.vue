@@ -1,9 +1,11 @@
 <script lang="ts" setup>
 import { ref } from 'vue';
+import type { UserGender } from '~~/shared/types';
 
 const username = ref('');
 const phoneNumber = ref('');
 const birthDate = ref('');
+const gender = ref<UserGender | ''>('');
 const password = ref('');
 const confirmPassword = ref('');
 const otpCode = ref('');
@@ -19,6 +21,7 @@ async function handleSubmit() {
     !username.value ||
     !phoneNumber.value ||
     !birthDate.value ||
+    !gender.value ||
     !password.value ||
     !confirmPassword.value ||
     isLoading.value
@@ -41,6 +44,7 @@ async function handleSubmit() {
       username: username.value,
       phoneNumber: phoneNumber.value,
       birthDate: birthDate.value,
+      gender: gender.value,
       password: password.value,
     });
 
@@ -148,6 +152,13 @@ async function handleVerifyOtp() {
             v-model="birthDate"
             placeholder="انتخاب تاریخ تولد"
           />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="gender" class="text-sm font-medium text-primary-400">
+            جنسیت
+          </label>
+          <GenderSelector id="gender" v-model="gender" />
         </div>
 
         <div class="flex flex-col gap-1.5">

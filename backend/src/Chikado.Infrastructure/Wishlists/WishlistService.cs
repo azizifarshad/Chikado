@@ -1,3 +1,4 @@
+using Chikado.Application.Users;
 using Chikado.Application.Wishlists.Contracts;
 using Chikado.Application.Wishlists.Interfaces;
 using Chikado.Domain.Entities;
@@ -10,7 +11,6 @@ namespace Chikado.Infrastructure.Wishlists;
 
 public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistService
 {
-    private const string DefaultAvatar = "/images/avatar-placeholder.jpg";
     private const string DefaultItemImage = "/images/wishlist-1.jpg";
 
     public async Task<WishlistDataDto?> GetWishlistByUserIdAsync(
@@ -42,7 +42,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             .ToList() ?? [];
 
         return new WishlistDataDto(
-            new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, owner.AvatarUrl ?? DefaultAvatar),
+            new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
             wishlist?.Title ?? $"ویش‌لیست {owner.Name}",
             items);
     }
@@ -71,7 +71,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         var owner = item.Wishlist.Owner;
 
         return new WishlistItemDetailDto(
-            new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, owner.AvatarUrl ?? DefaultAvatar),
+            new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
             MapItem(item, isOwner, requesterId));
     }
 
@@ -257,7 +257,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             {
                 if (activeReservation.ReserverId == requesterId)
                 {
-                    var avatar = activeReservation.Reserver.AvatarUrl ?? DefaultAvatar;
+                    var avatar = DefaultAvatars.Resolve(activeReservation.Reserver.AvatarUrl, activeReservation.Reserver.Gender);
                     return (true, 200, "Already reserved by you.", new ReserveResultDto(true, true, [new WishlistReserverDto(requesterId, avatar)]));
                 }
 
@@ -280,10 +280,13 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
                 return (false, 409, "This gift was just reserved by another user.", null);
             }
 
-            var reserverAvatar = await dbContext.Users
+            var reserverInfo = await dbContext.Users
                 .Where(u => u.Id == requesterId)
-                .Select(u => u.AvatarUrl)
-                .FirstOrDefaultAsync(cancellationToken) ?? DefaultAvatar;
+                .Select(u => new { u.AvatarUrl, u.Gender })
+                .FirstOrDefaultAsync(cancellationToken);
+            var reserverAvatar = reserverInfo is null
+                ? DefaultAvatars.PreferNotToSay
+                : DefaultAvatars.Resolve(reserverInfo.AvatarUrl, reserverInfo.Gender);
 
             return (true, 200, "Gift reserved.", new ReserveResultDto(true, true, [new WishlistReserverDto(requesterId, reserverAvatar)]));
         }
@@ -344,10 +347,13 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         Guid requesterId,
         CancellationToken cancellationToken = default)
     {
-        var avatar = await dbContext.Users
+        var userInfo = await dbContext.Users
             .Where(u => u.Id == requesterId)
-            .Select(u => u.AvatarUrl)
-            .FirstOrDefaultAsync(cancellationToken) ?? DefaultAvatar;
+            .Select(u => new { u.AvatarUrl, u.Gender })
+            .FirstOrDefaultAsync(cancellationToken);
+        var avatar = userInfo is null
+            ? DefaultAvatars.PreferNotToSay
+            : DefaultAvatars.Resolve(userInfo.AvatarUrl, userInfo.Gender);
 
         return await dbContext.GiftReservations
             .AsNoTracking()
@@ -381,7 +387,9 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             [
                 new WishlistReserverDto(
                     activeReservation.ReserverId,
-                    activeReservation.Reserver?.AvatarUrl ?? DefaultAvatar)
+                    activeReservation.Reserver is null
+                        ? DefaultAvatars.PreferNotToSay
+                        : DefaultAvatars.Resolve(activeReservation.Reserver.AvatarUrl, activeReservation.Reserver.Gender))
             ];
         }
 

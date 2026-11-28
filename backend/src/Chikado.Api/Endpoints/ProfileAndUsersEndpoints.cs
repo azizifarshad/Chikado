@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Chikado.Application.Users;
 using Chikado.Application.Users.Contracts;
 using Chikado.Application.Users.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,11 @@ public static class ProfileAndUsersEndpoints
             if (!TryGetUserId(principal, out var userId))
             {
                 return Results.Unauthorized();
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Gender) && !UserGenderMapper.TryParseApiString(request.Gender, out _))
+            {
+                return Results.BadRequest(new { success = false, message = "Invalid gender value." });
             }
 
             var updated = await profileService.UpdateMyProfileAsync(userId, request, ct);

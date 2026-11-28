@@ -1,4 +1,5 @@
 using Chikado.Domain.Entities;
+using Chikado.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,11 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.CoverUrl).HasMaxLength(500);
         builder.Property(u => u.PasswordHash).HasMaxLength(512).IsRequired();
         builder.Property(u => u.BirthDate).IsRequired();
+        builder.Property(u => u.Gender)
+            .HasConversion<string>()
+            .HasMaxLength(24)
+            .IsRequired()
+            .HasDefaultValue(UserGender.PreferNotToSay);
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(32).IsRequired();
 
         builder.HasIndex(u => u.Username).IsUnique();

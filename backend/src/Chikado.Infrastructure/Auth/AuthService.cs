@@ -1,6 +1,7 @@
 using Chikado.Application.Auth;
 using Chikado.Application.Auth.Contracts;
 using Chikado.Application.Auth.Interfaces;
+using Chikado.Application.Users;
 using Chikado.Domain.Entities;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,11 @@ public sealed class AuthService(
             return new AuthOperationResult(false, 400, "Password must be at least 6 characters.");
         }
 
+        if (!UserGenderMapper.TryParseApiString(request.Gender, out var parsedGender))
+        {
+            return new AuthOperationResult(false, 400, "Invalid gender value.");
+        }
+
         var normalizedUsername = PhoneNormalizer.NormalizeUsername(request.Username);
 
         var existingByPhone = await dbContext.Users
@@ -56,6 +62,7 @@ public sealed class AuthService(
             existingByPhone.Name = string.IsNullOrWhiteSpace(request.Name) ? normalizedUsername : request.Name.Trim();
             existingByPhone.PasswordHash = PasswordHashHelper.Hash(request.Password);
             existingByPhone.BirthDate = request.BirthDate;
+            existingByPhone.Gender = parsedGender;
             existingByPhone.UpdatedAt = DateTimeOffset.UtcNow;
             targetUser = existingByPhone;
         }
@@ -68,6 +75,7 @@ public sealed class AuthService(
                 Name = string.IsNullOrWhiteSpace(request.Name) ? normalizedUsername : request.Name.Trim(),
                 PasswordHash = PasswordHashHelper.Hash(request.Password),
                 BirthDate = request.BirthDate,
+                Gender = parsedGender,
                 IsPhoneVerified = false
             };
             dbContext.Users.Add(targetUser);
@@ -304,8 +312,9 @@ public sealed class AuthService(
         user.Username,
         user.PhoneNumber,
         user.Name,
-        user.AvatarUrl ?? "/images/avatar-placeholder.jpg",
+        DefaultAvatars.Resolve(user.AvatarUrl, user.Gender),
         user.BirthDate,
+        UserGenderMapper.ToApiString(user.Gender),
         user.Role.ToString(),
         user.IsPhoneVerified);
 }

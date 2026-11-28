@@ -1,4 +1,5 @@
 using Chikado.Application.Storage;
+using Chikado.Application.Users;
 using Chikado.Application.Users.Contracts;
 using Chikado.Application.Users.Interfaces;
 using Chikado.Domain.Entities;
@@ -12,7 +13,6 @@ public sealed class UserProfileService(
     ChikadoDbContext dbContext,
     IFileStorageService fileStorageService) : IUserProfileService
 {
-    private const string DefaultAvatar = "/images/avatar-placeholder.jpg";
     private const string DefaultCover = "/images/cover-placeholder.jpg";
     private const string DefaultWishlistImage = "/images/wishlist-1.jpg";
 
@@ -27,6 +27,7 @@ public sealed class UserProfileService(
         }
 
         var profileDto = await BuildProfileDtoAsync(user, requesterId: userId, cancellationToken);
+        var myAvatar = DefaultAvatars.Resolve(user.AvatarUrl, user.Gender);
 
         var reserved = await dbContext.GiftReservations
             .AsNoTracking()
@@ -38,7 +39,7 @@ public sealed class UserProfileService(
                 r.WishlistItem.Title,
                 r.WishlistItem.Title,
                 "در حال رزرو",
-                user.AvatarUrl ?? DefaultAvatar))
+                myAvatar))
             .ToListAsync(cancellationToken);
 
         return new MyProfileResponse(
@@ -73,6 +74,11 @@ public sealed class UserProfileService(
         if (request.BirthDate.HasValue)
         {
             user.BirthDate = request.BirthDate.Value;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Gender) && UserGenderMapper.TryParseApiString(request.Gender, out var parsedGender))
+        {
+            user.Gender = parsedGender;
         }
 
         user.UpdatedAt = DateTimeOffset.UtcNow;
@@ -221,9 +227,10 @@ public sealed class UserProfileService(
                 u.Name,
                 u.Username,
                 u.Bio,
-                u.AvatarUrl ?? DefaultAvatar,
+                DefaultAvatars.Resolve(u.AvatarUrl, u.Gender),
                 u.CoverUrl ?? DefaultCover,
                 u.BirthDate,
+                UserGenderMapper.ToApiString(u.Gender),
                 followerCounts.GetValueOrDefault(u.Id),
                 followingCounts.GetValueOrDefault(u.Id),
                 isFollowing,
@@ -366,13 +373,14 @@ public sealed class UserProfileService(
                 f.Follower.Id,
                 f.Follower.Name,
                 f.Follower.Username,
-                Avatar = f.Follower.AvatarUrl ?? DefaultAvatar,
+                f.Follower.AvatarUrl,
+                f.Follower.Gender,
                 RequestedAt = f.RespondedAt ?? f.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
         return await MapFollowUserListAsync(
-            rows.Select(r => (r.Id, r.Name, r.Username, r.Avatar, r.RequestedAt)).ToList(),
+            rows.Select(r => (r.Id, r.Name, r.Username, DefaultAvatars.Resolve(r.AvatarUrl, r.Gender), r.RequestedAt)).ToList(),
             requesterId,
             cancellationToken);
     }
@@ -393,13 +401,14 @@ public sealed class UserProfileService(
                 f.Followee.Id,
                 f.Followee.Name,
                 f.Followee.Username,
-                Avatar = f.Followee.AvatarUrl ?? DefaultAvatar,
+                f.Followee.AvatarUrl,
+                f.Followee.Gender,
                 RequestedAt = f.RespondedAt ?? f.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
         return await MapFollowUserListAsync(
-            rows.Select(r => (r.Id, r.Name, r.Username, r.Avatar, r.RequestedAt)).ToList(),
+            rows.Select(r => (r.Id, r.Name, r.Username, DefaultAvatars.Resolve(r.AvatarUrl, r.Gender), r.RequestedAt)).ToList(),
             requesterId,
             cancellationToken);
     }
@@ -419,13 +428,14 @@ public sealed class UserProfileService(
                 f.Follower.Id,
                 f.Follower.Name,
                 f.Follower.Username,
-                Avatar = f.Follower.AvatarUrl ?? DefaultAvatar,
+                f.Follower.AvatarUrl,
+                f.Follower.Gender,
                 RequestedAt = f.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
         return await MapFollowUserListAsync(
-            rows.Select(r => (r.Id, r.Name, r.Username, r.Avatar, r.RequestedAt)).ToList(),
+            rows.Select(r => (r.Id, r.Name, r.Username, DefaultAvatars.Resolve(r.AvatarUrl, r.Gender), r.RequestedAt)).ToList(),
             userId,
             cancellationToken);
     }
@@ -683,9 +693,10 @@ public sealed class UserProfileService(
             user.Name,
             user.Username,
             user.Bio,
-            user.AvatarUrl ?? DefaultAvatar,
+            DefaultAvatars.Resolve(user.AvatarUrl, user.Gender),
             user.CoverUrl ?? DefaultCover,
             user.BirthDate,
+            UserGenderMapper.ToApiString(user.Gender),
             followersCount,
             followingCount,
             isFollowing,

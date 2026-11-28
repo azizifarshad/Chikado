@@ -1,5 +1,6 @@
 using Chikado.Application.Notifications.Contracts;
 using Chikado.Application.Notifications.Interfaces;
+using Chikado.Application.Users;
 using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,6 @@ namespace Chikado.Infrastructure.Notifications;
 
 public sealed class NotificationService(ChikadoDbContext dbContext) : INotificationService
 {
-    private const string DefaultAvatar = "/images/avatar-placeholder.jpg";
 
     public async Task<IReadOnlyList<NotificationDto>> GetNotificationsAsync(
         Guid recipientUserId,
@@ -54,7 +54,7 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
                     n.ActorUser.Id,
                     n.ActorUser.Name,
                     n.ActorUser.Username,
-                    n.ActorUser.AvatarUrl ?? DefaultAvatar,
+                    DefaultAvatars.Resolve(n.ActorUser.AvatarUrl, n.ActorUser.Gender),
                     hasOut && outStatus == FollowStatus.Accepted,
                     hasOut ? MapStatus(outStatus) : "none",
                     hasIn ? MapStatus(inStatus) : "none");
