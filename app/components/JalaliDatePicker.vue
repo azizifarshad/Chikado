@@ -30,15 +30,25 @@ const YEARS_PER_PAGE = 12
 
 type View = 'day' | 'month' | 'year'
 
-const props = defineProps<{
-  open: boolean
-  /** The currently selected date (highlighted in the grid). */
-  selected: JDate
-  /** Month to show when the picker opens. Defaults to the month of `selected`. */
-  focus?: { jy: number; jm: number }
-  /** Return true for days that should get an event dot. */
-  hasEvent?: (day: JDate) => boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    /** The currently selected date (highlighted in the grid). */
+    selected?: JDate | null
+    /** Month to show when the picker opens. Defaults to the month of `selected`. */
+    focus?: { jy: number; jm: number }
+    /** Return true for days that should get an event dot. */
+    hasEvent?: (day: JDate) => boolean
+    /** Show the "today" quick-select button in the footer. */
+    showToday?: boolean
+  }>(),
+  {
+    selected: null,
+    focus: undefined,
+    hasEvent: undefined,
+    showToday: true,
+  },
+)
 
 const emit = defineEmits<{
   'update:open': [value: boolean]
@@ -48,8 +58,8 @@ const emit = defineEmits<{
 const today = dateToJ(new Date())
 
 const view = ref<View>('day')
-const viewYear = ref(props.selected.jy)
-const viewMonth = ref(props.selected.jm)
+const viewYear = ref(props.selected?.jy ?? props.focus?.jy ?? today.jy)
+const viewMonth = ref(props.selected?.jm ?? props.focus?.jm ?? today.jm)
 const yearPageStart = ref(MIN_YEAR)
 
 const clampYear = (y: number) => Math.min(MAX_YEAR, Math.max(MIN_YEAR, y))
@@ -59,7 +69,7 @@ watch(
   () => props.open,
   (open) => {
     if (!open) return
-    const base = props.focus ?? props.selected
+    const base = props.focus ?? props.selected ?? today
     viewYear.value = clampYear(base.jy)
     viewMonth.value = base.jm
     view.value = 'day'
@@ -176,7 +186,7 @@ const title = computed(() => {
 
 function dayClass(jd: number) {
   const day = { jy: viewYear.value, jm: viewMonth.value, jd }
-  const isSel = sameDay(day, props.selected)
+  const isSel = props.selected ? sameDay(day, props.selected) : false
   const isTod = sameDay(day, today)
   const hasEv = markedDays.value.has(jd)
 
@@ -187,7 +197,7 @@ function dayClass(jd: number) {
 }
 
 function monthClass(m: number) {
-  if (props.selected.jy === viewYear.value && props.selected.jm === m) {
+  if (props.selected && props.selected.jy === viewYear.value && props.selected.jm === m) {
     return 'bg-accent-500 font-bold text-white shadow-sm'
   }
   if (today.jy === viewYear.value && today.jm === m) {
@@ -197,7 +207,7 @@ function monthClass(m: number) {
 }
 
 function yearClass(y: number) {
-  if (props.selected.jy === y) return 'bg-accent-500 font-bold text-white shadow-sm'
+  if (props.selected && props.selected.jy === y) return 'bg-accent-500 font-bold text-white shadow-sm'
   if (today.jy === y) return 'bg-box-secondary font-semibold text-primary-700 ring-1 ring-primary-400'
   return 'border border-box-300/60 bg-box-secondary/30 text-primary-500 hover:bg-box-secondary'
 }
@@ -333,6 +343,7 @@ function yearClass(y: number) {
         <!-- Footer -->
         <div class="mt-4 flex gap-3">
           <button
+            v-if="showToday"
             type="button"
             class="flex-1 rounded-full bg-accent-500 py-2.5 text-sm font-semibold text-white transition active:scale-95 hover:bg-accent-600 shadow-sm"
             @click="pickToday"

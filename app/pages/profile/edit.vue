@@ -13,7 +13,7 @@ const { data: profile } = await useFetch<ProfileResponse>('/api/v1/profile', {
 
 const name = ref(profile.value?.user.name ?? '');
 const bio = ref(profile.value?.user.bio ?? '');
-const birthDate = ref((profile.value?.user as { birthDate?: string } | undefined)?.birthDate ?? '');
+const birthDate = ref(profile.value?.user.birthDate ?? '');
 const isSaving = ref(false);
 
 async function handleSave() {
@@ -103,11 +103,10 @@ async function handleUpload(type: 'avatar' | 'cover', event: Event) {
 
           <div class="flex flex-col gap-1.5">
             <label for="birthDate" class="text-sm font-medium text-primary-400">تاریخ تولد</label>
-            <input
+            <JalaliDateField
               id="birthDate"
               v-model="birthDate"
-              type="date"
-              class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none focus:border-accent-500"
+              placeholder="انتخاب تاریخ تولد"
             />
           </div>
 

@@ -143,13 +143,10 @@ async function handleVerifyOtp() {
           <label for="birthDate" class="text-sm font-medium text-primary-400">
             تاریخ تولد
           </label>
-          <input
+          <JalaliDateField
             id="birthDate"
             v-model="birthDate"
-            name="birthDate"
-            type="date"
-            required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            placeholder="انتخاب تاریخ تولد"
           />
         </div>
 

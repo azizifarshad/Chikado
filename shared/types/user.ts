@@ -34,6 +34,7 @@ export interface ProfileUser {
   bio?: string;
   avatar: string;
   cover: string;
+  birthDate?: string;
   followers: number;
   following: number;
   isFollowing?: boolean;
@@ -53,6 +54,7 @@ export interface HeaderUser {
   bio?: string;
   avatar: string;
   cover: string;
+  birthDate?: string;
   followers: number;
   following: number;
   isFollowing?: boolean;

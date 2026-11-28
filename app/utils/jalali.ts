@@ -48,6 +48,25 @@ export function jToDate({ jy, jm, jd }: JDate): Date {
   return new Date(gy, gm - 1, gd);
 }
 
+/** Parses a Gregorian ISO date string (`YYYY-MM-DD`) into a Jalali date without timezone shifts. */
+export function isoToJ(iso: string | null | undefined): JDate | null {
+  if (!iso) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return null;
+  const gy = Number(match[1]);
+  const gm = Number(match[2]);
+  const gd = Number(match[3]);
+  if (!gy || gm < 1 || gm > 12 || gd < 1 || gd > 31) return null;
+  const { jy, jm, jd } = toJalaali(gy, gm, gd);
+  return { jy, jm, jd };
+}
+
+/** Formats a Jalali date as a Gregorian ISO date string (`YYYY-MM-DD`). */
+export function jToIso(j: JDate): string {
+  const { gy, gm, gd } = toGregorian(j.jy, j.jm, j.jd);
+  return `${String(gy).padStart(4, '0')}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`;
+}
+
 export function monthLength(jy: number, jm: number): number {
   return jalaaliMonthLength(jy, jm);
 }
