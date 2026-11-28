@@ -66,6 +66,7 @@ const earlierNotifications = computed(() =>
 );
 
 const busyMap = ref<Record<string, boolean>>({});
+const pendingUnfollow = ref<{ userId: string; name: string; status: 'accepted' | 'pending' } | null>(null);
 
 function handleNotificationClick(item: NotificationItem) {
   void markAsRead(item.id);
@@ -74,8 +75,26 @@ function handleNotificationClick(item: NotificationItem) {
   }
 }
 
-async function handleFollowClick(e: Event, userId: string) {
+function handleFollowClick(e: Event, item: NotificationItem) {
   e.stopPropagation();
+  const user = item.user;
+  if (!user || busyMap.value[user.id]) return;
+  const status = user.followStatus ?? (user.isFollowing ? 'accepted' : 'none');
+  if (status === 'accepted' || status === 'pending') {
+    pendingUnfollow.value = { userId: user.id, name: user.name, status };
+    return;
+  }
+  void executeToggleFollow(user.id);
+}
+
+async function confirmNotificationUnfollow() {
+  const target = pendingUnfollow.value;
+  if (!target) return;
+  pendingUnfollow.value = null;
+  await executeToggleFollow(target.userId);
+}
+
+async function executeToggleFollow(userId: string) {
   if (busyMap.value[userId]) return;
   busyMap.value[userId] = true;
   try {
@@ -312,7 +331,7 @@ function getFollowButtonClass(item: NotificationItem) {
                   :disabled="busyMap[item.user.id]"
                   class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 shadow-sm disabled:opacity-50"
                   :class="getFollowButtonClass(item)"
-                  @click="handleFollowClick($event, item.user.id)"
+                  @click="handleFollowClick($event, item)"
                 >
                   {{ getFollowButtonLabel(item) }}
                 </button>
@@ -415,7 +434,7 @@ function getFollowButtonClass(item: NotificationItem) {
                   :disabled="busyMap[item.user.id]"
                   class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 shadow-sm disabled:opacity-50"
                   :class="getFollowButtonClass(item)"
-                  @click="handleFollowClick($event, item.user.id)"
+                  @click="handleFollowClick($event, item)"
                 >
                   {{ getFollowButtonLabel(item) }}
                 </button>
@@ -466,6 +485,19 @@ function getFollowButtonClass(item: NotificationItem) {
         </button>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="pendingUnfollow !== null"
+      :title="pendingUnfollow?.status === 'pending' ? 'لغو درخواست دنبال کردن' : 'لغو دنبال کردن'"
+      :message="
+        pendingUnfollow?.status === 'pending'
+          ? `آیا مطمئن هستید که می‌خواهید درخواست دنبال کردن ${pendingUnfollow?.name} را لغو کنید؟`
+          : `آیا مطمئن هستید که می‌خواهید دنبال کردن ${pendingUnfollow?.name} را متوقف کنید؟`
+      "
+      :confirm-text="pendingUnfollow?.status === 'pending' ? 'بله، لغو شود' : 'بله، لغو دنبال کردن'"
+      @confirm="confirmNotificationUnfollow"
+      @cancel="pendingUnfollow = null"
+    />
 
     <BottomNav />
   </div>

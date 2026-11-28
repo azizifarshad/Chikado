@@ -198,7 +198,7 @@ const candidateList = computed(() =>
               <input
                 v-model="searchQuery"
                 type="text"
-                placeholder="جستجوی کاربر (حتی اگر فالو نکرده باشد)..."
+                placeholder="جستجوی کاربر (حتی اگر دنبال نکرده باشد)..."
                 class="w-full bg-transparent text-xs text-primary-600 outline-none placeholder:text-primary-350"
               />
             </div>

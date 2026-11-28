@@ -31,7 +31,7 @@ const link = ref('');
 const note = ref('');
 const price = ref<string>('');
 const visibility = ref<WishlistVisibility>('followers');
-const followersTitle = ref('ویش لیست فالوئرها');
+const followersTitle = ref('ویش لیست دنبال‌کننده‌ها');
 const closeFriendsTitle = ref('دوستان نزدیک');
 
 const imageFile = ref<File | null>(null);
@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
                 <span class="truncate w-full text-xs font-bold text-primary-700">
                   {{ followersTitle }}
                 </span>
-                <span class="text-[10px] text-primary-400">همه فالوئرها می‌بینند</span>
+                <span class="text-[10px] text-primary-400">همه دنبال‌کننده‌ها می‌بینند</span>
               </button>
 
               <button

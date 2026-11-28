@@ -162,7 +162,7 @@ const topBtn =
                   >
                     <IconStar v-if="visibility === 'close_friends'" class="h-3.5 w-3.5" />
                     <IconAccountGroup v-else class="h-3.5 w-3.5" />
-                    {{ wishlistTitle || (visibility === 'close_friends' ? 'دوستان نزدیک' : 'ویش لیست فالوئرها') }}
+                    {{ wishlistTitle || (visibility === 'close_friends' ? 'دوستان نزدیک' : 'ویش لیست دنبال‌کننده‌ها') }}
                   </span>
 
                   <button
@@ -174,7 +174,7 @@ const topBtn =
                     <IconSwapHorizontal class="h-3.5 w-3.5" />
                     {{
                       otherVisibility === 'followers'
-                        ? 'انتقال به لیست اصلی (فالوئرها)'
+                        ? 'انتقال به لیست اصلی (دنبال‌کننده‌ها)'
                         : 'انتقال به کلوز فرند'
                     }}
                   </button>

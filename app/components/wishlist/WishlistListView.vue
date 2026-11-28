@@ -202,7 +202,7 @@ const iconBtn =
           >
             <IconStar v-if="visibility === 'close_friends'" class="h-3 w-3" />
             <IconAccountGroup v-else class="h-3 w-3" />
-            {{ visibility === 'close_friends' ? 'کلوز فرند' : 'فالوئرها' }}
+            {{ visibility === 'close_friends' ? 'کلوز فرند' : 'دنبال‌کننده‌ها' }}
           </span>
         </div>
 

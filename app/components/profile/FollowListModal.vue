@@ -39,6 +39,7 @@ const activeTab = ref<FollowListTab>(props.initialTab);
 const items = ref<FollowUserItem[]>([]);
 const loading = ref(false);
 const busyMap = ref<Record<string, boolean>>({});
+const pendingAction = ref<{ type: 'unfollow' | 'remove-follower'; user: FollowUserItem } | null>(null);
 
 watch(
   () => [props.open, props.initialTab] as const,
@@ -77,7 +78,16 @@ async function loadTab(tab: FollowListTab) {
   }
 }
 
-async function onToggleFollowUser(user: FollowUserItem) {
+function onToggleFollowUser(user: FollowUserItem) {
+  if (busyMap.value[user.id] || user.id === currentUserId.value) return;
+  if (user.followStatus !== 'none') {
+    pendingAction.value = { type: 'unfollow', user };
+    return;
+  }
+  void executeToggleFollowUser(user);
+}
+
+async function executeToggleFollowUser(user: FollowUserItem) {
   if (busyMap.value[user.id] || user.id === currentUserId.value) return;
   const prevStatus = user.followStatus;
   const prevIsFollowing = user.isFollowing;
@@ -134,7 +144,23 @@ async function onRespondRequest(user: FollowUserItem, accept: boolean) {
   }
 }
 
-async function onRemoveFollower(user: FollowUserItem) {
+function onRemoveFollower(user: FollowUserItem) {
+  if (busyMap.value[user.id]) return;
+  pendingAction.value = { type: 'remove-follower', user };
+}
+
+async function confirmPendingAction() {
+  const action = pendingAction.value;
+  if (!action) return;
+  pendingAction.value = null;
+  if (action.type === 'unfollow') {
+    await executeToggleFollowUser(action.user);
+    return;
+  }
+  await executeRemoveFollower(action.user);
+}
+
+async function executeRemoveFollower(user: FollowUserItem) {
   if (busyMap.value[user.id]) return;
   busyMap.value[user.id] = true;
   const prevItems = [...items.value];
@@ -317,5 +343,32 @@ async function onRemoveFollower(user: FollowUserItem) {
         </div>
       </div>
     </Teleport>
+
+    <ConfirmDialog
+      :open="pendingAction !== null"
+      :title="
+        pendingAction?.type === 'remove-follower'
+          ? 'حذف دنبال‌کننده'
+          : pendingAction?.user.followStatus === 'pending'
+            ? 'لغو درخواست دنبال کردن'
+            : 'لغو دنبال کردن'
+      "
+      :message="
+        pendingAction?.type === 'remove-follower'
+          ? `آیا مطمئن هستید که می‌خواهید ${pendingAction?.user.name} را از دنبال‌کننده‌ها حذف کنید؟`
+          : pendingAction?.user.followStatus === 'pending'
+            ? `آیا مطمئن هستید که می‌خواهید درخواست دنبال کردن ${pendingAction?.user.name} را لغو کنید؟`
+            : `آیا مطمئن هستید که می‌خواهید دنبال کردن ${pendingAction?.user.name} را متوقف کنید؟`
+      "
+      :confirm-text="
+        pendingAction?.type === 'remove-follower'
+          ? 'بله، حذف شود'
+          : pendingAction?.user.followStatus === 'pending'
+            ? 'بله، لغو شود'
+            : 'بله، لغو دنبال کردن'
+      "
+      @confirm="confirmPendingAction"
+      @cancel="pendingAction = null"
+    />
   </ClientOnly>
 </template>

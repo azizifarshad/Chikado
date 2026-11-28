@@ -173,6 +173,35 @@ async function saveEditTitle(w: UserWishlistSummary) {
   }
 }
 
+const confirmUnfollowOpen = ref(false);
+
+function handleFollowButtonClick() {
+  if (effectiveFollowStatus.value === 'none') {
+    emit('toggle-follow');
+    return;
+  }
+  confirmUnfollowOpen.value = true;
+}
+
+function confirmUnfollow() {
+  confirmUnfollowOpen.value = false;
+  emit('toggle-follow');
+}
+
+const unfollowDialogTitle = computed(() =>
+  effectiveFollowStatus.value === 'pending' ? 'لغو درخواست دنبال کردن' : 'لغو دنبال کردن'
+);
+
+const unfollowDialogMessage = computed(() =>
+  effectiveFollowStatus.value === 'pending'
+    ? `آیا مطمئن هستید که می‌خواهید درخواست دنبال کردن ${props.user.name} را لغو کنید؟`
+    : `آیا مطمئن هستید که می‌خواهید دنبال کردن ${props.user.name} را متوقف کنید؟`
+);
+
+const unfollowDialogConfirmText = computed(() =>
+  effectiveFollowStatus.value === 'pending' ? 'بله، لغو شود' : 'بله، لغو دنبال کردن'
+);
+
 const iconBtn =
   'flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-primary-700 backdrop-blur-sm transition active:scale-90 hover:bg-white';
 </script>
@@ -331,7 +360,7 @@ const iconBtn =
                 : 'bg-black text-white hover:bg-neutral-800'
           "
           :aria-pressed="effectiveFollowStatus !== 'none'"
-          @click="emit('toggle-follow')"
+          @click="handleFollowButtonClick"
         >
           {{ followButtonLabel }}
         </button>
@@ -388,7 +417,7 @@ const iconBtn =
               >
                 <IconStar v-if="w.visibility === 'close_friends'" class="h-3 w-3" />
                 <IconAccountGroup v-else class="h-3 w-3" />
-                {{ w.visibility === 'close_friends' ? 'کلوز فرند' : 'فالوئرها' }}
+                {{ w.visibility === 'close_friends' ? 'کلوز فرند' : 'دنبال‌کننده‌ها' }}
               </span>
 
               <button
@@ -581,6 +610,16 @@ const iconBtn =
         </div>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="confirmUnfollowOpen"
+      :title="unfollowDialogTitle"
+      :message="unfollowDialogMessage"
+      :confirm-text="unfollowDialogConfirmText"
+      :busy="followBusy"
+      @confirm="confirmUnfollow"
+      @cancel="confirmUnfollowOpen = false"
+    />
 
     <BottomNav />
   </div>
