@@ -10,4 +10,5 @@ onMounted(() => {
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <PwaInstallBanner />
 </template>
