@@ -19,12 +19,6 @@ export default defineNuxtConfig({
         {
           name: 'theme-color',
           content: '#ffffff',
-          media: '(prefers-color-scheme: light)',
-        },
-        {
-          name: 'theme-color',
-          content: '#071315',
-          media: '(prefers-color-scheme: dark)',
         },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'mobile-web-app-capable', content: 'yes' },

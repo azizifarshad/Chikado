@@ -1,0 +1,19 @@
+www.{$DOMAIN:chikado.fun} {
+  redir https://{$DOMAIN:chikado.fun}{uri} permanent
+}
+
+{$DOMAIN:chikado.fun} {
+  encode zstd gzip
+
+  @sw path /sw.js /manifest.webmanifest
+  header @sw Cache-Control "no-cache, no-store, must-revalidate"
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "SAMEORIGIN"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  }
+
+  reverse_proxy frontend:3000
+}

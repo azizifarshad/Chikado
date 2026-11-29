@@ -13,15 +13,17 @@ function applyTheme(value: Theme) {
   } else {
     root.classList.remove('dark');
   }
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', value === 'dark' ? '#071315' : '#ffffff');
+  }
 }
 
 export function useTheme() {
   function initTheme() {
-    const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
-    const prefersDark = globalThis.matchMedia(
-      '(prefers-color-scheme: dark)'
-    ).matches;
-    theme.value = stored ?? (prefersDark ? 'dark' : 'light');
+    const stored = localStorage.getItem(STORAGE_KEY);
+    theme.value = stored === 'dark' || stored === 'light' ? stored : 'light';
     applyTheme(theme.value);
   }
 
