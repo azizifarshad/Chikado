@@ -49,6 +49,8 @@ services:
       Jwt__SigningKey: ${Jwt__SigningKey:?Jwt__SigningKey is required}
       Sms__Provider: ${Sms__Provider:-Mock}
       Sms__MockBypassCode: ${Sms__MockBypassCode:-1111}
+      Sms__MelipayamakApiKey: ${Sms__MelipayamakApiKey:-}
+      Sms__MelipayamakBodyId: ${Sms__MelipayamakBodyId:-0}
       Sms__MelipayamakUsername: ${Sms__MelipayamakUsername:-}
       Sms__MelipayamakPassword: ${Sms__MelipayamakPassword:-}
       Sms__MelipayamakFrom: ${Sms__MelipayamakFrom:-}

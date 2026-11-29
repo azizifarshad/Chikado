@@ -67,7 +67,10 @@ public static class DependencyInjection
         var smsProvider = configuration.GetValue<string>($"{SmsOptions.SectionName}:Provider");
         if (string.Equals(smsProvider, "Melipayamak", StringComparison.OrdinalIgnoreCase))
         {
-            services.AddHttpClient<ISmsSender, MelipayamakSmsSender>();
+            services.AddHttpClient<ISmsSender, MelipayamakSmsSender>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(12);
+            });
         }
         else
         {

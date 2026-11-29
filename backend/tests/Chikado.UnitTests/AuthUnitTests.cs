@@ -90,6 +90,36 @@ public sealed class AuthUnitTests
     }
 
     [Theory]
+    [InlineData("+989123456789", "09123456789")]
+    [InlineData("00989123456789", "09123456789")]
+    [InlineData("09123456789", "09123456789")]
+    public void MelipayamakSmsSender_FormatsLocalIranPhone(string input, string expected)
+    {
+        Assert.Equal(expected, MelipayamakSmsSender.ToLocalIranPhone(input));
+    }
+
+    [Theory]
+    [InlineData("""{"recId":123456789012345,"status":"ارسال شد"}""", true)]
+    [InlineData("""{"recId":"987654321","status":"OK"}""", true)]
+    [InlineData("""{"recId":0,"status":"خطای الگو"}""", false)]
+    [InlineData("""{"status":"invalid api key"}""", false)]
+    [InlineData("", false)]
+    public void MelipayamakSmsSender_ParsesConsoleSharedResponse(string body, bool expected)
+    {
+        Assert.Equal(expected, MelipayamakSmsSender.IsConsoleSharedSuccess(body, out _));
+    }
+
+    [Theory]
+    [InlineData("""{"Value":"109283475912345","RetStatus":1,"StrRetStatus":"Ok"}""", true)]
+    [InlineData("""{"Value":"0","RetStatus":0,"StrRetStatus":"Invalid"}""", false)]
+    [InlineData("""{"Value":"-4","RetStatus":1,"StrRetStatus":"Ok"}""", false)]
+    [InlineData("""{"Value":"2","RetStatus":1,"StrRetStatus":"LowCredit"}""", false)]
+    public void MelipayamakSmsSender_ParsesClassicResponse(string body, bool expected)
+    {
+        Assert.Equal(expected, MelipayamakSmsSender.IsClassicSuccess(body));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("ab")]
     [InlineData("سارا")]

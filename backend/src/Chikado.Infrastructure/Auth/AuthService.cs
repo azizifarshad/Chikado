@@ -5,6 +5,7 @@ using Chikado.Application.Users;
 using Chikado.Domain.Entities;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Chikado.Infrastructure.Auth;
 
@@ -12,7 +13,8 @@ public sealed class AuthService(
     ChikadoDbContext dbContext,
     IOtpService otpService,
     ISmsSender smsSender,
-    IJwtTokenService jwtTokenService) : IAuthService
+    IJwtTokenService jwtTokenService,
+    ILogger<AuthService> logger) : IAuthService
 {
     public async Task<AuthOperationResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
     {
@@ -88,7 +90,11 @@ public sealed class AuthService(
             return new AuthOperationResult(false, 429, $"لطفاً {otpResult.RetryAfterSeconds} ثانیه دیگر برای دریافت کد جدید صبر کنید.");
         }
 
-        await smsSender.SendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken);
+        if (!await TrySendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken))
+        {
+            return new AuthOperationResult(false, 502, "ارسال پیامک تایید با خطا مواجه شد؛ لطفاً لحظاتی دیگر دوباره تلاش کنید.");
+        }
+
         return new AuthOperationResult(true, 201, "کد تایید ارسال شد.", MapUser(targetUser));
     }
 
@@ -147,8 +153,26 @@ public sealed class AuthService(
             return new AuthOperationResult(false, 429, $"لطفاً {otpResult.RetryAfterSeconds} ثانیه دیگر برای دریافت کد جدید صبر کنید.");
         }
 
-        await smsSender.SendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken);
+        if (!await TrySendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken))
+        {
+            return new AuthOperationResult(false, 502, "ارسال پیامک تایید با خطا مواجه شد؛ لطفاً لحظاتی دیگر دوباره تلاش کنید.");
+        }
+
         return new AuthOperationResult(true, 200, "کد تایید ارسال شد.");
+    }
+
+    private async Task<bool> TrySendOtpAsync(string normalizedPhone, string code, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await smsSender.SendOtpAsync(normalizedPhone, code, cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Failed to deliver OTP SMS to {PhoneNumber}", normalizedPhone);
+            return false;
+        }
     }
 
     public async Task<AuthOperationResult> LoginWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken = default)
