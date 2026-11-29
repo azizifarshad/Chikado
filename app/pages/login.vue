@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { analyzeLoginIdentifier, toEnglishDigits } from '~/utils/username';
 
 const mode = ref<'password' | 'otp'>('password');
 const identifier = ref('');
@@ -9,19 +10,47 @@ const otpCode = ref('');
 const otpSent = ref(false);
 const isLoading = ref(false);
 const errorMessage = ref('');
+const identifierSubmitted = ref(false);
 
 const notify = useNotify();
 const auth = useAuth();
 
+const identifierInfo = computed(() => analyzeLoginIdentifier(identifier.value));
+const identifierError = computed(() =>
+  identifierSubmitted.value
+    ? identifierInfo.value.submitError
+    : identifierInfo.value.liveError
+);
+
+function handleIdentifierInput(event: Event) {
+  errorMessage.value = '';
+  const el = event.target as HTMLInputElement;
+  let val = toEnglishDigits(el.value);
+  if (/^\d+$/.test(val) && val.length > 11) {
+    val = val.slice(0, 11);
+    el.value = val;
+  }
+  identifier.value = val;
+}
+
+function handleOtpPhoneInput(event: Event) {
+  errorMessage.value = '';
+  const el = event.target as HTMLInputElement;
+  const digits = toEnglishDigits(el.value).replace(/\D+/g, '').slice(0, 11);
+  if (el.value !== digits) el.value = digits;
+  phoneNumber.value = digits;
+}
+
 async function handlePasswordLogin() {
-  if (!identifier.value || !password.value || isLoading.value) return;
+  identifierSubmitted.value = true;
+  if (identifierInfo.value.submitError || !password.value || isLoading.value) return;
 
   isLoading.value = true;
   errorMessage.value = '';
 
   try {
     const res = await auth.loginWithPassword({
-      identifier: identifier.value,
+      identifier: identifierInfo.value.normalized,
       password: password.value,
     });
 
@@ -123,19 +152,43 @@ async function handleOtpLogin() {
         @submit.prevent="handlePasswordLogin"
       >
         <div class="flex flex-col gap-1.5">
-          <label for="identifier" class="text-sm font-medium text-primary-400">
-            نام کاربری یا شماره موبایل
-          </label>
+          <div class="flex items-center justify-between">
+            <label for="identifier" class="text-sm font-medium text-primary-400">
+              {{ identifierInfo.label }}
+            </label>
+            <span
+              v-if="identifierInfo.mode === 'phone'"
+              class="text-[11px] text-primary-350"
+            >
+              حداکثر ۱۱ رقم
+            </span>
+          </div>
           <input
             id="identifier"
-            v-model="identifier"
+            :value="identifier"
             name="identifier"
             type="text"
+            :inputmode="identifierInfo.mode === 'phone' ? 'tel' : 'text'"
+            :dir="identifier ? 'ltr' : 'rtl'"
+            :maxlength="identifierInfo.mode === 'phone' ? 11 : undefined"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
             autocomplete="username"
             placeholder="نام کاربری یا 09123456789"
             required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            class="w-full rounded-xl border bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:ring-1"
+            :class="[
+              identifier ? 'text-left' : 'text-right',
+              identifierError
+                ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                : 'border-box-300 focus:border-accent-500 focus:ring-accent-500',
+            ]"
+            @input="handleIdentifierInput"
           />
+          <p v-if="identifierError" class="text-[11px] leading-4 text-red-500">
+            {{ identifierError }}
+          </p>
         </div>
 
         <div class="flex flex-col gap-1.5">
@@ -184,14 +237,17 @@ async function handleOtpLogin() {
           </label>
           <input
             id="phoneNumber"
-            v-model="phoneNumber"
+            :value="phoneNumber"
             name="phoneNumber"
             type="tel"
+            inputmode="numeric"
             dir="ltr"
+            maxlength="11"
             autocomplete="tel"
             placeholder="09123456789"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            @input="handleOtpPhoneInput"
           />
         </div>
 
