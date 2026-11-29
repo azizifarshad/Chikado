@@ -257,6 +257,9 @@ body {
     color 0.3s ease;
 }
 
-.Vue-Toastification__toast {
+.Vue-Toastification__container .Vue-Toastification__toast,
+.Vue-Toastification__container .Vue-Toastification__toast-body {
+  font-family: "Vazir", sans-serif !important;
+  direction: rtl;
   text-align: right;
 }
