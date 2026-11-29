@@ -10,7 +10,8 @@ public sealed record CalendarEventDto(
     int Jd,
     string Repeat,
     int[] ExcludedYears,
-    string Source);
+    string Source,
+    string Category = "occasion");
 
 public sealed record UpsertCalendarEventRequest(
     string Title,

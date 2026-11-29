@@ -34,14 +34,22 @@ public sealed class DatabaseSchemaTests : IAsyncLifetime
     public async Task SystemCalendarSeeder_IsIdempotent_AndSeedsPermanentEvents()
     {
         await using var db = CreateDbContext();
+        var initialCount = await db.CalendarEvents.CountAsync(e => e.Source == CalendarEventSource.System);
         await SystemCalendarSeeder.SeedAsync(db);
 
         var systemEvents = await db.CalendarEvents
             .Where(e => e.Source == CalendarEventSource.System)
             .ToListAsync();
 
-        Assert.Equal(3, systemEvents.Count);
+        Assert.Equal(initialCount, systemEvents.Count);
+        Assert.True(systemEvents.Count >= 25);
         Assert.Contains(systemEvents, e => e.JalaliMonth == 1 && e.JalaliDay == 1);
+        Assert.Contains(systemEvents, e => e.Title.Contains("روز پزشک"));
+        Assert.Contains(systemEvents, e => e.Title.Contains("روز مهندس"));
+        Assert.Contains(systemEvents, e => e.Title.Contains("روز مادر"));
+        Assert.Contains(systemEvents, e => e.Title.Contains("روز پدر"));
+        Assert.Contains(systemEvents, e => e.Title.Contains("ولنتاین"));
+        Assert.Contains(systemEvents, e => e.Title.Contains("برنامه‌نویس"));
     }
 
     [Fact]

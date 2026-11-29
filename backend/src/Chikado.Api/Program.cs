@@ -142,6 +142,13 @@ if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(post
         "daily-birthday-reminders",
         job => job.ExecuteAsync(null, CancellationToken.None),
         Cron.Daily);
+    recurringJobs.AddOrUpdate<CalendarOccasionSyncJob>(
+        "monthly-calendar-occasion-sync",
+        job => job.ExecuteAsync(CancellationToken.None),
+        Cron.Monthly);
+
+    var backgroundJobs = app.Services.GetRequiredService<IBackgroundJobClient>();
+    backgroundJobs.Enqueue<CalendarOccasionSyncJob>(job => job.ExecuteAsync(CancellationToken.None));
 }
 
 app.MapHealthChecks("/health", new HealthCheckOptions

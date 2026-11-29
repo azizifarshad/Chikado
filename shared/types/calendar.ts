@@ -5,7 +5,8 @@ export interface JDate {
 }
 
 export type CalendarEventRepeat = 'yearly' | 'none';
-export type CalendarEventSource = 'admin' | 'user';
+export type CalendarEventSource = 'admin' | 'system' | 'user';
+export type CalendarEventCategory = 'occasion' | 'birthday' | 'personal';
 
 export interface CalendarEvent {
   id: string;
@@ -18,6 +19,7 @@ export interface CalendarEvent {
   repeat: CalendarEventRepeat;
   excludedYears?: number[];
   source: CalendarEventSource;
+  category?: CalendarEventCategory;
 }
 
 export interface CreateCalendarEventInput {

@@ -29,6 +29,7 @@ import {
   type CalendarEvent,
   type JDate,
 } from '~/utils/jalali'
+import type { CalendarEventCategory } from '~~/shared/types'
 
 /* -------------------------------------------------------------------------- */
 /* Data                                                                       */
@@ -56,6 +57,29 @@ const today = dateToJ(new Date())
 const current = ref({ jy: today.jy, jm: today.jm })
 const selected = ref<JDate>({ ...today })
 
+type CalendarFilter = 'all' | CalendarEventCategory
+
+const activeFilter = ref<CalendarFilter>('all')
+
+const filterTabs: { key: CalendarFilter; label: string }[] = [
+  { key: 'all', label: 'همه' },
+  { key: 'occasion', label: 'مناسبت‌ها' },
+  { key: 'birthday', label: 'تولد دوستان' },
+  { key: 'personal', label: 'شخصی' },
+]
+
+function categoryOf(e: CalendarEvent): CalendarEventCategory {
+  if (e.category) return e.category
+  if (e.id.startsWith('birthday_')) return 'birthday'
+  return e.source === 'user' ? 'personal' : 'occasion'
+}
+
+const filteredEvents = computed(() =>
+  activeFilter.value === 'all'
+    ? events.value
+    : events.value.filter((e) => categoryOf(e) === activeFilter.value),
+)
+
 const calendarRef = ref<InstanceType<typeof FullCalendar> | null>(null)
 
 /* -------------------------------------------------------------------------- */
@@ -70,23 +94,26 @@ const daysWithEvents = computed(() => {
   const set = new Set<number>()
   const { jy, jm } = current.value
   for (let jd = 1; jd <= monthLength(jy, jm); jd++) {
-    if (eventsOn({ jy, jm, jd }, events.value).length) set.add(jd)
+    if (eventsOn({ jy, jm, jd }, filteredEvents.value).length) set.add(jd)
   }
   return set
 })
 
-const selectedEvents = computed(() => eventsOn(selected.value, events.value))
+const selectedEvents = computed(() => eventsOn(selected.value, filteredEvents.value))
 
 const upcoming = computed(() =>
-  events.value
+  filteredEvents.value
     .map((event) => ({ event, date: nextOccurrence(event, today) }))
     .filter((x): x is { event: CalendarEvent; date: JDate } => x.date !== null)
     .sort((a, b) => jToDate(a.date).getTime() - jToDate(b.date).getTime())
-    .slice(0, 5),
+    .slice(0, 8),
 )
 
 function subtitleOf(e: CalendarEvent) {
-  return e.subtitle ?? (e.source === 'admin' ? 'مناسبت رسمی' : 'مناسبت شخصی')
+  if (e.subtitle) return e.subtitle
+  const cat = categoryOf(e)
+  if (cat === 'birthday') return 'تولد دوست'
+  return cat === 'occasion' ? 'مناسبت رسمی' : 'مناسبت شخصی'
 }
 
 /* -------------------------------------------------------------------------- */
@@ -102,13 +129,13 @@ function hasEvent(date: Date) {
 }
 
 function getDayEvents(date: Date): CalendarEvent[] {
-  return eventsOn(dateToJ(date), events.value)
+  return eventsOn(dateToJ(date), filteredEvents.value)
 }
 
 function dayNumberClass(date: Date) {
   const j = dateToJ(date)
   const isSel = sameDay(j, selected.value)
-  const hasEv = eventsOn(j, events.value).length > 0
+  const hasEv = eventsOn(j, filteredEvents.value).length > 0
   const isTod = sameDay(j, today)
   const isFri = date.getDay() === 5
 
@@ -353,7 +380,7 @@ function onPick(day: JDate) {
 }
 
 function pickerHasEvent(day: JDate) {
-  return eventsOn(day, events.value).length > 0
+  return eventsOn(day, filteredEvents.value).length > 0
 }
 </script>
 
@@ -364,7 +391,7 @@ function pickerHasEvent(day: JDate) {
       <header class="flex items-center justify-between pb-2">
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-primary-700">تقویم</h1>
-          <p class="mt-0.5 text-xs sm:text-sm text-primary-400">مناسبت‌های مهم</p>
+          <p class="mt-0.5 text-xs sm:text-sm text-primary-400">مناسبت‌های مهم و تولد دوستان</p>
         </div>
 
         <button
@@ -376,6 +403,24 @@ function pickerHasEvent(day: JDate) {
           امروز
         </button>
       </header>
+
+      <!-- Category filter pills -->
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          v-for="tab in filterTabs"
+          :key="tab.key"
+          type="button"
+          class="rounded-full px-3.5 py-1.5 text-xs font-medium transition active:scale-95"
+          :class="
+            activeFilter === tab.key
+              ? 'bg-accent-500 text-white shadow-sm'
+              : 'border border-box-300 bg-box-primary text-primary-500 hover:bg-box-secondary'
+          "
+          @click="activeFilter = tab.key"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
 
       <!-- Main Responsive Layout: Mobile 1 col, Desktop 2 cols -->
       <div class="mt-4 lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
@@ -450,10 +495,16 @@ function pickerHasEvent(day: JDate) {
                     <div class="h-4 flex items-center justify-center pt-0.5">
                       <span
                         v-if="getDayEvents(date).length"
-                        class="occasion-badge inline-flex items-center justify-center text-xs sm:text-sm select-none"
+                        class="occasion-badge inline-flex items-center gap-0.5 justify-center text-xs sm:text-sm select-none"
                         :title="getDayEvents(date).map(e => e.title).join(' | ')"
                       >
-                        {{ getDayEvents(date)[0]?.icon }}
+                        <span>{{ getDayEvents(date)[0]?.icon }}</span>
+                        <span
+                          v-if="getDayEvents(date).length > 1"
+                          class="text-[9px] font-bold text-accent-500"
+                        >
+                          +{{ toFa(getDayEvents(date).length - 1) }}
+                        </span>
                       </span>
                       <span
                         v-else-if="sameDay(dateToJ(date), today) && !sameDay(dateToJ(date), selected)"

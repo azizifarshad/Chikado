@@ -54,6 +54,12 @@ public static class DependencyInjection
         services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddScoped<IWishlistService, WishlistService>();
         services.AddScoped<ICalendarService, CalendarService>();
+        services.AddHttpClient<ICalendarOccasionSyncService, CalendarOccasionSyncService>(client =>
+        {
+            client.BaseAddress = new Uri("https://pnldev.com/");
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+        services.AddScoped<CalendarOccasionSyncJob>();
         services.AddScoped<IContactService, ContactService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<BirthdayReminderJob>();

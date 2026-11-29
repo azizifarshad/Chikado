@@ -62,7 +62,8 @@ public sealed class CalendarService(ChikadoDbContext dbContext) : ICalendarServi
                 jd,
                 "yearly",
                 [],
-                "system"));
+                "system",
+                "birthday"));
         }
 
         return result;
@@ -187,5 +188,6 @@ public sealed class CalendarService(ChikadoDbContext dbContext) : ICalendarServi
         {
             CalendarEventSource.User => "user",
             _ => "admin"
-        });
+        },
+        ev.Source == CalendarEventSource.User ? "personal" : "occasion");
 }
