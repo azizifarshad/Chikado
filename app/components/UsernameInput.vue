@@ -74,7 +74,7 @@ function handleInput(event: Event) {
       {{ validationError }}
     </p>
     <p v-else class="text-[11px] leading-4 text-primary-350">
-      فقط حروف انگلیسی، اعداد، نقطه (.) و آندرلاین (_) — بین ۳ تا ۳۰ کاراکتر
+      فقط حروف انگلیسی، اعداد، نقطه (.) و آندرلاین (_) — بین ۳ تا ۳۰ کاراکتر (شروع با عدد یا نقطه مجاز نیست)
     </p>
   </div>
 </template>

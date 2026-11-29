@@ -74,6 +74,12 @@ public static partial class PhoneNormalizer
             return null;
         }
 
+        if (char.IsAsciiDigit(normalized[0]))
+        {
+            error = "نام کاربری نمی‌تواند با عدد شروع شود.";
+            return null;
+        }
+
         if (normalized.Contains("..", StringComparison.Ordinal))
         {
             error = "نام کاربری نمی‌تواند شامل دو نقطه پشت سر هم باشد.";

@@ -16,6 +16,9 @@ export function validateInstagramUsername(input: string): string | null {
   if (value.startsWith('.') || value.endsWith('.')) {
     return 'نام کاربری نمی‌تواند با نقطه شروع یا تمام شود.';
   }
+  if (/^\d/.test(value)) {
+    return 'نام کاربری نمی‌تواند با عدد شروع شود.';
+  }
   if (value.includes('..')) {
     return 'نام کاربری نمی‌تواند شامل دو نقطه پشت سر هم باشد.';
   }

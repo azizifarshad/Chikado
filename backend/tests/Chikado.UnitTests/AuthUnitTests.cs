@@ -99,6 +99,8 @@ public sealed class AuthUnitTests
     [InlineData("alireza.")]
     [InlineData("ali..reza")]
     [InlineData("123456")]
+    [InlineData("1ali")]
+    [InlineData("98_alireza")]
     [InlineData("ali-reza")]
     [InlineData("a_very_long_username_over_30_chars")]
     public void UsernameValidator_RejectsInvalidUsernames(string input)
