@@ -121,12 +121,64 @@ public sealed class UserProfileService(
         return (true, 200, "Profile updated.", profile);
     }
 
-    public async Task<string?> UpdateAvatarAsync(
+    public Task<string?> UpdateAvatarAsync(
         Guid userId,
         Stream content,
         string fileName,
         string contentType,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        UpdateMediaAsync(userId, content, fileName, contentType, "avatars", (u, url) =>
+        {
+            var prev = u.AvatarUrl;
+            u.AvatarUrl = url;
+            return prev;
+        }, cancellationToken);
+
+    public Task<string?> UpdateCoverAsync(
+        Guid userId,
+        Stream content,
+        string fileName,
+        string contentType,
+        CancellationToken cancellationToken = default) =>
+        UpdateMediaAsync(userId, content, fileName, contentType, "covers", (u, url) =>
+        {
+            var prev = u.CoverUrl;
+            u.CoverUrl = url;
+            return prev;
+        }, cancellationToken);
+
+    public async Task<string?> DeleteAvatarAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await ResetMediaAsync(userId, u =>
+        {
+            var prev = u.AvatarUrl;
+            u.AvatarUrl = null;
+            return prev;
+        }, cancellationToken);
+
+        return user is null ? null : DefaultAvatars.Resolve(null, user.Gender);
+    }
+
+    public async Task<string?> DeleteCoverAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await ResetMediaAsync(userId, u =>
+        {
+            var prev = u.CoverUrl;
+            u.CoverUrl = null;
+            return prev;
+        }, cancellationToken);
+
+        return user is null ? null : DefaultCover;
+    }
+
+    private async Task<string?> UpdateMediaAsync(
+        Guid userId,
+        Stream content,
+        string fileName,
+        string contentType,
+        string folder,
+        Func<User, string, string?> swapUrl,
+        CancellationToken cancellationToken)
     {
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
@@ -134,19 +186,18 @@ public sealed class UserProfileService(
             return null;
         }
 
-        var stored = await fileStorageService.SaveImageAsync(content, fileName, contentType, "avatars", cancellationToken);
-        user.AvatarUrl = stored.RelativeUrl;
+        var stored = await fileStorageService.SaveImageAsync(content, fileName, contentType, folder, cancellationToken);
+        var previousUrl = swapUrl(user, stored.RelativeUrl);
         user.UpdatedAt = DateTimeOffset.UtcNow;
         await dbContext.SaveChangesAsync(cancellationToken);
+        await fileStorageService.DeleteAsync(previousUrl, cancellationToken);
         return stored.RelativeUrl;
     }
 
-    public async Task<string?> UpdateCoverAsync(
+    private async Task<User?> ResetMediaAsync(
         Guid userId,
-        Stream content,
-        string fileName,
-        string contentType,
-        CancellationToken cancellationToken = default)
+        Func<User, string?> clearUrl,
+        CancellationToken cancellationToken)
     {
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
@@ -154,11 +205,15 @@ public sealed class UserProfileService(
             return null;
         }
 
-        var stored = await fileStorageService.SaveImageAsync(content, fileName, contentType, "covers", cancellationToken);
-        user.CoverUrl = stored.RelativeUrl;
-        user.UpdatedAt = DateTimeOffset.UtcNow;
-        await dbContext.SaveChangesAsync(cancellationToken);
-        return stored.RelativeUrl;
+        var previousUrl = clearUrl(user);
+        if (!string.IsNullOrWhiteSpace(previousUrl))
+        {
+            user.UpdatedAt = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(cancellationToken);
+            await fileStorageService.DeleteAsync(previousUrl, cancellationToken);
+        }
+
+        return user;
     }
 
     public async Task<UserProfileDto?> GetUserByIdAsync(

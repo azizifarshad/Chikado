@@ -1,5 +1,7 @@
 <script lang="ts" setup>
 import IconChevronRight from '~icons/mdi/chevron-right';
+import IconCamera from '~icons/mdi/camera-outline';
+import IconTrash from '~icons/mdi/delete-outline';
 import type { ProfileResponse, UserGender } from '~~/shared/types';
 import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
 
@@ -17,9 +19,15 @@ const username = ref(profile.value?.user.username ?? '');
 const bio = ref(profile.value?.user.bio ?? '');
 const birthDate = ref(profile.value?.user.birthDate ?? '');
 const gender = ref<UserGender>(profile.value?.user.gender ?? 'prefer_not_to_say');
+const avatarPreview = ref(profile.value?.user.avatar ?? '');
+const coverPreview = ref(profile.value?.user.cover ?? '');
+const mediaBusy = ref<'avatar' | 'cover' | null>(null);
 const isSaving = ref(false);
 const errorMessage = ref('');
 const submitAttempted = ref(false);
+
+const hasCustomAvatar = computed(() => avatarPreview.value.startsWith('/uploads/'));
+const hasCustomCover = computed(() => coverPreview.value.startsWith('/uploads/'));
 
 async function handleSave() {
   submitAttempted.value = true;
@@ -67,22 +75,53 @@ async function handleSave() {
 async function handleUpload(type: 'avatar' | 'cover', event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
-  if (!file) return;
+  input.value = '';
+  if (!file || mediaBusy.value) return;
 
   const formData = new FormData();
   formData.append('file', file);
+  mediaBusy.value = type;
 
   try {
-    await $fetch(`/api/v1/profile/${type}`, {
+    const res = await $fetch<{ url: string }>(`/api/v1/profile/${type}`, {
       method: 'POST',
       body: formData,
       credentials: 'include',
     });
+    if (type === 'avatar') avatarPreview.value = res.url;
+    else coverPreview.value = res.url;
     await useAuth().fetchMe();
     await refreshNuxtData();
     notify.success(type === 'avatar' ? 'تصویر پروفایل تغییر یافت' : 'تصویر کاور تغییر یافت');
   } catch {
     notify.error('آپلود تصویر ناموفق بود');
+  } finally {
+    mediaBusy.value = null;
+  }
+}
+
+async function handleResetMedia(type: 'avatar' | 'cover') {
+  if (mediaBusy.value) return;
+  mediaBusy.value = type;
+
+  try {
+    const res = await $fetch<{ url: string }>(`/api/v1/profile/${type}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+    if (type === 'avatar') avatarPreview.value = res.url;
+    else coverPreview.value = res.url;
+    await useAuth().fetchMe();
+    await refreshNuxtData();
+    notify.success(
+      type === 'avatar'
+        ? 'تصویر پروفایل حذف و به حالت پیش‌فرض برگشت'
+        : 'تصویر کاور حذف و به حالت پیش‌فرض برگشت'
+    );
+  } catch {
+    notify.error('حذف تصویر ناموفق بود');
+  } finally {
+    mediaBusy.value = null;
   }
 }
 </script>
@@ -104,15 +143,80 @@ async function handleUpload(type: 'avatar' | 'cover', event: Event) {
       </header>
 
       <div class="rounded-3xl border border-box-300 bg-box-primary p-6 shadow-sm flex flex-col gap-5">
-        <div class="flex flex-wrap gap-3">
-          <label class="cursor-pointer rounded-full border border-box-300 bg-box-secondary px-4 py-2 text-xs font-medium text-primary-600">
-            تغییر آواتار
-            <input type="file" accept="image/*" class="hidden" @change="(e) => handleUpload('avatar', e)" />
-          </label>
-          <label class="cursor-pointer rounded-full border border-box-300 bg-box-secondary px-4 py-2 text-xs font-medium text-primary-600">
-            تغییر کاور
-            <input type="file" accept="image/*" class="hidden" @change="(e) => handleUpload('cover', e)" />
-          </label>
+        <!-- پیش‌نمایش و مدیریت کاور و آواتار -->
+        <div class="flex flex-col gap-4">
+          <div class="relative h-28 w-full overflow-hidden rounded-2xl bg-box-secondary border border-box-300/60">
+            <img
+              v-if="coverPreview"
+              :src="coverPreview"
+              alt="پیش‌نمایش کاور"
+              class="h-full w-full object-cover"
+            />
+            <div class="absolute inset-x-2.5 bottom-2.5 flex flex-wrap items-center justify-end gap-2">
+              <label
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/75"
+                :class="{ 'pointer-events-none opacity-60': mediaBusy !== null }"
+              >
+                <IconCamera class="h-3.5 w-3.5" />
+                تغییر کاور
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  :disabled="mediaBusy !== null"
+                  @change="(e) => handleUpload('cover', e)"
+                />
+              </label>
+
+              <button
+                v-if="hasCustomCover"
+                type="button"
+                :disabled="mediaBusy !== null"
+                class="inline-flex items-center gap-1 rounded-full bg-red-600/85 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-red-600 active:scale-95 disabled:opacity-60"
+                @click="handleResetMedia('cover')"
+              >
+                <IconTrash class="h-3.5 w-3.5" />
+                حذف کاور
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4">
+            <img
+              v-if="avatarPreview"
+              :src="avatarPreview"
+              alt="پیش‌نمایش تصویر پروفایل"
+              class="h-16 w-16 flex-shrink-0 rounded-full border-2 border-box-300 bg-box-secondary object-cover shadow-sm"
+            />
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label
+                class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-box-300 bg-box-secondary px-4 py-2 text-xs font-medium text-primary-600 transition hover:bg-box-tertiary"
+                :class="{ 'pointer-events-none opacity-60': mediaBusy !== null }"
+              >
+                <IconCamera class="h-3.5 w-3.5" />
+                تغییر آواتار
+                <input
+                  type="file"
+                  accept="image/*"
+                  class="hidden"
+                  :disabled="mediaBusy !== null"
+                  @change="(e) => handleUpload('avatar', e)"
+                />
+              </label>
+
+              <button
+                v-if="hasCustomAvatar"
+                type="button"
+                :disabled="mediaBusy !== null"
+                class="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs font-medium text-red-500 transition hover:bg-red-500/15 active:scale-95 disabled:opacity-60"
+                @click="handleResetMedia('avatar')"
+              >
+                <IconTrash class="h-3.5 w-3.5" />
+                حذف آواتار
+              </button>
+            </div>
+          </div>
         </div>
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="handleSave">

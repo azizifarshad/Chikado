@@ -54,6 +54,34 @@ public sealed class LocalDiskFileStorageService(IOptions<StorageOptions> options
         return new StoredFileResult($"/uploads/{safeFolder}/{fileName}", buffer.Length);
     }
 
+    public Task DeleteAsync(string? relativeUrl, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(relativeUrl) || !relativeUrl.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.CompletedTask;
+        }
+
+        var relativeSubPath = relativeUrl["/uploads/".Length..].TrimStart('/');
+        if (string.IsNullOrWhiteSpace(relativeSubPath))
+        {
+            return Task.CompletedTask;
+        }
+
+        var rootFullPath = Path.GetFullPath(options.Value.LocalPath);
+        if (!rootFullPath.EndsWith(Path.DirectorySeparatorChar))
+        {
+            rootFullPath += Path.DirectorySeparatorChar;
+        }
+
+        var candidateFullPath = Path.GetFullPath(Path.Combine(rootFullPath, relativeSubPath));
+        if (candidateFullPath.StartsWith(rootFullPath, StringComparison.OrdinalIgnoreCase) && File.Exists(candidateFullPath))
+        {
+            File.Delete(candidateFullPath);
+        }
+
+        return Task.CompletedTask;
+    }
+
     private static string SanitizeFolder(string folder)
     {
         var cleaned = new string(folder.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_').ToArray());

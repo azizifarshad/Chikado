@@ -120,6 +120,31 @@ public sealed class UserProfileIntegrationTests : IAsyncLifetime
 
         var avatarRes = await clientA.PostAsync("/api/v1/profile/avatar", form);
         Assert.Equal(HttpStatusCode.OK, avatarRes.StatusCode);
+        var uploadedAvatarUrl = JsonDocument.Parse(await avatarRes.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString();
+        Assert.StartsWith("/uploads/avatars/", uploadedAvatarUrl);
+
+        // 2b. Upload cover, then delete avatar & cover to revert to defaults
+        using var coverForm = new MultipartFormDataContent();
+        var coverFileContent = new ByteArrayContent(pngBytes);
+        coverFileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        coverForm.Add(coverFileContent, "file", "cover.png");
+        var coverRes = await clientA.PostAsync("/api/v1/profile/cover", coverForm);
+        Assert.Equal(HttpStatusCode.OK, coverRes.StatusCode);
+        Assert.StartsWith("/uploads/covers/", JsonDocument.Parse(await coverRes.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString());
+
+        var deleteAvatarRes = await clientA.DeleteAsync("/api/v1/profile/avatar");
+        Assert.Equal(HttpStatusCode.OK, deleteAvatarRes.StatusCode);
+        var defaultAvatarUrl = JsonDocument.Parse(await deleteAvatarRes.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString();
+        Assert.Equal("/images/NOT-TO-SAY.webp", defaultAvatarUrl);
+
+        var deleteCoverRes = await clientA.DeleteAsync("/api/v1/profile/cover");
+        Assert.Equal(HttpStatusCode.OK, deleteCoverRes.StatusCode);
+        var defaultCoverUrl = JsonDocument.Parse(await deleteCoverRes.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString();
+        Assert.Equal("/images/cover-placeholder.jpg", defaultCoverUrl);
+
+        var profileAfterReset = JsonDocument.Parse(await clientA.GetStringAsync("/api/v1/profile")).RootElement.GetProperty("user");
+        Assert.Equal("/images/NOT-TO-SAY.webp", profileAfterReset.GetProperty("avatar").GetString());
+        Assert.Equal("/images/cover-placeholder.jpg", profileAfterReset.GetProperty("cover").GetString());
 
         // 3. Self-follow rejected
         var selfFollowRes = await clientA.PostAsJsonAsync($"/api/v1/users/{_userAId}/follow", new FollowRequest(true));

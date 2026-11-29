@@ -50,51 +50,35 @@ public static class ProfileAndUsersEndpoints
                 : Results.Json(new { success = false, message }, statusCode: statusCode);
         });
 
-        profileGroup.MapPost("/avatar", async (
+        profileGroup.MapPost("/avatar", (
             IFormFile file,
             ClaimsPrincipal principal,
             IUserProfileService profileService,
             CancellationToken ct) =>
-        {
-            if (!TryGetUserId(principal, out var userId))
-            {
-                return Results.Unauthorized();
-            }
+            HandleUploadMediaAsync(file, principal, (id, stream, name, contentType, token) =>
+                profileService.UpdateAvatarAsync(id, stream, name, contentType, token), ct))
+            .DisableAntiforgery();
 
-            try
-            {
-                await using var stream = file.OpenReadStream();
-                var url = await profileService.UpdateAvatarAsync(userId, stream, file.FileName, file.ContentType, ct);
-                return url is null ? Results.NotFound() : Results.Ok(new { url });
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(new { success = false, message = ex.Message });
-            }
-        }).DisableAntiforgery();
+        profileGroup.MapDelete("/avatar", (
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+            HandleResetMediaAsync(principal, profileService.DeleteAvatarAsync, ct));
 
-        profileGroup.MapPost("/cover", async (
+        profileGroup.MapPost("/cover", (
             IFormFile file,
             ClaimsPrincipal principal,
             IUserProfileService profileService,
             CancellationToken ct) =>
-        {
-            if (!TryGetUserId(principal, out var userId))
-            {
-                return Results.Unauthorized();
-            }
+            HandleUploadMediaAsync(file, principal, (id, stream, name, contentType, token) =>
+                profileService.UpdateCoverAsync(id, stream, name, contentType, token), ct))
+            .DisableAntiforgery();
 
-            try
-            {
-                await using var stream = file.OpenReadStream();
-                var url = await profileService.UpdateCoverAsync(userId, stream, file.FileName, file.ContentType, ct);
-                return url is null ? Results.NotFound() : Results.Ok(new { url });
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(new { success = false, message = ex.Message });
-            }
-        }).DisableAntiforgery();
+        profileGroup.MapDelete("/cover", (
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+            HandleResetMediaAsync(principal, profileService.DeleteCoverAsync, ct));
 
         profileGroup.MapGet("/follow-requests", async (
             ClaimsPrincipal principal,
@@ -256,5 +240,42 @@ public static class ProfileAndUsersEndpoints
     {
         var sub = principal.FindFirstValue(ClaimTypes.NameIdentifier);
         return Guid.TryParse(sub, out userId);
+    }
+
+    private static async Task<IResult> HandleUploadMediaAsync(
+        IFormFile file,
+        ClaimsPrincipal principal,
+        Func<Guid, Stream, string, string, CancellationToken, Task<string?>> updater,
+        CancellationToken ct)
+    {
+        if (!TryGetUserId(principal, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var url = await updater(userId, stream, file.FileName, file.ContentType, ct);
+            return url is null ? Results.NotFound() : Results.Ok(new { url });
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(new { success = false, message = ex.Message });
+        }
+    }
+
+    private static async Task<IResult> HandleResetMediaAsync(
+        ClaimsPrincipal principal,
+        Func<Guid, CancellationToken, Task<string?>> deleter,
+        CancellationToken ct)
+    {
+        if (!TryGetUserId(principal, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var url = await deleter(userId, ct);
+        return url is null ? Results.NotFound() : Results.Ok(new { url });
     }
 }
