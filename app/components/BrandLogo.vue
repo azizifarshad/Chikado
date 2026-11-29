@@ -12,18 +12,29 @@ withDefaults(
 <template>
   <span
     v-if="variant === 'stacked'"
-    class="inline-flex flex-col items-center gap-1.5"
+    class="inline-flex flex-col items-center gap-2"
   >
     <img
       src="/images/logo.png"
-      alt="لوگوی چیکادو"
-      class="h-14 w-14 object-contain drop-shadow-sm"
-      width="56"
-      height="56"
+      alt="چیکادو"
+      class="h-20 w-20 object-contain drop-shadow-sm"
+      width="80"
+      height="80"
     />
-    <span class="text-2xl font-extrabold tracking-tight text-accent-500">
-      Chikado
-    </span>
+    <img
+      src="/images/wordmark-light.png"
+      alt="چیکادو"
+      class="h-9 w-auto object-contain dark:hidden"
+      width="75"
+      height="36"
+    />
+    <img
+      src="/images/wordmark-dark.png"
+      alt="چیکادو"
+      class="hidden h-9 w-auto object-contain dark:block"
+      width="75"
+      height="36"
+    />
   </span>
 
   <span
@@ -32,13 +43,24 @@ withDefaults(
   >
     <img
       src="/images/logo.png"
-      alt="لوگوی چیکادو"
-      class="h-8 w-8 object-contain"
-      width="32"
-      height="32"
+      alt="چیکادو"
+      class="h-10 w-10 sm:h-11 sm:w-11 object-contain"
+      width="44"
+      height="44"
     />
-    <span class="text-xl font-bold tracking-tight text-accent-500">
-      Chikado
-    </span>
+    <img
+      src="/images/wordmark-light.png"
+      alt="چیکادو"
+      class="h-6 sm:h-7 w-auto object-contain dark:hidden"
+      width="58"
+      height="28"
+    />
+    <img
+      src="/images/wordmark-dark.png"
+      alt="چیکادو"
+      class="hidden h-6 sm:h-7 w-auto object-contain dark:block"
+      width="58"
+      height="28"
+    />
   </span>
 </template>
