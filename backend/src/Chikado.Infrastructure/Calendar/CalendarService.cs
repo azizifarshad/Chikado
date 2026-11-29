@@ -88,14 +88,14 @@ public sealed class CalendarService(ChikadoDbContext dbContext) : ICalendarServi
     {
         if (!ValidateJalaliDate(request.Jm, request.Jd) || string.IsNullOrWhiteSpace(request.Title))
         {
-            return (false, 400, "Valid title and Jalali date (jm 1..12, jd 1..31) are required.", null);
+            return (false, 400, "عنوان و تاریخ شمسی معتبر برای مناسبت الزامی است.", null);
         }
 
         var ev = await dbContext.CalendarEvents
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OwnerUserId == userId && e.Source == CalendarEventSource.User, cancellationToken);
         if (ev is null)
         {
-            return (false, 404, "Calendar event not found.", null);
+            return (false, 404, "مناسبت مورد نظر یافت نشد.", null);
         }
 
         ev.Title = request.Title.Trim();
@@ -120,7 +120,7 @@ public sealed class CalendarService(ChikadoDbContext dbContext) : ICalendarServi
             .FirstOrDefaultAsync(e => e.Id == eventId && e.OwnerUserId == userId && e.Source == CalendarEventSource.User, cancellationToken);
         if (ev is null)
         {
-            return (false, 404, "Calendar event not found.");
+            return (false, 404, "مناسبت مورد نظر یافت نشد.");
         }
 
         if (excludedYear.HasValue && ev.Repeat == CalendarEventRepeat.Yearly)
@@ -146,7 +146,7 @@ public sealed class CalendarService(ChikadoDbContext dbContext) : ICalendarServi
     {
         if (string.IsNullOrWhiteSpace(request.Title) || !ValidateJalaliDate(request.Jm, request.Jd))
         {
-            return (false, 400, "Valid title and Jalali date (jm 1..12, jd 1..31) are required.", null);
+            return (false, 400, "عنوان و تاریخ شمسی معتبر برای مناسبت الزامی است.", null);
         }
 
         var ev = new CalendarEvent

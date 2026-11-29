@@ -24,7 +24,7 @@ public sealed class LocalDiskFileStorageService(IOptions<StorageOptions> options
     {
         if (!AllowedContentTypes.Contains(contentType))
         {
-            throw new ArgumentException("Unsupported image content type.", nameof(contentType));
+            throw new ArgumentException("فرمت تصویر پشتیبانی نمی‌شود (فقط JPG، PNG، WebP یا GIF مجاز است).", nameof(contentType));
         }
 
         await using var buffer = new MemoryStream();
@@ -32,12 +32,12 @@ public sealed class LocalDiskFileStorageService(IOptions<StorageOptions> options
 
         if (buffer.Length == 0 || buffer.Length > MaxImageBytes)
         {
-            throw new ArgumentException("Image size must be between 1 byte and 10 MB.", nameof(content));
+            throw new ArgumentException("حجم تصویر باید بین ۱ بایت تا ۱۰ مگابایت باشد.", nameof(content));
         }
 
         var bytes = buffer.GetBuffer();
         var detectedExtension = DetectImageExtension(bytes, (int)buffer.Length)
-            ?? throw new ArgumentException("File content is not a valid supported image.", nameof(content));
+            ?? throw new ArgumentException("فایل انتخاب‌شده یک تصویر معتبر نیست.", nameof(content));
 
         var safeFolder = SanitizeFolder(folder);
         var rootPath = options.Value.LocalPath;

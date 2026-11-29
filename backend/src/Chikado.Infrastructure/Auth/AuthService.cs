@@ -19,7 +19,7 @@ public sealed class AuthService(
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
         if (normalizedPhone is null)
         {
-            return new AuthOperationResult(false, 400, "Invalid phone number format.");
+            return new AuthOperationResult(false, 400, "شماره موبایل واردشده معتبر نیست.");
         }
 
         var normalizedUsername = PhoneNormalizer.NormalizeAndValidateUsername(request.Username, out var usernameError);
@@ -30,12 +30,12 @@ public sealed class AuthService(
 
         if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
         {
-            return new AuthOperationResult(false, 400, "Password must be at least 6 characters.");
+            return new AuthOperationResult(false, 400, "گذرواژه باید حداقل ۶ کاراکتر باشد.");
         }
 
         if (!UserGenderMapper.TryParseApiString(request.Gender, out var parsedGender))
         {
-            return new AuthOperationResult(false, 400, "Invalid gender value.");
+            return new AuthOperationResult(false, 400, "مقدار جنسیت انتخاب‌شده معتبر نیست.");
         }
 
         var existingByPhone = await dbContext.Users
@@ -43,7 +43,7 @@ public sealed class AuthService(
 
         if (existingByPhone is not null && existingByPhone.IsPhoneVerified)
         {
-            return new AuthOperationResult(false, 409, "Phone number is already registered.");
+            return new AuthOperationResult(false, 409, "این شماره موبایل قبلاً ثبت شده است.");
         }
 
         var usernameOwner = await dbContext.Users
@@ -51,7 +51,7 @@ public sealed class AuthService(
 
         if (usernameOwner is not null && usernameOwner.Id != existingByPhone?.Id)
         {
-            return new AuthOperationResult(false, 409, "Username is already taken.");
+            return new AuthOperationResult(false, 409, "این نام کاربری قبلاً انتخاب شده است.");
         }
 
         User targetUser;
@@ -85,11 +85,11 @@ public sealed class AuthService(
         var otpResult = await otpService.IssueOtpAsync(normalizedPhone, OtpPurpose.Registration, cancellationToken);
         if (otpResult.Status == OtpIssueStatus.CooldownActive)
         {
-            return new AuthOperationResult(false, 429, $"Please wait {otpResult.RetryAfterSeconds}s before requesting a new OTP.");
+            return new AuthOperationResult(false, 429, $"لطفاً {otpResult.RetryAfterSeconds} ثانیه دیگر برای دریافت کد جدید صبر کنید.");
         }
 
         await smsSender.SendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken);
-        return new AuthOperationResult(true, 201, "Verification OTP sent.", MapUser(targetUser));
+        return new AuthOperationResult(true, 201, "کد تایید ارسال شد.", MapUser(targetUser));
     }
 
     public async Task<AuthOperationResult> VerifyRegistrationOtpAsync(VerifyOtpRequest request, CancellationToken cancellationToken = default)
@@ -97,22 +97,22 @@ public sealed class AuthService(
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
         if (normalizedPhone is null || string.IsNullOrWhiteSpace(request.Code))
         {
-            return new AuthOperationResult(false, 400, "Phone number and OTP code are required.");
+            return new AuthOperationResult(false, 400, "شماره موبایل و کد تایید الزامی هستند.");
         }
 
         var user = await dbContext.Users
             .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone, cancellationToken);
         if (user is null)
         {
-            return new AuthOperationResult(false, 404, "User not found.");
+            return new AuthOperationResult(false, 404, "کاربری با این مشخصات یافت نشد.");
         }
 
         var verifyStatus = await otpService.VerifyAndConsumeOtpAsync(normalizedPhone, OtpPurpose.Registration, request.Code, cancellationToken);
         if (verifyStatus != OtpVerifyStatus.Valid)
         {
             var message = verifyStatus == OtpVerifyStatus.TooManyAttempts
-                ? "Too many invalid OTP attempts. Please request a new code."
-                : "Invalid or expired OTP code.";
+                ? "تعداد تلاش‌های نامعتبر بیش از حد مجاز است؛ لطفاً کد جدید دریافت کنید."
+                : "کد تایید نامعتبر یا منقضی شده است.";
             return new AuthOperationResult(false, 401, message);
         }
 
@@ -120,7 +120,7 @@ public sealed class AuthService(
         user.UpdatedAt = DateTimeOffset.UtcNow;
         var tokens = await IssueSessionTokensAsync(user, cancellationToken);
 
-        return new AuthOperationResult(true, 200, "Phone verified and signed in.", MapUser(user), tokens);
+        return new AuthOperationResult(true, 200, "شماره موبایل با موفقیت تایید شد.", MapUser(user), tokens);
     }
 
     public async Task<AuthOperationResult> SendOtpAsync(SendOtpRequest request, CancellationToken cancellationToken = default)
@@ -128,7 +128,7 @@ public sealed class AuthService(
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
         if (normalizedPhone is null)
         {
-            return new AuthOperationResult(false, 400, "Invalid phone number format.");
+            return new AuthOperationResult(false, 400, "شماره موبایل واردشده معتبر نیست.");
         }
 
         if (request.Purpose is OtpPurpose.Login or OtpPurpose.PasswordReset)
@@ -137,25 +137,25 @@ public sealed class AuthService(
                 .AnyAsync(u => u.PhoneNumber == normalizedPhone && u.IsPhoneVerified, cancellationToken);
             if (!userExists)
             {
-                return new AuthOperationResult(false, 404, "No verified account found for this phone number.");
+                return new AuthOperationResult(false, 404, "حساب تاییدشده‌ای با این شماره موبایل یافت نشد.");
             }
         }
 
         var otpResult = await otpService.IssueOtpAsync(normalizedPhone, request.Purpose, cancellationToken);
         if (otpResult.Status == OtpIssueStatus.CooldownActive)
         {
-            return new AuthOperationResult(false, 429, $"Please wait {otpResult.RetryAfterSeconds}s before requesting a new OTP.");
+            return new AuthOperationResult(false, 429, $"لطفاً {otpResult.RetryAfterSeconds} ثانیه دیگر برای دریافت کد جدید صبر کنید.");
         }
 
         await smsSender.SendOtpAsync(normalizedPhone, otpResult.Code!, cancellationToken);
-        return new AuthOperationResult(true, 200, "OTP sent.");
+        return new AuthOperationResult(true, 200, "کد تایید ارسال شد.");
     }
 
     public async Task<AuthOperationResult> LoginWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.Identifier) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return new AuthOperationResult(false, 400, "Identifier and password are required.");
+            return new AuthOperationResult(false, 400, "وارد کردن نام کاربری/شماره موبایل و گذرواژه الزامی است.");
         }
 
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.Identifier);
@@ -167,16 +167,16 @@ public sealed class AuthService(
 
         if (user is null || !PasswordHashHelper.Verify(request.Password, user.PasswordHash))
         {
-            return new AuthOperationResult(false, 401, "Invalid credentials.");
+            return new AuthOperationResult(false, 401, "نام کاربری، شماره موبایل یا گذرواژه اشتباه است.");
         }
 
         if (!user.IsPhoneVerified)
         {
-            return new AuthOperationResult(false, 403, "Phone number is not verified.");
+            return new AuthOperationResult(false, 403, "شماره موبایل شما هنوز تایید نشده است.");
         }
 
         var tokens = await IssueSessionTokensAsync(user, cancellationToken);
-        return new AuthOperationResult(true, 200, "Signed in successfully.", MapUser(user), tokens);
+        return new AuthOperationResult(true, 200, "ورود با موفقیت انجام شد.", MapUser(user), tokens);
     }
 
     public async Task<AuthOperationResult> LoginWithOtpAsync(LoginWithOtpRequest request, CancellationToken cancellationToken = default)
@@ -184,31 +184,31 @@ public sealed class AuthService(
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
         if (normalizedPhone is null || string.IsNullOrWhiteSpace(request.Code))
         {
-            return new AuthOperationResult(false, 400, "Phone number and OTP code are required.");
+            return new AuthOperationResult(false, 400, "شماره موبایل و کد تایید الزامی هستند.");
         }
 
         var user = await dbContext.Users
             .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone && u.IsPhoneVerified, cancellationToken);
         if (user is null)
         {
-            return new AuthOperationResult(false, 401, "Invalid credentials.");
+            return new AuthOperationResult(false, 401, "نام کاربری، شماره موبایل یا گذرواژه اشتباه است.");
         }
 
         var verifyStatus = await otpService.VerifyAndConsumeOtpAsync(normalizedPhone, OtpPurpose.Login, request.Code, cancellationToken);
         if (verifyStatus != OtpVerifyStatus.Valid)
         {
-            return new AuthOperationResult(false, 401, "Invalid or expired OTP code.");
+            return new AuthOperationResult(false, 401, "کد تایید نامعتبر یا منقضی شده است.");
         }
 
         var tokens = await IssueSessionTokensAsync(user, cancellationToken);
-        return new AuthOperationResult(true, 200, "Signed in successfully.", MapUser(user), tokens);
+        return new AuthOperationResult(true, 200, "ورود با موفقیت انجام شد.", MapUser(user), tokens);
     }
 
     public async Task<AuthOperationResult> RefreshSessionAsync(string? refreshToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
-            return new AuthOperationResult(false, 401, "Refresh token is missing.");
+            return new AuthOperationResult(false, 401, "نشست کاربری یافت نشد.");
         }
 
         var tokenHash = jwtTokenService.HashRefreshToken(refreshToken);
@@ -220,7 +220,7 @@ public sealed class AuthService(
 
         if (existingToken is null || !existingToken.IsActive(now))
         {
-            return new AuthOperationResult(false, 401, "Refresh token is invalid or expired.");
+            return new AuthOperationResult(false, 401, "نشست کاربری منقضی شده است؛ لطفاً دوباره وارد شوید.");
         }
 
         existingToken.RevokedAt = now;
@@ -252,20 +252,20 @@ public sealed class AuthService(
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.PhoneNumber);
         if (normalizedPhone is null || string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.NewPassword) || request.NewPassword.Length < 6)
         {
-            return new AuthOperationResult(false, 400, "Valid phone number, OTP code, and password (min 6 chars) are required.");
+            return new AuthOperationResult(false, 400, "شماره موبایل معتبر، کد تایید و گذرواژه (حداقل ۶ کاراکتر) الزامی هستند.");
         }
 
         var user = await dbContext.Users
             .FirstOrDefaultAsync(u => u.PhoneNumber == normalizedPhone && u.IsPhoneVerified, cancellationToken);
         if (user is null)
         {
-            return new AuthOperationResult(false, 404, "User not found.");
+            return new AuthOperationResult(false, 404, "کاربری با این مشخصات یافت نشد.");
         }
 
         var verifyStatus = await otpService.VerifyAndConsumeOtpAsync(normalizedPhone, OtpPurpose.PasswordReset, request.Code, cancellationToken);
         if (verifyStatus != OtpVerifyStatus.Valid)
         {
-            return new AuthOperationResult(false, 401, "Invalid or expired OTP code.");
+            return new AuthOperationResult(false, 401, "کد تایید نامعتبر یا منقضی شده است.");
         }
 
         user.PasswordHash = PasswordHashHelper.Hash(request.NewPassword);

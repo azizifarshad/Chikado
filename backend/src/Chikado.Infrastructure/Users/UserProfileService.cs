@@ -61,7 +61,7 @@ public sealed class UserProfileService(
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
         if (user is null)
         {
-            return (false, 404, "User not found.", null);
+            return (false, 404, "کاربر یافت نشد.", null);
         }
 
         if (request.Username is not null)
@@ -340,7 +340,7 @@ public sealed class UserProfileService(
     {
         if (requesterId == targetUserId)
         {
-            return (false, 400, "Users cannot follow themselves.", null);
+            return (false, 400, "امکان دنبال کردن خودتان وجود ندارد.", null);
         }
 
         var users = await dbContext.Users
@@ -352,7 +352,7 @@ public sealed class UserProfileService(
         var target = users.FirstOrDefault(u => u.Id == targetUserId);
         if (target is null)
         {
-            return (false, 404, "Target user not found.", null);
+            return (false, 404, "کاربر مورد نظر یافت نشد.", null);
         }
 
         var requesterName = users.FirstOrDefault(u => u.Id == requesterId)?.Name ?? "کاربر چیکادو";
@@ -541,7 +541,7 @@ public sealed class UserProfileService(
 
         if (follow is null)
         {
-            return (false, 404, "Follow request not found.", null);
+            return (false, 404, "درخواست دنبال کردن یافت نشد.", null);
         }
 
         var users = await dbContext.Users
@@ -616,7 +616,7 @@ public sealed class UserProfileService(
 
         if (follow is null)
         {
-            return (false, 404, "Follower not found.", null);
+            return (false, 404, "این دنبال‌کننده یافت نشد.", null);
         }
 
         dbContext.UserFollows.Remove(follow);

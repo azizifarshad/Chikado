@@ -41,7 +41,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
     {
         if (ownerId == targetUserId)
         {
-            return (false, 400, "Cannot add yourself as a contact.", null);
+            return (false, 400, "نمی‌توانید خودتان را به مخاطبین اضافه کنید.", null);
         }
 
         var existing = await dbContext.Contacts
@@ -63,7 +63,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
             .FirstOrDefaultAsync(u => u.Id == targetUserId && u.IsPhoneVerified, cancellationToken);
         if (target is null)
         {
-            return (false, 404, "Target user not found.", null);
+            return (false, 404, "کاربر مورد نظر یافت نشد.", null);
         }
 
         var contact = new Contact
@@ -92,7 +92,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
     {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return (false, 400, "Contact name is required.", null);
+            return (false, 400, "نام مخاطب الزامی است.", null);
         }
 
         var contact = await dbContext.Contacts
@@ -100,7 +100,7 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
             .FirstOrDefaultAsync(c => c.Id == contactId && c.OwnerId == ownerId, cancellationToken);
         if (contact is null)
         {
-            return (false, 404, "Contact not found.", null);
+            return (false, 404, "مخاطب مورد نظر یافت نشد.", null);
         }
 
         contact.DisplayName = name.Trim();

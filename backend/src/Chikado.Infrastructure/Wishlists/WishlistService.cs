@@ -121,33 +121,33 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
     {
         if (requesterId != targetUserId)
         {
-            return (false, 403, "You can only add items to your own wishlist.", null);
+            return (false, 403, "فقط می‌توانید به ویش‌لیست خودتان کادو اضافه کنید.", null);
         }
 
         if (string.IsNullOrWhiteSpace(request.Title))
         {
-            return (false, 400, "Item title is required.", null);
+            return (false, 400, "عنوان کادو الزامی است.", null);
         }
 
         if (request.Price is < 0)
         {
-            return (false, 400, "Price cannot be negative.", null);
+            return (false, 400, "مبلغ کادو نمی‌تواند منفی باشد.", null);
         }
 
         if (!IsSafeOptionalUrl(request.Link))
         {
-            return (false, 400, "Shop link must be an HTTP or HTTPS URL.", null);
+            return (false, 400, "لینک خرید باید یک آدرس معتبر (HTTP یا HTTPS) باشد.", null);
         }
 
         if (!WishlistVisibilityMapper.TryParseApiString(request.Visibility, out var parsedVisibility))
         {
-            return (false, 400, "Invalid wishlist visibility.", null);
+            return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.", null);
         }
 
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == targetUserId, cancellationToken);
         if (owner is null)
         {
-            return (false, 404, "User not found.", null);
+            return (false, 404, "کاربر یافت نشد.", null);
         }
 
         var wishlist = await GetOrCreateWishlistAsync(owner, parsedVisibility, cancellationToken);
@@ -183,29 +183,29 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (item is null)
         {
-            return (false, 404, "Wishlist item not found.", null);
+            return (false, 404, "کادوی مورد نظر یافت نشد.", null);
         }
 
         if (item.Wishlist.OwnerId != requesterId)
         {
-            return (false, 403, "You can only edit your own wishlist items.", null);
+            return (false, 403, "فقط امکان ویرایش کادوهای خودتان وجود دارد.", null);
         }
 
         if (request.Price is < 0)
         {
-            return (false, 400, "Price cannot be negative.", null);
+            return (false, 400, "مبلغ کادو نمی‌تواند منفی باشد.", null);
         }
 
         if (request.Link is not null && !IsSafeOptionalUrl(request.Link))
         {
-            return (false, 400, "Shop link must be an HTTP or HTTPS URL.", null);
+            return (false, 400, "لینک خرید باید یک آدرس معتبر (HTTP یا HTTPS) باشد.", null);
         }
 
         if (!string.IsNullOrWhiteSpace(request.Visibility))
         {
             if (!WishlistVisibilityMapper.TryParseApiString(request.Visibility, out var targetVisibility))
             {
-                return (false, 400, "Invalid wishlist visibility.", null);
+                return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.", null);
             }
 
             if (targetVisibility != item.Wishlist.Visibility)
@@ -213,7 +213,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
                 var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == requesterId, cancellationToken);
                 if (owner is null)
                 {
-                    return (false, 404, "User not found.", null);
+                    return (false, 404, "کاربر یافت نشد.", null);
                 }
 
                 var targetWishlist = await GetOrCreateWishlistAsync(owner, targetVisibility, cancellationToken);
@@ -266,12 +266,12 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (item is null)
         {
-            return (false, 404, "Wishlist item not found.");
+            return (false, 404, "کادوی مورد نظر یافت نشد.");
         }
 
         if (item.Wishlist.OwnerId != requesterId)
         {
-            return (false, 403, "You can only delete your own wishlist items.");
+            return (false, 403, "فقط امکان حذف کادوهای خودتان وجود دارد.");
         }
 
         dbContext.WishlistItems.Remove(item);
@@ -287,19 +287,19 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
     {
         if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
         {
-            return (false, 400, "Invalid wishlist visibility.", null);
+            return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.", null);
         }
 
         var trimmed = title?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 200)
         {
-            return (false, 400, "Wishlist title must be between 1 and 200 characters.", null);
+            return (false, 400, "عنوان ویش‌لیست باید بین ۱ تا ۲۰۰ کاراکتر باشد.", null);
         }
 
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
         if (owner is null)
         {
-            return (false, 404, "User not found.", null);
+            return (false, 404, "کاربر یافت نشد.", null);
         }
 
         var wishlist = await GetOrCreateWishlistAsync(owner, parsedVisibility, cancellationToken);
@@ -321,7 +321,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
     {
         if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
         {
-            return (false, 400, "Invalid wishlist visibility.");
+            return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.");
         }
 
         var wishlist = await dbContext.Wishlists
@@ -368,13 +368,13 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
     {
         if (ownerId == viewerUserId)
         {
-            return (false, 400, "Cannot add yourself to close friends.", null);
+            return (false, 400, "نمی‌توانید خودتان را به دوستان نزدیک اضافه کنید.", null);
         }
 
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
         if (owner is null)
         {
-            return (false, 404, "Owner not found.", null);
+            return (false, 404, "صاحب ویش‌لیست یافت نشد.", null);
         }
 
         var target = await dbContext.Users
@@ -382,7 +382,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             .FirstOrDefaultAsync(u => u.Id == viewerUserId && u.IsPhoneVerified, cancellationToken);
         if (target is null)
         {
-            return (false, 404, "Target user not found.", null);
+            return (false, 404, "کاربر مورد نظر یافت نشد.", null);
         }
 
         var wishlist = await GetOrCreateWishlistAsync(owner, WishlistVisibility.CloseFriends, cancellationToken);
@@ -437,7 +437,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
     {
         if (requesterId == targetUserId)
         {
-            return (false, 400, "Owners cannot reserve their own wishlist items.", null);
+            return (false, 400, "امکان رزرو کردن کادوی خودتان وجود ندارد.", null);
         }
 
         var item = await dbContext.WishlistItems
@@ -446,7 +446,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (item is null)
         {
-            return (false, 404, "Wishlist item not found.", null);
+            return (false, 404, "کادوی مورد نظر یافت نشد.", null);
         }
 
         var hasAccess = await CanAccessWishlistAsync(
@@ -458,7 +458,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (!hasAccess)
         {
-            return (false, 403, "You do not have access to this wishlist.", null);
+            return (false, 403, "شما به این ویش‌لیست دسترسی ندارید.", null);
         }
 
         var activeReservation = await dbContext.GiftReservations
@@ -475,7 +475,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
                     return (true, 200, "Already reserved by you.", new ReserveResultDto(true, true, null));
                 }
 
-                return (false, 409, "This gift is already reserved by another user.", null);
+                return (false, 409, "این کادو قبلاً توسط کاربر دیگری رزرو شده است.", null);
             }
 
             dbContext.GiftReservations.Add(new GiftReservation
@@ -491,7 +491,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
             {
-                return (false, 409, "This gift was just reserved by another user.", null);
+                return (false, 409, "این کادو قبلاً توسط کاربر دیگری رزرو شده است.", null);
             }
 
             return (true, 200, "Gift reserved.", new ReserveResultDto(true, true, null));
@@ -504,7 +504,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (activeReservation.ReserverId != requesterId)
         {
-            return (false, 403, "You cannot cancel another user's reservation.", null);
+            return (false, 403, "شما اجازه لغو رزرو کاربر دیگری را ندارید.", null);
         }
 
         activeReservation.Status = ReservationStatus.Cancelled;
@@ -525,7 +525,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             .FirstOrDefaultAsync(i => i.Id == itemId && i.Wishlist.OwnerId == targetUserId, cancellationToken);
         if (item is null)
         {
-            return (false, 404, "Wishlist item not found.", null);
+            return (false, 404, "کادوی مورد نظر یافت نشد.", null);
         }
 
         var hasAccess = await CanAccessWishlistAsync(
@@ -537,7 +537,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (!hasAccess)
         {
-            return (false, 403, "You do not have access to this wishlist.", null);
+            return (false, 403, "شما به این ویش‌لیست دسترسی ندارید.", null);
         }
 
         var existing = await dbContext.WishlistFavorites

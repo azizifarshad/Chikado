@@ -41,7 +41,7 @@ public static class ProfileAndUsersEndpoints
 
             if (!string.IsNullOrWhiteSpace(request.Gender) && !UserGenderMapper.TryParseApiString(request.Gender, out _))
             {
-                return Results.BadRequest(new { success = false, message = "Invalid gender value." });
+                return Results.BadRequest(new { success = false, message = "مقدار جنسیت انتخاب‌شده معتبر نیست." });
             }
 
             var (succeeded, statusCode, message, updated) = await profileService.UpdateMyProfileAsync(userId, request, ct);
