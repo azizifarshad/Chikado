@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chikado-static-v1';
+const CACHE_NAME = 'chikado-static-v2';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icon-192.png',
@@ -52,6 +52,22 @@ self.addEventListener('fetch', (event) => {
             }
           )
       )
+    );
+    return;
+  }
+
+  // Always fetch the web manifest network-first so app name/icon updates propagate immediately.
+  if (url.pathname === '/manifest.webmanifest') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
