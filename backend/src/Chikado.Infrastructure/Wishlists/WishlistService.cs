@@ -1,4 +1,5 @@
 using Chikado.Application.Users;
+using Chikado.Application.Wishlists;
 using Chikado.Application.Wishlists.Contracts;
 using Chikado.Application.Wishlists.Interfaces;
 using Chikado.Domain.Entities;
@@ -11,7 +12,6 @@ namespace Chikado.Infrastructure.Wishlists;
 
 public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistService
 {
-    private const string DefaultItemImage = "/images/wishlist-1.jpg";
 
     public async Task<(bool Found, bool Forbidden, bool InvalidVisibility, WishlistDataDto? Data)> GetWishlistByUserIdAsync(
         Guid targetUserId,
@@ -158,7 +158,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             Title = request.Title.Trim(),
             Price = request.Price ?? 0m,
             Brand = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
-            ImageUrl = string.IsNullOrWhiteSpace(request.Image) ? DefaultItemImage : request.Image.Trim(),
+            ImageUrl = WishlistImages.Resolve(request.Image),
             Size = string.IsNullOrWhiteSpace(request.Size) ? null : request.Size.Trim(),
             Colors = request.Colors ?? [],
             ShopUrl = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim()
@@ -238,9 +238,9 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         {
             item.ShopUrl = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim();
         }
-        if (!string.IsNullOrWhiteSpace(request.Image))
+        if (request.Image is not null)
         {
-            item.ImageUrl = request.Image.Trim();
+            item.ImageUrl = WishlistImages.Resolve(request.Image);
         }
         if (request.Size is not null)
         {
@@ -575,20 +575,31 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             ? DefaultAvatars.PreferNotToSay
             : DefaultAvatars.Resolve(userInfo.AvatarUrl, userInfo.Gender);
 
-        return await dbContext.GiftReservations
+        var reservedRows = await dbContext.GiftReservations
             .AsNoTracking()
             .Where(r => r.ReserverId == requesterId && r.Status == ReservationStatus.Active)
             .OrderByDescending(r => r.CreatedAt)
-            .Select(r => new ReservedByMeItemDto(
+            .Select(r => new
+            {
                 r.WishlistItem.Id,
                 r.WishlistItem.Wishlist.OwnerId,
-                r.WishlistItem.Wishlist.Owner.Name,
-                r.WishlistItem.ImageUrl ?? DefaultItemImage,
-                r.WishlistItem.Title,
-                r.WishlistItem.Title,
+                OwnerName = r.WishlistItem.Wishlist.Owner.Name,
+                r.WishlistItem.ImageUrl,
+                r.WishlistItem.Title
+            })
+            .ToListAsync(cancellationToken);
+
+        return reservedRows
+            .Select(r => new ReservedByMeItemDto(
+                r.Id,
+                r.OwnerId,
+                r.OwnerName,
+                WishlistImages.Resolve(r.ImageUrl),
+                r.Title,
+                r.Title,
                 "در حال رزرو",
                 avatar))
-            .ToListAsync(cancellationToken);
+            .ToList();
     }
 
     private async Task<Wishlist> GetOrCreateWishlistAsync(
@@ -669,7 +680,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             item.Title,
             item.Price,
             item.Brand,
-            item.ImageUrl ?? DefaultItemImage,
+            WishlistImages.Resolve(item.ImageUrl),
             item.Size,
             item.Colors,
             item.ShopUrl,

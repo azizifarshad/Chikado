@@ -3,6 +3,7 @@ using Chikado.Application.Storage;
 using Chikado.Application.Users;
 using Chikado.Application.Users.Contracts;
 using Chikado.Application.Users.Interfaces;
+using Chikado.Application.Wishlists;
 using Chikado.Application.Wishlists.Contracts;
 using Chikado.Domain.Entities;
 using Chikado.Domain.Enums;
@@ -17,7 +18,6 @@ public sealed class UserProfileService(
     IFileStorageService fileStorageService) : IUserProfileService
 {
     private const string DefaultCover = "/images/cover-placeholder.jpg";
-    private const string DefaultWishlistImage = "/images/wishlist-1.jpg";
 
     public async Task<MyProfileResponse?> GetMyProfileAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -32,18 +32,27 @@ public sealed class UserProfileService(
         var profileDto = await BuildProfileDtoAsync(user, requesterId: userId, cancellationToken);
         var myAvatar = DefaultAvatars.Resolve(user.AvatarUrl, user.Gender);
 
-        var reserved = await dbContext.GiftReservations
+        var reservedRows = await dbContext.GiftReservations
             .AsNoTracking()
             .Where(r => r.ReserverId == userId && r.Status == ReservationStatus.Active)
             .OrderByDescending(r => r.CreatedAt)
-            .Select(r => new ReservedItemPreviewDto(
+            .Select(r => new
+            {
                 r.WishlistItem.Id,
-                r.WishlistItem.ImageUrl ?? DefaultWishlistImage,
-                r.WishlistItem.Title,
-                r.WishlistItem.Title,
+                r.WishlistItem.ImageUrl,
+                r.WishlistItem.Title
+            })
+            .ToListAsync(cancellationToken);
+
+        var reserved = reservedRows
+            .Select(r => new ReservedItemPreviewDto(
+                r.Id,
+                WishlistImages.Resolve(r.ImageUrl),
+                r.Title,
+                r.Title,
                 "در حال رزرو",
                 myAvatar))
-            .ToListAsync(cancellationToken);
+            .ToList();
 
         return new MyProfileResponse(
             profileDto,
@@ -789,14 +798,7 @@ public sealed class UserProfileService(
 
         if (isOwner || isFollowing)
         {
-            var items = followersWishlist?.Items
-                .OrderByDescending(wi => wi.CreatedAt)
-                .Select(wi => new WishlistPreviewDto(
-                    wi.Id,
-                    wi.ImageUrl ?? DefaultWishlistImage,
-                    wi.Title,
-                    wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
-                .ToList() ?? [];
+            var items = BuildWishlistPreviewItems(followersWishlist);
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 followersWishlist?.Id ?? Guid.Empty,
@@ -808,14 +810,7 @@ public sealed class UserProfileService(
 
         if (isOwner || canViewCloseFriends)
         {
-            var items = closeFriendsWishlist?.Items
-                .OrderByDescending(wi => wi.CreatedAt)
-                .Select(wi => new WishlistPreviewDto(
-                    wi.Id,
-                    wi.ImageUrl ?? DefaultWishlistImage,
-                    wi.Title,
-                    wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
-                .ToList() ?? [];
+            var items = BuildWishlistPreviewItems(closeFriendsWishlist);
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 closeFriendsWishlist?.Id ?? Guid.Empty,
@@ -848,6 +843,16 @@ public sealed class UserProfileService(
             MapStatus(incomingStatus),
             pendingFollowRequestsCount);
     }
+
+    private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist) =>
+        wishlist?.Items
+            .OrderByDescending(wi => wi.CreatedAt)
+            .Select(wi => new WishlistPreviewDto(
+                wi.Id,
+                WishlistImages.Resolve(wi.ImageUrl),
+                wi.Title,
+                wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
+            .ToList() ?? [];
 
     private static string MapStatus(FollowStatus? status) => status switch
     {

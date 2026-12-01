@@ -24,6 +24,20 @@ const { addItem, updateItem, uploadImage } = useWishlist();
 const { currentUserId } = useUsers();
 const notify = useNotify();
 
+const DEFAULT_WISHLIST_IMAGE = '/images/wishlist-placeholder.webp';
+const LEGACY_WISHLIST_IMAGES = new Set([
+  '/images/wishlist-1.jpg',
+  '/images/wishlist-2.jpg',
+  '/images/wishlist-3.jpg',
+  '/images/wishlist-4.jpg',
+]);
+
+function isDefaultWishlistImage(url?: string | null): boolean {
+  if (!url) return true;
+  const normalized = url.trim().toLowerCase();
+  return normalized === DEFAULT_WISHLIST_IMAGE || LEGACY_WISHLIST_IMAGES.has(normalized);
+}
+
 const isEditMode = computed(() => Boolean(props.editItem));
 
 const title = ref('');
@@ -57,7 +71,7 @@ watch(
       note.value = val.item.brand ?? '';
       price.value = val.item.price > 0 ? String(val.item.price) : '';
       visibility.value = val.visibility ?? 'followers';
-      imagePreview.value = val.item.image ?? '';
+      imagePreview.value = isDefaultWishlistImage(val.item.image) ? '' : val.item.image;
     } else {
       title.value = '';
       link.value = '';
@@ -139,12 +153,14 @@ async function handleAddItem() {
   isSubmitting.value = true;
 
   try {
-    let uploadedImageUrl = imagePreview.value || '/images/wishlist-1.jpg';
+    let uploadedImageUrl = imagePreview.value || DEFAULT_WISHLIST_IMAGE;
     if (imageFile.value) {
       const uploaded = await uploadImage(imageFile.value);
-      if (uploaded) {
-        uploadedImageUrl = uploaded;
+      if (!uploaded) {
+        errorMessage.value = 'آپلود تصویر با خطا مواجه شد.';
+        return;
       }
+      uploadedImageUrl = uploaded;
     }
 
     const parsedPrice = price.value ? Number(price.value) : 0;
