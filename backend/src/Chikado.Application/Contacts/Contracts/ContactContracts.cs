@@ -5,7 +5,11 @@ public sealed record ContactDto(
     Guid UserId,
     string Name,
     string Username,
-    string Avatar);
+    string Avatar,
+    bool IsFollowing = false,
+    bool IsMutualFollow = false,
+    string FollowStatus = "none",
+    string IncomingFollowStatus = "none");
 
 public sealed record CreateContactRequest(Guid UserId);
 

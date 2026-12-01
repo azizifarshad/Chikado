@@ -2,6 +2,7 @@ using Chikado.Application.Contacts.Contracts;
 using Chikado.Application.Contacts.Interfaces;
 using Chikado.Application.Users;
 using Chikado.Domain.Entities;
+using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,12 +27,22 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
             })
             .ToListAsync(cancellationToken);
 
-        return rows.Select(c => new ContactDto(
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        var targetIds = rows.Select(r => r.TargetUserId).Distinct().ToList();
+        var (outgoingMap, incomingMap) = await LoadFollowStatusesAsync(ownerId, targetIds, cancellationToken);
+
+        return rows.Select(c => BuildContactDto(
             c.Id,
             c.TargetUserId,
             c.DisplayName,
             c.Username,
-            DefaultAvatars.Resolve(c.AvatarUrl, c.Gender))).ToList();
+            DefaultAvatars.Resolve(c.AvatarUrl, c.Gender),
+            outgoingMap,
+            incomingMap)).ToList();
     }
 
     public async Task<(bool Succeeded, int StatusCode, string Message, ContactDto? Contact)> AddContactAsync(
@@ -50,12 +61,15 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
 
         if (existing is not null)
         {
-            return (true, 200, "Contact already exists.", new ContactDto(
+            var (outMap, inMap) = await LoadFollowStatusesAsync(ownerId, [existing.TargetUserId], cancellationToken);
+            return (true, 200, "Contact already exists.", BuildContactDto(
                 existing.Id,
                 existing.TargetUserId,
                 existing.DisplayName,
                 existing.TargetUser.Username,
-                DefaultAvatars.Resolve(existing.TargetUser.AvatarUrl, existing.TargetUser.Gender)));
+                DefaultAvatars.Resolve(existing.TargetUser.AvatarUrl, existing.TargetUser.Gender),
+                outMap,
+                inMap));
         }
 
         var target = await dbContext.Users
@@ -76,12 +90,15 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
         dbContext.Contacts.Add(contact);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return (true, 201, "Contact added.", new ContactDto(
+        var (outgoingMap, incomingMap) = await LoadFollowStatusesAsync(ownerId, [target.Id], cancellationToken);
+        return (true, 201, "Contact added.", BuildContactDto(
             contact.Id,
             target.Id,
             contact.DisplayName,
             target.Username,
-            DefaultAvatars.Resolve(target.AvatarUrl, target.Gender)));
+            DefaultAvatars.Resolve(target.AvatarUrl, target.Gender),
+            outgoingMap,
+            incomingMap));
     }
 
     public async Task<(bool Succeeded, int StatusCode, string Message, ContactDto? Contact)> UpdateContactAsync(
@@ -106,12 +123,15 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
         contact.DisplayName = name.Trim();
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return (true, 200, "Contact updated.", new ContactDto(
+        var (outgoingMap, incomingMap) = await LoadFollowStatusesAsync(ownerId, [contact.TargetUserId], cancellationToken);
+        return (true, 200, "Contact updated.", BuildContactDto(
             contact.Id,
             contact.TargetUserId,
             contact.DisplayName,
             contact.TargetUser.Username,
-            DefaultAvatars.Resolve(contact.TargetUser.AvatarUrl, contact.TargetUser.Gender)));
+            DefaultAvatars.Resolve(contact.TargetUser.AvatarUrl, contact.TargetUser.Gender),
+            outgoingMap,
+            incomingMap));
     }
 
     public async Task<bool> DeleteContactAsync(Guid ownerId, Guid contactId, CancellationToken cancellationToken = default)
@@ -126,5 +146,66 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
         dbContext.Contacts.Remove(contact);
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    private async Task<(Dictionary<Guid, FollowStatus> Outgoing, Dictionary<Guid, FollowStatus> Incoming)> LoadFollowStatusesAsync(
+        Guid ownerId,
+        IReadOnlyCollection<Guid> targetIds,
+        CancellationToken cancellationToken)
+    {
+        var outgoing = new Dictionary<Guid, FollowStatus>();
+        var incoming = new Dictionary<Guid, FollowStatus>();
+
+        if (targetIds.Count == 0)
+        {
+            return (outgoing, incoming);
+        }
+
+        var relRows = await dbContext.UserFollows
+            .AsNoTracking()
+            .Where(f => (f.FollowerId == ownerId && targetIds.Contains(f.FolloweeId))
+                     || (f.FolloweeId == ownerId && targetIds.Contains(f.FollowerId)))
+            .Select(f => new { f.FollowerId, f.FolloweeId, f.Status })
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in relRows)
+        {
+            if (row.FollowerId == ownerId)
+            {
+                outgoing[row.FolloweeId] = row.Status;
+            }
+            if (row.FolloweeId == ownerId)
+            {
+                incoming[row.FollowerId] = row.Status;
+            }
+        }
+
+        return (outgoing, incoming);
+    }
+
+    private static ContactDto BuildContactDto(
+        Guid id,
+        Guid userId,
+        string name,
+        string username,
+        string avatar,
+        Dictionary<Guid, FollowStatus> outgoingMap,
+        Dictionary<Guid, FollowStatus> incomingMap)
+    {
+        var hasOut = outgoingMap.TryGetValue(userId, out var outStatus);
+        var hasIn = incomingMap.TryGetValue(userId, out var inStatus);
+        var isFollowing = hasOut && outStatus == FollowStatus.Accepted;
+        var isMutual = isFollowing && hasIn && inStatus == FollowStatus.Accepted;
+
+        return new ContactDto(
+            id,
+            userId,
+            name,
+            username,
+            avatar,
+            isFollowing,
+            isMutual,
+            hasOut ? FollowStatusMapper.ToApiString(outStatus) : "none",
+            hasIn ? FollowStatusMapper.ToApiString(inStatus) : "none");
     }
 }

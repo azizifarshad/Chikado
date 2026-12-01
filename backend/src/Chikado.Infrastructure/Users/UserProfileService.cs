@@ -1,4 +1,5 @@
 using Chikado.Application.Auth;
+using Chikado.Application.Realtime;
 using Chikado.Application.Storage;
 using Chikado.Application.Users;
 using Chikado.Application.Users.Contracts;
@@ -15,7 +16,8 @@ namespace Chikado.Infrastructure.Users;
 
 public sealed class UserProfileService(
     ChikadoDbContext dbContext,
-    IFileStorageService fileStorageService) : IUserProfileService
+    IFileStorageService fileStorageService,
+    IRealtimeNotifier realtimeNotifier) : IUserProfileService
 {
     private const string DefaultCover = "/images/cover-placeholder.jpg";
 
@@ -407,6 +409,16 @@ public sealed class UserProfileService(
             });
 
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            await realtimeNotifier.NotifyUserAsync(
+                targetUserId,
+                new RealtimeEvent(
+                    "follow.requested",
+                    ActorUserId: requesterId,
+                    ActorName: requesterName,
+                    IncomingFollowStatus: "pending",
+                    Message: $"{requesterName} درخواست دنبال کردن شما را ارسال کرد."),
+                cancellationToken);
         }
         else if (!desiredState && outgoing is not null)
         {
@@ -428,6 +440,16 @@ public sealed class UserProfileService(
             }
 
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            await realtimeNotifier.NotifyUserAsync(
+                targetUserId,
+                new RealtimeEvent(
+                    "follow.canceled",
+                    ActorUserId: requesterId,
+                    ActorName: requesterName,
+                    IncomingFollowStatus: "none",
+                    IsMutualFollow: false),
+                cancellationToken);
         }
 
         var targetCounts = await dbContext.Users
@@ -612,6 +634,23 @@ public sealed class UserProfileService(
             accept ? "Follow request accepted." : "Follow request rejected.",
             cancellationToken);
 
+        await realtimeNotifier.NotifyUserAsync(
+            followerId,
+            new RealtimeEvent(
+                accept ? "follow.accepted" : "follow.rejected",
+                ActorUserId: userId,
+                ActorName: myName,
+                FollowStatus: accept ? "accepted" : "none",
+                IsFollowing: accept,
+                IsMutualFollow: result.IsMutualFollow,
+                Message: accept ? $"{myName} درخواست دنبال کردن شما را پذیرفت." : null),
+            cancellationToken);
+
+        await realtimeNotifier.NotifyUserAsync(
+            userId,
+            new RealtimeEvent("notifications.updated", ActorUserId: followerId),
+            cancellationToken);
+
         return (true, 200, result.Message, result);
     }
 
@@ -647,6 +686,21 @@ public sealed class UserProfileService(
             userId,
             followerId,
             "Follower removed.",
+            cancellationToken);
+
+        await realtimeNotifier.NotifyUserAsync(
+            followerId,
+            new RealtimeEvent(
+                "follow.removed",
+                ActorUserId: userId,
+                FollowStatus: "none",
+                IsFollowing: false,
+                IsMutualFollow: false),
+            cancellationToken);
+
+        await realtimeNotifier.NotifyUserAsync(
+            userId,
+            new RealtimeEvent("notifications.updated", ActorUserId: followerId),
             cancellationToken);
 
         return (true, 200, result.Message, result);
@@ -854,10 +908,5 @@ public sealed class UserProfileService(
                 wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
             .ToList() ?? [];
 
-    private static string MapStatus(FollowStatus? status) => status switch
-    {
-        FollowStatus.Pending => "pending",
-        FollowStatus.Accepted => "accepted",
-        _ => "none"
-    };
+    private static string MapStatus(FollowStatus? status) => FollowStatusMapper.ToApiString(status);
 }

@@ -6,17 +6,50 @@ import IconPencil from '~icons/mdi/pencil-outline';
 import IconTrash from '~icons/mdi/trash-can-outline';
 import IconCheck from '~icons/mdi/check';
 import ContactSheet from '~/components/contacts/ContactSheet.vue';
-import type { Contact, ProfileUser } from '~~/shared/types';
+import type { Contact, FollowRelationStatus, FollowUserItem, ProfileUser } from '~~/shared/types';
 
-const { contacts, isContact, addContact, updateContact, removeContact, fetchContacts } =
+const { contacts, isContact, addContact, updateContact, removeContact, fetchContacts, applyFollowUpdate } =
   useContacts();
-const { searchUsers, currentUserId } = useUsers();
+const {
+  searchUsers,
+  currentUserId,
+  setFollow,
+  getFollowing,
+  acceptFollowRequest,
+  rejectFollowRequest,
+} = useUsers();
+const { fetchNotifications } = useNotifications();
+const { followEventSeq } = useRealtime();
+const notify = useNotify();
 
-// Server-side hydration for contacts
 const { data: initialContacts } = await useApiFetch<Contact[]>('/api/v1/contacts');
-if (initialContacts.value && contacts.value.length === 0) {
-  contacts.value = initialContacts.value;
+watch(
+  initialContacts,
+  (val) => {
+    if (val) {
+      contacts.value = val;
+    }
+  },
+  { immediate: true }
+);
+
+const followingList = ref<FollowUserItem[]>([]);
+const busyUsers = ref<Record<string, boolean>>({});
+const pendingUnfollow = ref<{ userId: string; name: string; status: FollowRelationStatus } | null>(null);
+
+async function refreshFollowing() {
+  if (!currentUserId.value) return;
+  try {
+    followingList.value = await getFollowing(currentUserId.value);
+  } catch {
+    // Keep existing list on transient errors.
+  }
 }
+
+onMounted(() => {
+  void fetchContacts();
+  void refreshFollowing();
+});
 
 const query = ref('');
 const remoteResults = ref<ProfileUser[]>([]);
@@ -34,6 +67,16 @@ const filteredContacts = computed(() => {
   );
 });
 
+// دنبال‌شونده‌هایی که هنوز در دفترچه مخاطبین ذخیره نشده‌اند
+const extraFollowing = computed(() => {
+  const q = norm(query.value);
+  return followingList.value.filter((u) => {
+    if (u.id === currentUserId.value || isContact(u.id)) return false;
+    if (!q) return true;
+    return u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q);
+  });
+});
+
 // ۲) جستجوی سراسری کاربران چیکادو (با debounce)
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(query, (q) => {
@@ -46,7 +89,6 @@ watch(query, (q) => {
   searching.value = true;
   timer = setTimeout(async () => {
     const res = await searchUsers(q);
-    // جواب قدیمی را نادیده بگیر
     if (q === query.value) {
       remoteResults.value = res.filter((u) => u.id !== currentUserId.value);
       searching.value = false;
@@ -54,10 +96,214 @@ watch(query, (q) => {
   }, 300);
 });
 
+watch(followEventSeq, () => {
+  void fetchContacts();
+  void refreshFollowing();
+  const q = norm(query.value);
+  if (q.length >= 2) {
+    void searchUsers(query.value).then((res) => {
+      if (norm(query.value) === q) {
+        remoteResults.value = res.filter((u) => u.id !== currentUserId.value);
+      }
+    });
+  }
+});
+
 // نتایج سراسری را همراه وضعیت «اضافه شده» نشان بده
 const otherUsers = computed(() =>
   remoteResults.value.map((u) => ({ user: u, added: isContact(u.id) }))
 );
+
+function effectiveFollowStatus(item: {
+  followStatus?: FollowRelationStatus;
+  isFollowing?: boolean;
+}): FollowRelationStatus {
+  if (item.followStatus) return item.followStatus;
+  return item.isFollowing ? 'accepted' : 'none';
+}
+
+function followLabel(status: FollowRelationStatus): string {
+  if (status === 'accepted') return 'دنبال می‌کنید';
+  if (status === 'pending') return 'درخواست ارسال شد';
+  return 'دنبال کردن';
+}
+
+function followButtonClass(status: FollowRelationStatus): string {
+  if (status === 'accepted') {
+    return 'border border-box-300 bg-box-secondary text-primary-500 hover:bg-box-tertiary';
+  }
+  if (status === 'pending') {
+    return 'border border-accent-300 bg-accent-100/70 text-accent-700 hover:bg-accent-100';
+  }
+  return 'bg-accent-500 text-white hover:bg-accent-600';
+}
+
+function syncUserFollowLocally(
+  userId: string,
+  patch: {
+    followStatus: FollowRelationStatus;
+    incomingFollowStatus: FollowRelationStatus;
+    isFollowing: boolean;
+    isMutualFollow: boolean;
+  }
+) {
+  applyFollowUpdate(userId, patch);
+
+  const remoteIdx = remoteResults.value.findIndex((u) => u.id === userId);
+  if (remoteIdx !== -1) {
+    remoteResults.value[remoteIdx] = {
+      ...remoteResults.value[remoteIdx]!,
+      ...patch,
+    };
+  }
+
+  const followIdx = followingList.value.findIndex((u) => u.id === userId);
+  if (followIdx !== -1) {
+    if (!patch.isFollowing) {
+      followingList.value.splice(followIdx, 1);
+    } else {
+      followingList.value[followIdx] = {
+        ...followingList.value[followIdx]!,
+        ...patch,
+      };
+    }
+  }
+}
+
+async function executeFollowToggle(userId: string, nextFollow: boolean) {
+  if (busyUsers.value[userId]) return;
+  busyUsers.value[userId] = true;
+  try {
+    const res = await setFollow(userId, nextFollow);
+    if (res) {
+      syncUserFollowLocally(userId, {
+        followStatus: res.followStatus,
+        incomingFollowStatus: res.incomingFollowStatus,
+        isFollowing: res.isFollowing,
+        isMutualFollow: res.isMutualFollow,
+      });
+      if (nextFollow) {
+        notify.success(
+          res.followStatus === 'accepted'
+            ? 'اکنون این کاربر را دنبال می‌کنید'
+            : 'درخواست دنبال کردن ارسال شد'
+        );
+      } else {
+        notify.info('وضعیت دنبال کردن به‌روزرسانی شد');
+      }
+      void refreshFollowing();
+    }
+  } catch {
+    notify.error('به‌روزرسانی وضعیت دنبال کردن انجام نشد');
+  } finally {
+    busyUsers.value[userId] = false;
+  }
+}
+
+function handleFollowClick(
+  userId: string,
+  name: string,
+  item: { followStatus?: FollowRelationStatus; isFollowing?: boolean }
+) {
+  const status = effectiveFollowStatus(item);
+  if (status === 'none') {
+    void executeFollowToggle(userId, true);
+    return;
+  }
+  pendingUnfollow.value = { userId, name, status };
+}
+
+async function confirmUnfollow() {
+  const target = pendingUnfollow.value;
+  if (!target) return;
+  pendingUnfollow.value = null;
+  await executeFollowToggle(target.userId, false);
+}
+
+async function handleRespondIncoming(userId: string, name: string, accept: boolean) {
+  if (busyUsers.value[userId]) return;
+  busyUsers.value[userId] = true;
+  try {
+    const res = accept
+      ? await acceptFollowRequest(userId)
+      : await rejectFollowRequest(userId);
+    syncUserFollowLocally(userId, {
+      followStatus: res.followStatus,
+      incomingFollowStatus: res.incomingFollowStatus,
+      isFollowing: res.isFollowing,
+      isMutualFollow: res.isMutualFollow,
+    });
+    void fetchNotifications(true);
+    notify.success(accept ? `درخواست ${name} تایید شد` : 'درخواست رد شد');
+  } catch {
+    notify.error('ثبت پاسخ انجام نشد');
+  } finally {
+    busyUsers.value[userId] = false;
+  }
+}
+
+async function handleAddAndFollow(u: ProfileUser) {
+  if (busyUsers.value[u.id]) return;
+  busyUsers.value[u.id] = true;
+  try {
+    const created = await addContact(u);
+    if (!created) {
+      notify.error('افزودن مخاطب انجام نشد');
+      return;
+    }
+
+    const currentStatus = effectiveFollowStatus(u);
+    if (currentStatus === 'none') {
+      try {
+        const res = await setFollow(u.id, true);
+        if (res) {
+          syncUserFollowLocally(u.id, {
+            followStatus: res.followStatus,
+            incomingFollowStatus: res.incomingFollowStatus,
+            isFollowing: res.isFollowing,
+            isMutualFollow: res.isMutualFollow,
+          });
+          notify.success('به مخاطبین اضافه شد و درخواست دنبال کردن ارسال شد');
+          return;
+        }
+      } catch {
+        notify.info('به مخاطبین اضافه شد، اما ارسال درخواست دنبال کردن ناموفق بود');
+        return;
+      }
+    }
+
+    notify.success('به مخاطبین اضافه شد');
+  } finally {
+    busyUsers.value[u.id] = false;
+  }
+}
+
+async function handleSaveFollowerAsContact(u: FollowUserItem) {
+  if (busyUsers.value[u.id]) return;
+  busyUsers.value[u.id] = true;
+  try {
+    const created = await addContact({
+      id: u.id,
+      name: u.name,
+      username: u.username,
+      avatar: u.avatar,
+      cover: '',
+      followers: 0,
+      following: 0,
+      wishlistCount: 0,
+      wishlist: [],
+      isFollowing: u.isFollowing,
+      followStatus: u.followStatus,
+      incomingFollowStatus: u.incomingFollowStatus,
+      isMutualFollow: u.isMutualFollow,
+    });
+    if (created) {
+      notify.success(`${u.name} به مخاطبین اضافه شد`);
+    }
+  } finally {
+    busyUsers.value[u.id] = false;
+  }
+}
 
 // Update / Delete
 const sheetContact = ref<Contact | null>(null);
@@ -80,7 +326,7 @@ async function onDelete() {
 }
 
 const iconBtn =
-  'flex h-9 w-9 items-center justify-center rounded-full text-primary-400 transition active:scale-90 hover:bg-box-secondary hover:text-primary-600';
+  'flex h-8 w-8 items-center justify-center rounded-full text-primary-400 transition active:scale-90 hover:bg-box-secondary hover:text-primary-600';
 </script>
 
 <template>
@@ -119,7 +365,7 @@ const iconBtn =
 
       <!-- مخاطبین من -->
       <section class="mt-6">
-        <h2 v-if="query" class="mb-2 text-xs font-semibold text-primary-350">
+        <h2 v-if="query || extraFollowing.length" class="mb-2 text-xs font-semibold text-primary-350">
           مخاطبین شما
         </h2>
 
@@ -127,11 +373,11 @@ const iconBtn =
           <li
             v-for="c in filteredContacts"
             :key="c.id"
-            class="flex items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
           >
             <NuxtLink
               :to="`/users/${c.userId}`"
-              class="flex min-w-0 flex-1 items-center gap-3"
+              class="flex min-w-[160px] flex-1 items-center gap-3"
             >
               <img
                 :src="c.avatar"
@@ -139,9 +385,17 @@ const iconBtn =
                 class="h-12 w-12 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
               />
               <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-primary-700">
-                  {{ c.name }}
-                </p>
+                <div class="flex items-center gap-1.5">
+                  <p class="truncate text-sm font-semibold text-primary-700">
+                    {{ c.name }}
+                  </p>
+                  <span
+                    v-if="c.isMutualFollow"
+                    class="flex-shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-600"
+                  >
+                    دوست متقابل ✦
+                  </span>
+                </div>
                 <p
                   class="truncate text-xs text-primary-400"
                   dir="ltr"
@@ -152,7 +406,36 @@ const iconBtn =
               </div>
             </NuxtLink>
 
-            <div class="flex items-center gap-1">
+            <div class="flex flex-shrink-0 flex-wrap items-center justify-end gap-1">
+              <template v-if="c.incomingFollowStatus === 'pending'">
+                <button
+                  type="button"
+                  :disabled="busyUsers[c.userId]"
+                  class="rounded-full bg-accent-500 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                  @click="handleRespondIncoming(c.userId, c.name, true)"
+                >
+                  تایید
+                </button>
+                <button
+                  type="button"
+                  :disabled="busyUsers[c.userId]"
+                  class="rounded-full border border-box-300 bg-box-secondary px-2.5 py-1 text-[11px] font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                  @click="handleRespondIncoming(c.userId, c.name, false)"
+                >
+                  رد
+                </button>
+              </template>
+
+              <button
+                type="button"
+                :disabled="busyUsers[c.userId]"
+                class="rounded-full px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
+                :class="followButtonClass(effectiveFollowStatus(c))"
+                @click="handleFollowClick(c.userId, c.name, c)"
+              >
+                {{ followLabel(effectiveFollowStatus(c)) }}
+              </button>
+
               <button
                 type="button"
                 :class="iconBtn"
@@ -173,12 +456,80 @@ const iconBtn =
           </li>
         </ul>
 
-        <p v-else-if="!query" class="mt-10 rounded-2xl bg-box-primary p-8 text-center text-sm text-primary-350 shadow-sm">
+        <p v-else-if="!query && !extraFollowing.length" class="mt-10 rounded-2xl bg-box-primary p-8 text-center text-sm text-primary-350 shadow-sm">
           هنوز مخاطبی ندارید. نام یا آیدی دوستتان را جستجو کنید و اضافه‌اش کنید.
         </p>
-        <p v-else class="py-6 text-center text-xs text-primary-350">
+        <p v-else-if="query" class="py-6 text-center text-xs text-primary-350">
           بین مخاطبین شما نبود.
         </p>
+      </section>
+
+      <!-- افرادی که دنبال می‌کنید (خارج از دفترچه مخاطبین) -->
+      <section v-if="extraFollowing.length" class="mt-6 border-t border-box-300/60 pt-4">
+        <h2 class="mb-2 text-xs font-semibold text-primary-350">
+          افرادی که دنبال می‌کنید
+        </h2>
+
+        <ul class="flex flex-col gap-1">
+          <li
+            v-for="u in extraFollowing"
+            :key="u.id"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
+          >
+            <NuxtLink
+              :to="`/users/${u.id}`"
+              class="flex min-w-[160px] flex-1 items-center gap-3"
+            >
+              <img
+                :src="u.avatar"
+                alt=""
+                class="h-12 w-12 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
+              />
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <p class="truncate text-sm font-semibold text-primary-700">
+                    {{ u.name }}
+                  </p>
+                  <span
+                    v-if="u.isMutualFollow"
+                    class="flex-shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-600"
+                  >
+                    دوست متقابل ✦
+                  </span>
+                </div>
+                <p
+                  class="truncate text-xs text-primary-400"
+                  dir="ltr"
+                  style="text-align: right"
+                >
+                  {{ u.username }}
+                </p>
+              </div>
+            </NuxtLink>
+
+            <div class="flex flex-shrink-0 flex-wrap items-center justify-end gap-1.5">
+              <button
+                type="button"
+                :disabled="busyUsers[u.id]"
+                class="rounded-full px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
+                :class="followButtonClass(effectiveFollowStatus(u))"
+                @click="handleFollowClick(u.id, u.name, u)"
+              >
+                {{ followLabel(effectiveFollowStatus(u)) }}
+              </button>
+              <button
+                type="button"
+                :disabled="busyUsers[u.id]"
+                class="flex h-8 items-center gap-1 rounded-full border border-box-300 bg-box-primary px-2.5 text-[11px] font-medium text-primary-600 transition hover:bg-box-secondary active:scale-95 disabled:opacity-50"
+                title="ذخیره در مخاطبین"
+                @click="handleSaveFollowerAsContact(u)"
+              >
+                <IconPlus class="h-3.5 w-3.5" />
+                مخاطب
+              </button>
+            </div>
+          </li>
+        </ul>
       </section>
 
       <!-- سایر کاربران چیکادو -->
@@ -195,11 +546,11 @@ const iconBtn =
           <li
             v-for="{ user: u, added } in otherUsers"
             :key="u.id"
-            class="flex items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
           >
             <NuxtLink
               :to="`/users/${u.id}`"
-              class="flex min-w-0 flex-1 items-center gap-3"
+              class="flex min-w-[160px] flex-1 items-center gap-3"
             >
               <img
                 :src="u.avatar"
@@ -207,9 +558,17 @@ const iconBtn =
                 class="h-12 w-12 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
               />
               <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-primary-700">
-                  {{ u.name }}
-                </p>
+                <div class="flex items-center gap-1.5">
+                  <p class="truncate text-sm font-semibold text-primary-700">
+                    {{ u.name }}
+                  </p>
+                  <span
+                    v-if="u.isMutualFollow"
+                    class="flex-shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-600"
+                  >
+                    دوست متقابل ✦
+                  </span>
+                </div>
                 <p
                   class="truncate text-xs text-primary-400"
                   dir="ltr"
@@ -220,20 +579,52 @@ const iconBtn =
               </div>
             </NuxtLink>
 
-            <span
-              v-if="added"
-              class="flex items-center gap-1 rounded-full bg-box-secondary px-3 py-1.5 text-xs text-primary-400"
-            >
-              <IconCheck class="h-4 w-4 text-green-600" /> اضافه شده
-            </span>
-            <button
-              v-else
-              type="button"
-              class="flex h-9 items-center gap-1 rounded-full bg-black px-4 text-xs font-medium text-white transition active:scale-95 hover:bg-neutral-800"
-              @click="addContact(u)"
-            >
-              <IconPlus class="h-4 w-4" /> افزودن
-            </button>
+            <div class="flex flex-shrink-0 flex-wrap items-center justify-end gap-1.5">
+              <template v-if="u.incomingFollowStatus === 'pending'">
+                <button
+                  type="button"
+                  :disabled="busyUsers[u.id]"
+                  class="rounded-full bg-accent-500 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                  @click="handleRespondIncoming(u.id, u.name, true)"
+                >
+                  تایید
+                </button>
+                <button
+                  type="button"
+                  :disabled="busyUsers[u.id]"
+                  class="rounded-full border border-box-300 bg-box-secondary px-2.5 py-1.5 text-[11px] font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                  @click="handleRespondIncoming(u.id, u.name, false)"
+                >
+                  رد
+                </button>
+              </template>
+
+              <button
+                type="button"
+                :disabled="busyUsers[u.id]"
+                class="rounded-full px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
+                :class="followButtonClass(effectiveFollowStatus(u))"
+                @click="handleFollowClick(u.id, u.name, u)"
+              >
+                {{ followLabel(effectiveFollowStatus(u)) }}
+              </button>
+
+              <span
+                v-if="added"
+                class="flex items-center gap-1 rounded-full bg-box-secondary px-2.5 py-1.5 text-[11px] text-primary-400"
+              >
+                <IconCheck class="h-3.5 w-3.5 text-green-600" /> مخاطب
+              </span>
+              <button
+                v-else
+                type="button"
+                :disabled="busyUsers[u.id]"
+                class="flex h-8 items-center gap-1 rounded-full bg-black px-3 text-[11px] font-medium text-white transition active:scale-95 hover:bg-neutral-800 disabled:opacity-50"
+                @click="handleAddAndFollow(u)"
+              >
+                <IconPlus class="h-3.5 w-3.5" /> افزودن
+              </button>
+            </div>
           </li>
         </ul>
 
@@ -249,6 +640,20 @@ const iconBtn =
       @close="closeSheet"
       @save="onSave"
       @confirm-delete="onDelete"
+    />
+
+    <ConfirmDialog
+      :open="Boolean(pendingUnfollow)"
+      :title="pendingUnfollow?.status === 'pending' ? 'لغو درخواست دنبال کردن' : 'لغو دنبال کردن'"
+      :message="
+        pendingUnfollow?.status === 'pending'
+          ? `آیا مطمئن هستید که می‌خواهید درخواست دنبال کردن ${pendingUnfollow?.name} را لغو کنید؟`
+          : `آیا مطمئن هستید که می‌خواهید دنبال کردن ${pendingUnfollow?.name} را متوقف کنید؟`
+      "
+      :confirm-text="pendingUnfollow?.status === 'pending' ? 'بله، لغو شود' : 'بله، لغو دنبال کردن'"
+      cancel-text="انصراف"
+      @confirm="confirmUnfollow"
+      @cancel="pendingUnfollow = null"
     />
 
     <BottomNav />

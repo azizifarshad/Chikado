@@ -27,6 +27,15 @@ if (!isSelf.value && (userError.value || !user.value)) {
   });
 }
 
+const { lastFollowEvent, followEventSeq } = useRealtime();
+const contactsStore = useContacts();
+
+watch(followEventSeq, () => {
+  if (lastFollowEvent.value?.actorUserId === id) {
+    void refresh();
+  }
+});
+
 const followBusy = ref(false);
 
 // فقط ۴ کادوی اول برای پیش‌نمایش
@@ -67,6 +76,12 @@ async function onToggleFollow() {
       if (!res.isFollowing && prevIsFollowing) {
         await refresh();
       }
+      contactsStore.applyFollowUpdate(u.id, {
+        followStatus: res.followStatus,
+        incomingFollowStatus: res.incomingFollowStatus,
+        isFollowing: res.isFollowing,
+        isMutualFollow: res.isMutualFollow,
+      });
       notify.success(
         nextFollow
           ? 'درخواست دنبال کردن ارسال شد'
@@ -115,6 +130,12 @@ async function onRespondIncoming(accept: boolean) {
         isMutualFollow: res.isMutualFollow,
       };
     }
+    contactsStore.applyFollowUpdate(u.id, {
+      followStatus: res.followStatus,
+      incomingFollowStatus: res.incomingFollowStatus,
+      isFollowing: res.isFollowing,
+      isMutualFollow: res.isMutualFollow,
+    });
     void fetchNotifications(true);
     notify.success(accept ? `درخواست ${u.name} تایید شد` : 'درخواست رد شد');
   } catch {

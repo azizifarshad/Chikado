@@ -142,6 +142,12 @@ export function useNotifications() {
           n.user.incomingFollowStatus = res.incomingFollowStatus;
         }
       });
+      useContacts().applyFollowUpdate(userId, {
+        followStatus: res.followStatus,
+        incomingFollowStatus: res.incomingFollowStatus,
+        isFollowing: res.isFollowing,
+        isMutualFollow: res.isMutualFollow,
+      });
       return res;
     } catch {
       notifications.value.forEach((n) => {
@@ -186,6 +192,12 @@ export function useNotifications() {
           method: 'POST',
         }
       );
+      useContacts().applyFollowUpdate(followerId, {
+        followStatus: res.followStatus,
+        incomingFollowStatus: res.incomingFollowStatus,
+        isFollowing: res.isFollowing,
+        isMutualFollow: res.isMutualFollow,
+      });
       return res;
     } catch {
       notifications.value = snapshot;

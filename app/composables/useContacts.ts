@@ -1,4 +1,4 @@
-import type { Contact, ProfileUser } from '~~/shared/types';
+import type { Contact, FollowRelationStatus, ProfileUser } from '~~/shared/types';
 
 export function useContacts() {
   const contacts = useState<Contact[]>('contacts_list', () => []);
@@ -18,16 +18,38 @@ export function useContacts() {
   const isContact = (userId: string): boolean =>
     contacts.value.some((c) => c.userId === userId);
 
-  async function addContact(u: ProfileUser): Promise<void> {
-    if (isContact(u.id)) return;
+  function applyFollowUpdate(
+    userId: string,
+    patch: {
+      isFollowing?: boolean;
+      isMutualFollow?: boolean;
+      followStatus?: FollowRelationStatus;
+      incomingFollowStatus?: FollowRelationStatus;
+    }
+  ) {
+    const idx = contacts.value.findIndex((c) => c.userId === userId);
+    if (idx === -1) return;
+    contacts.value[idx] = {
+      ...contacts.value[idx]!,
+      ...patch,
+    };
+  }
+
+  async function addContact(u: ProfileUser): Promise<Contact | null> {
+    const existing = contacts.value.find((c) => c.userId === u.id);
+    if (existing) return existing;
     try {
       const created = await apiFetch<Contact>('/api/v1/contacts', {
         method: 'POST',
         body: { userId: u.id },
       });
-      contacts.value.unshift(created);
+      if (!contacts.value.some((c) => c.userId === created.userId)) {
+        contacts.value.unshift(created);
+      }
+      isLoaded.value = true;
+      return created;
     } catch {
-      // Handle error gracefully
+      return null;
     }
   }
 
@@ -62,6 +84,7 @@ export function useContacts() {
     isLoaded,
     fetchContacts,
     isContact,
+    applyFollowUpdate,
     addContact,
     updateContact,
     removeContact,

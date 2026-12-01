@@ -3,7 +3,10 @@ www.{$DOMAIN:chikado.fun} {
 }
 
 {$DOMAIN:chikado.fun} {
-  encode zstd gzip
+  @compressible {
+    not path /api/v1/realtime/*
+  }
+  encode @compressible zstd gzip
 
   @sw path /sw.js /manifest.webmanifest
   header @sw Cache-Control "no-cache, no-store, must-revalidate"

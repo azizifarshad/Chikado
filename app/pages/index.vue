@@ -8,6 +8,11 @@ const { data: profile, status, error, refresh } = await useApiFetch<ProfileRespo
   }
 );
 
+const { followEventSeq } = useRealtime();
+watch(followEventSeq, () => {
+  void refresh();
+});
+
 function handleEditProfile() {
   navigateTo('/profile/edit');
 }

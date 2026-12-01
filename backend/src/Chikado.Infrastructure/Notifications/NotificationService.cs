@@ -56,8 +56,8 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
                     n.ActorUser.Username,
                     DefaultAvatars.Resolve(n.ActorUser.AvatarUrl, n.ActorUser.Gender),
                     hasOut && outStatus == FollowStatus.Accepted,
-                    hasOut ? MapStatus(outStatus) : "none",
-                    hasIn ? MapStatus(inStatus) : "none");
+                    hasOut ? FollowStatusMapper.ToApiString(outStatus) : "none",
+                    hasIn ? FollowStatusMapper.ToApiString(inStatus) : "none");
             }
 
             return new NotificationDto(
@@ -114,11 +114,4 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
             .Where(n => n.RecipientUserId == recipientUserId)
             .ExecuteDeleteAsync(cancellationToken);
     }
-
-    private static string MapStatus(FollowStatus status) => status switch
-    {
-        FollowStatus.Pending => "pending",
-        FollowStatus.Accepted => "accepted",
-        _ => "none"
-    };
 }
