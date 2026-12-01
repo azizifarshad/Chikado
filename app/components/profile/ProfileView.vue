@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import IconCog from '~icons/mdi/cog-outline';
-import IconBell from '~icons/mdi/bell-outline';
 import IconDots from '~icons/mdi/dots-horizontal';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconChevronLeft from '~icons/mdi/chevron-left';
@@ -34,7 +33,7 @@ const emit = defineEmits<{
   (e: 'back'): void;
 }>();
 
-const { unreadCount, pendingFollowRequestCount } = useNotifications();
+const { pendingFollowRequestCount } = useNotifications();
 const { updateWishlistTitle, deleteWishlist } = useWishlist();
 const notify = useNotify();
 
@@ -224,24 +223,7 @@ const iconBtn =
             <IconChevronRight class="h-5 w-5" />
           </button>
 
-          <!-- زنگوله اعلان‌ها -->
-          <NuxtLink
-            v-if="isOwner"
-            to="/notifications"
-            :class="iconBtn"
-            class="relative"
-            aria-label="اعلان‌ها"
-            title="اعلان‌ها"
-          >
-            <IconBell class="h-5 w-5" />
-            <span
-              v-if="unreadCount > 0"
-              class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold text-white shadow"
-            >
-              {{ unreadCount > 9 ? '+9' : unreadCount }}
-            </span>
-          </NuxtLink>
-          <button v-else type="button" :class="iconBtn" aria-label="بیشتر">
+          <button v-if="!isOwner" type="button" :class="iconBtn" aria-label="بیشتر">
             <IconDots class="h-5 w-5" />
           </button>
         </div>
