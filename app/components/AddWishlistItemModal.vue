@@ -85,7 +85,7 @@ watch(
   { immediate: true }
 );
 
-void $fetch<ProfileResponse>('/api/v1/profile', { credentials: 'include' })
+void apiFetch<ProfileResponse>('/api/v1/profile')
   .then((profile) => {
     const f = profile.user.wishlists?.find((w) => w.visibility === 'followers');
     const cf = profile.user.wishlists?.find((w) => w.visibility === 'close_friends');

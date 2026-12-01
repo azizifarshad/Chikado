@@ -14,10 +14,8 @@ if (currentUserId.value && id === currentUserId.value) {
   await navigateTo(`/profile/wishlist/${itemId}`, { replace: true });
 }
 
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: res, error } = await useFetch<WishlistItemDetailResponse>(
-  `/api/v1/users/${id}/wishlist/${itemId}`,
-  { credentials: 'include', headers }
+const { data: res, error } = await useApiFetch<WishlistItemDetailResponse>(
+  `/api/v1/users/${id}/wishlist/${itemId}`
 );
 
 if (error.value || !res.value) {

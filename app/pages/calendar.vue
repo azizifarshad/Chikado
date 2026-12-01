@@ -35,11 +35,7 @@ import type { CalendarEventCategory } from '~~/shared/types'
 /* Data                                                                       */
 /* -------------------------------------------------------------------------- */
 
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined
-const { data: eventsData, refresh: refreshEvents } = await useFetch<CalendarEvent[]>('/api/v1/calendar/events', {
-  credentials: 'include',
-  headers,
-})
+const { data: eventsData, refresh: refreshEvents } = await useApiFetch<CalendarEvent[]>('/api/v1/calendar/events')
 const events = ref<CalendarEvent[]>(eventsData.value ? [...eventsData.value] : [])
 
 watch(eventsData, (val) => {
@@ -274,7 +270,7 @@ async function saveEvent() {
 
   if (editingId.value !== null) {
     const id = editingId.value
-    await $fetch(`/api/v1/calendar/events/${id}`, {
+    await apiFetch(`/api/v1/calendar/events/${id}`, {
       method: 'PUT',
       body: {
         title,
@@ -284,10 +280,9 @@ async function saveEvent() {
         jd,
         repeat,
       },
-      credentials: 'include',
     })
   } else {
-    await $fetch('/api/v1/calendar/events', {
+    await apiFetch('/api/v1/calendar/events', {
       method: 'POST',
       body: {
         title,
@@ -297,7 +292,6 @@ async function saveEvent() {
         jd,
         repeat,
       },
-      credentials: 'include',
     })
   }
 
@@ -336,9 +330,8 @@ function finishDelete() {
 async function deleteAll() {
   const target = deleteTarget.value
   if (!target) return
-  await $fetch(`/api/v1/calendar/events/${target.event.id}`, {
+  await apiFetch(`/api/v1/calendar/events/${target.event.id}`, {
     method: 'DELETE',
-    credentials: 'include',
   })
   await refreshEvents()
   finishDelete()
@@ -347,10 +340,9 @@ async function deleteAll() {
 async function deleteThisYear() {
   const target = deleteTarget.value
   if (!target) return
-  await $fetch(`/api/v1/calendar/events/${target.event.id}`, {
+  await apiFetch(`/api/v1/calendar/events/${target.event.id}`, {
     method: 'DELETE',
     query: { year: target.jy },
-    credentials: 'include',
   })
   await refreshEvents()
   finishDelete()

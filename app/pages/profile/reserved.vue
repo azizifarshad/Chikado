@@ -3,11 +3,9 @@ import IconChevronRight from '~icons/mdi/chevron-right';
 import type { ReservedItem } from '~~/shared/types';
 
 const goBack = useGoBack('/');
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 
-const { data: reserved, status, error, refresh } = await useFetch<ReservedItem[]>(
-  '/api/v1/profile/reserved',
-  { credentials: 'include', headers }
+const { data: reserved, status, error, refresh } = await useApiFetch<ReservedItem[]>(
+  '/api/v1/profile/reserved'
 );
 </script>
 

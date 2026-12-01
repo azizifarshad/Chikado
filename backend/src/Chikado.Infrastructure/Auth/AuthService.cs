@@ -242,12 +242,21 @@ public sealed class AuthService(
             .Include(rt => rt.User)
             .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
 
-        if (existingToken is null || !existingToken.IsActive(now))
+        if (existingToken is null)
         {
             return new AuthOperationResult(false, 401, "نشست کاربری منقضی شده است؛ لطفاً دوباره وارد شوید.");
         }
 
-        existingToken.RevokedAt = now;
+        if (existingToken.IsActive(now))
+        {
+            existingToken.RevokedAt = now;
+            existingToken.ReplacedAt = now;
+        }
+        else if (!existingToken.IsWithinRotationGrace(now, TimeSpan.FromSeconds(15)))
+        {
+            return new AuthOperationResult(false, 401, "نشست کاربری منقضی شده است؛ لطفاً دوباره وارد شوید.");
+        }
+
         var newTokens = await IssueSessionTokensAsync(existingToken.User, cancellationToken);
 
         return new AuthOperationResult(true, 200, "Session refreshed.", MapUser(existingToken.User), newTokens);

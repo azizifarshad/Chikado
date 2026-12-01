@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { analyzeLoginIdentifier, toEnglishDigits } from '~/utils/username';
 
 const mode = ref<'password' | 'otp'>('password');
@@ -14,6 +14,15 @@ const identifierSubmitted = ref(false);
 
 const notify = useNotify();
 const auth = useAuth();
+
+onMounted(async () => {
+  if (!auth.isAuthenticated.value && auth.hasSessionHint()) {
+    const recovered = await auth.refreshSession();
+    if (recovered) {
+      await navigateTo('/', { replace: true });
+    }
+  }
+});
 
 const identifierInfo = computed(() => analyzeLoginIdentifier(identifier.value));
 const identifierError = computed(() =>

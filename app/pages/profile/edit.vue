@@ -8,11 +8,7 @@ import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
 const goBack = useGoBack('/');
 const notify = useNotify();
 
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: profile } = await useFetch<ProfileResponse>('/api/v1/profile', {
-  credentials: 'include',
-  headers,
-});
+const { data: profile } = await useApiFetch<ProfileResponse>('/api/v1/profile');
 
 const name = ref(profile.value?.user.name ?? '');
 const username = ref(profile.value?.user.username ?? '');
@@ -47,7 +43,7 @@ async function handleSave() {
   errorMessage.value = '';
   isSaving.value = true;
   try {
-    await $fetch('/api/v1/profile', {
+    await apiFetch('/api/v1/profile', {
       method: 'PATCH',
       body: {
         name: name.value.trim(),
@@ -56,7 +52,6 @@ async function handleSave() {
         birthDate: birthDate.value || null,
         gender: gender.value,
       },
-      credentials: 'include',
     });
     await useAuth().fetchMe();
     await refreshNuxtData();
@@ -83,10 +78,9 @@ async function handleUpload(type: 'avatar' | 'cover', event: Event) {
   mediaBusy.value = type;
 
   try {
-    const res = await $fetch<{ url: string }>(`/api/v1/profile/${type}`, {
+    const res = await apiFetch<{ url: string }>(`/api/v1/profile/${type}`, {
       method: 'POST',
       body: formData,
-      credentials: 'include',
     });
     if (type === 'avatar') avatarPreview.value = res.url;
     else coverPreview.value = res.url;
@@ -105,9 +99,8 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
   mediaBusy.value = type;
 
   try {
-    const res = await $fetch<{ url: string }>(`/api/v1/profile/${type}`, {
+    const res = await apiFetch<{ url: string }>(`/api/v1/profile/${type}`, {
       method: 'DELETE',
-      credentials: 'include',
     });
     if (type === 'avatar') avatarPreview.value = res.url;
     else coverPreview.value = res.url;

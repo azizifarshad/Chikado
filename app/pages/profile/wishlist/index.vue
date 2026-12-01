@@ -4,7 +4,6 @@ import type { WishlistData, WishlistVisibility } from '~~/shared/types';
 const route = useRoute();
 const auth = useAuth();
 const goBack = useGoBack('/');
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 
 if (!auth.user.value) {
   await auth.fetchMe();
@@ -14,12 +13,10 @@ const visibility = computed<WishlistVisibility>(() =>
   route.query.list === 'close_friends' ? 'close_friends' : 'followers'
 );
 
-const { data, error, refresh } = await useFetch<WishlistData>(
+const { data, error, refresh } = await useApiFetch<WishlistData>(
   () => `/api/v1/users/${ownerId}/wishlist`,
   {
     query: computed(() => ({ visibility: visibility.value })),
-    credentials: 'include',
-    headers,
     immediate: Boolean(ownerId),
     watch: [visibility],
     deep: true,

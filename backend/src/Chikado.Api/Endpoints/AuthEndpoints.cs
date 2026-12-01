@@ -9,6 +9,7 @@ public static class AuthEndpoints
 {
     public const string AccessTokenCookieName = "chikado_access_token";
     public const string RefreshTokenCookieName = "chikado_refresh_token";
+    private const string LegacyRefreshCookiePath = "/api/v1/auth";
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -83,13 +84,26 @@ public static class AuthEndpoints
             IHostEnvironment environment,
             CancellationToken ct) =>
         {
-            var refreshToken = httpContext.Request.Cookies[RefreshTokenCookieName];
-            var result = await authService.RefreshSessionAsync(refreshToken, ct);
-            if (result.Succeeded && result.Tokens is not null)
+            var candidates = ExtractRefreshTokenCandidates(httpContext.Request);
+            if (candidates.Count == 0)
             {
-                SetAuthCookies(httpContext, result.Tokens, environment);
+                return ToActionResult(await authService.RefreshSessionAsync(null, ct));
             }
-            return ToActionResult(result);
+
+            AuthOperationResult? lastResult = null;
+            foreach (var candidate in candidates)
+            {
+                var result = await authService.RefreshSessionAsync(candidate, ct);
+                if (result.Succeeded && result.Tokens is not null)
+                {
+                    SetAuthCookies(httpContext, result.Tokens, environment);
+                    return ToActionResult(result);
+                }
+
+                lastResult = result;
+            }
+
+            return ToActionResult(lastResult!);
         });
 
         group.MapPost("/logout", async (
@@ -98,8 +112,10 @@ public static class AuthEndpoints
             IHostEnvironment environment,
             CancellationToken ct) =>
         {
-            var refreshToken = httpContext.Request.Cookies[RefreshTokenCookieName];
-            await authService.LogoutAsync(refreshToken, ct);
+            foreach (var token in ExtractRefreshTokenCandidates(httpContext.Request))
+            {
+                await authService.LogoutAsync(token, ct);
+            }
             ClearAuthCookies(httpContext, environment);
             return Results.Ok(new { success = true, message = "Signed out successfully." });
         });
@@ -163,6 +179,7 @@ public static class AuthEndpoints
             HttpOnly = true,
             Secure = isSecure,
             SameSite = SameSiteMode.Lax,
+            IsEssential = true,
             Expires = tokens.AccessTokenExpiresAt,
             Path = "/"
         });
@@ -172,9 +189,13 @@ public static class AuthEndpoints
             HttpOnly = true,
             Secure = isSecure,
             SameSite = SameSiteMode.Lax,
+            IsEssential = true,
             Expires = tokens.RefreshTokenExpiresAt,
-            Path = "/api/v1/auth"
+            Path = "/"
         });
+
+        // Expire any legacy cookie scoped to /api/v1/auth so it cannot shadow the root-scoped cookie.
+        AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure);
     }
 
     private static void ClearAuthCookies(HttpContext context, IHostEnvironment environment)
@@ -194,7 +215,56 @@ public static class AuthEndpoints
             HttpOnly = true,
             Secure = isSecure,
             SameSite = SameSiteMode.Lax,
-            Path = "/api/v1/auth"
+            Path = "/"
         });
+
+        AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure);
+    }
+
+    private static void AppendExpiredCookieHeader(HttpResponse response, string cookieName, string path, bool isSecure)
+    {
+        var secureFlag = isSecure ? "; Secure" : string.Empty;
+        response.Headers.Append(
+            "Set-Cookie",
+            $"{cookieName}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path={path}; SameSite=Lax; HttpOnly{secureFlag}");
+    }
+
+    private static List<string> ExtractRefreshTokenCandidates(HttpRequest request)
+    {
+        var candidates = new List<string>();
+        var rawCookieHeaders = request.Headers.Cookie;
+        if (!Microsoft.Extensions.Primitives.StringValues.IsNullOrEmpty(rawCookieHeaders)
+            && Microsoft.Net.Http.Headers.CookieHeaderValue.TryParseList(rawCookieHeaders, out var parsedCookies))
+        {
+            // Browsers order longest-path cookies first (/api/v1/auth before /), so check newest/root-scoped values first.
+            foreach (var cookie in parsedCookies)
+            {
+                if (!string.Equals(cookie.Name.Value, RefreshTokenCookieName, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var decoded = Uri.UnescapeDataString(cookie.Value.Value ?? string.Empty);
+                if (!string.IsNullOrWhiteSpace(decoded) && !candidates.Contains(decoded, StringComparer.Ordinal))
+                {
+                    candidates.Add(decoded);
+                }
+            }
+
+            if (candidates.Count > 1)
+            {
+                candidates.Reverse();
+                return candidates;
+            }
+        }
+
+        if (candidates.Count == 0
+            && request.Cookies.TryGetValue(RefreshTokenCookieName, out var fallback)
+            && !string.IsNullOrWhiteSpace(fallback))
+        {
+            candidates.Add(fallback);
+        }
+
+        return candidates;
     }
 }

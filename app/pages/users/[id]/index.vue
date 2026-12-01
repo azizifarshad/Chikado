@@ -15,10 +15,9 @@ if (isSelf.value) {
   await navigateTo('/', { replace: true });
 }
 
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: user, error: userError, refresh } = await useFetch<ProfileUser>(
+const { data: user, error: userError, refresh } = await useApiFetch<ProfileUser>(
   `/api/v1/users/${id}`,
-  { credentials: 'include', headers, deep: true }
+  { deep: true }
 );
 if (!isSelf.value && (userError.value || !user.value)) {
   throw createError({

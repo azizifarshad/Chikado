@@ -27,10 +27,8 @@ const {
 } = useNotifications();
 
 // Hydrate from server API and always keep list fresh
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: initialNotifications } = await useFetch<NotificationItem[]>(
-  '/api/v1/notifications',
-  { credentials: 'include', headers }
+const { data: initialNotifications } = await useApiFetch<NotificationItem[]>(
+  '/api/v1/notifications'
 );
 if (initialNotifications.value) {
   notifications.value = initialNotifications.value;

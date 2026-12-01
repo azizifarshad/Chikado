@@ -14,10 +14,9 @@ export function useWishlist() {
     try {
       const formData = new FormData();
       formData.append('file', file);
-      const res = await $fetch<{ url: string }>('/api/v1/wishlist/upload-image', {
+      const res = await apiFetch<{ url: string }>('/api/v1/wishlist/upload-image', {
         method: 'POST',
         body: formData,
-        credentials: 'include',
       });
       return res.url;
     } catch {
@@ -30,9 +29,8 @@ export function useWishlist() {
     visibility?: WishlistVisibility
   ): Promise<WishlistData | null> {
     try {
-      return await $fetch<WishlistData>(`/api/v1/users/${userId}/wishlist`, {
+      return await apiFetch<WishlistData>(`/api/v1/users/${userId}/wishlist`, {
         query: visibility ? { visibility } : undefined,
-        credentials: 'include',
       });
     } catch {
       return null;
@@ -44,9 +42,8 @@ export function useWishlist() {
     itemId: string | number
   ): Promise<WishlistItemDetailResponse | null> {
     try {
-      return await $fetch<WishlistItemDetailResponse>(
-        `/api/v1/users/${userId}/wishlist/${itemId}`,
-        { credentials: 'include' }
+      return await apiFetch<WishlistItemDetailResponse>(
+        `/api/v1/users/${userId}/wishlist/${itemId}`
       );
     } catch {
       return null;
@@ -58,10 +55,9 @@ export function useWishlist() {
     item: CreateWishlistItemInput
   ): Promise<WishlistEntry | null> {
     try {
-      return await $fetch<WishlistEntry>(`/api/v1/users/${userId}/wishlist`, {
+      return await apiFetch<WishlistEntry>(`/api/v1/users/${userId}/wishlist`, {
         method: 'POST',
         body: item,
-        credentials: 'include',
       });
     } catch {
       return null;
@@ -73,10 +69,9 @@ export function useWishlist() {
     item: UpdateWishlistItemInput
   ): Promise<WishlistEntry | null> {
     try {
-      return await $fetch<WishlistEntry>(`/api/v1/wishlist/items/${itemId}`, {
+      return await apiFetch<WishlistEntry>(`/api/v1/wishlist/items/${itemId}`, {
         method: 'PATCH',
         body: item,
-        credentials: 'include',
       });
     } catch {
       return null;
@@ -85,9 +80,8 @@ export function useWishlist() {
 
   async function deleteItem(itemId: string): Promise<boolean> {
     try {
-      await $fetch(`/api/v1/wishlist/items/${itemId}`, {
+      await apiFetch(`/api/v1/wishlist/items/${itemId}`, {
         method: 'DELETE',
-        credentials: 'include',
       });
       return true;
     } catch {
@@ -97,9 +91,8 @@ export function useWishlist() {
 
   async function deleteWishlist(visibility: WishlistVisibility): Promise<boolean> {
     try {
-      await $fetch(`/api/v1/profile/wishlists/${visibility}`, {
+      await apiFetch(`/api/v1/profile/wishlists/${visibility}`, {
         method: 'DELETE',
-        credentials: 'include',
       });
       return true;
     } catch {
@@ -111,33 +104,28 @@ export function useWishlist() {
     visibility: WishlistVisibility,
     title: string
   ): Promise<UserWishlistSummary | null> {
-    return await $fetch<UserWishlistSummary>(`/api/v1/profile/wishlists/${visibility}`, {
+    return await apiFetch<UserWishlistSummary>(`/api/v1/profile/wishlists/${visibility}`, {
       method: 'PATCH',
       body: { title },
-      credentials: 'include',
     });
   }
 
   async function getCloseFriends(): Promise<CloseFriendUser[]> {
-    return await $fetch<CloseFriendUser[]>('/api/v1/profile/wishlists/close-friends', {
-      credentials: 'include',
-    });
+    return await apiFetch<CloseFriendUser[]>('/api/v1/profile/wishlists/close-friends');
   }
 
   async function addCloseFriend(viewerId: string): Promise<CloseFriendUser> {
-    return await $fetch<CloseFriendUser>(
+    return await apiFetch<CloseFriendUser>(
       `/api/v1/profile/wishlists/close-friends/${viewerId}`,
       {
         method: 'POST',
-        credentials: 'include',
       }
     );
   }
 
   async function removeCloseFriend(viewerId: string): Promise<void> {
-    await $fetch(`/api/v1/profile/wishlists/close-friends/${viewerId}`, {
+    await apiFetch(`/api/v1/profile/wishlists/close-friends/${viewerId}`, {
       method: 'DELETE',
-      credentials: 'include',
     });
   }
 
@@ -147,10 +135,9 @@ export function useWishlist() {
     reserve: boolean
   ): Promise<boolean> {
     try {
-      await $fetch(`/api/v1/users/${userId}/wishlist/${itemId}/reserve`, {
+      await apiFetch(`/api/v1/users/${userId}/wishlist/${itemId}/reserve`, {
         method: 'POST',
         body: { reserve },
-        credentials: 'include',
       });
       return true;
     } catch {
@@ -164,10 +151,9 @@ export function useWishlist() {
     fav: boolean
   ): Promise<boolean> {
     try {
-      await $fetch(`/api/v1/users/${userId}/wishlist/${itemId}/favorite`, {
+      await apiFetch(`/api/v1/users/${userId}/wishlist/${itemId}/favorite`, {
         method: 'POST',
         body: { fav },
-        credentials: 'include',
       });
       return true;
     } catch {

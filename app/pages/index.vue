@@ -1,12 +1,9 @@
 <script lang="ts" setup>
 import type { ProfileResponse } from '~~/shared/types';
 
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: profile, status, error, refresh } = await useFetch<ProfileResponse>(
+const { data: profile, status, error, refresh } = await useApiFetch<ProfileResponse>(
   '/api/v1/profile',
   {
-    credentials: 'include',
-    headers,
     deep: true,
   }
 );

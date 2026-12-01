@@ -7,16 +7,15 @@ const { updateItem, deleteItem } = useWishlist();
 const notify = useNotify();
 const goBack = useGoBack('/profile/wishlist');
 const itemId = String(route.params.itemId);
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
 
 if (!auth.user.value) {
   await auth.fetchMe();
 }
 const ownerId = auth.user.value?.id;
 
-const { data: res, error, refresh } = await useFetch<WishlistItemDetailResponse>(
+const { data: res, error, refresh } = await useApiFetch<WishlistItemDetailResponse>(
   () => `/api/v1/users/${ownerId}/wishlist/${itemId}`,
-  { credentials: 'include', headers, immediate: Boolean(ownerId) }
+  { immediate: Boolean(ownerId) }
 );
 
 if (error.value || !res.value) {

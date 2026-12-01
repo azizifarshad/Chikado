@@ -25,9 +25,7 @@ export function useNotifications() {
 
     isFetching.value = true;
     try {
-      const data = await $fetch<NotificationItem[]>('/api/v1/notifications', {
-        credentials: 'include',
-      });
+      const data = await apiFetch<NotificationItem[]>('/api/v1/notifications');
       notifications.value = data;
       isLoaded.value = true;
       lastFetchedAt.value = Date.now();
@@ -71,9 +69,8 @@ export function useNotifications() {
     if (item && !item.isRead) {
       item.isRead = true;
       try {
-        await $fetch(`/api/v1/notifications/${id}/read`, {
+        await apiFetch(`/api/v1/notifications/${id}/read`, {
           method: 'PATCH',
-          credentials: 'include',
         });
       } catch {
         item.isRead = false;
@@ -86,9 +83,8 @@ export function useNotifications() {
       n.isRead = true;
     });
     try {
-      await $fetch('/api/v1/notifications/mark-all-read', {
+      await apiFetch('/api/v1/notifications/mark-all-read', {
         method: 'POST',
-        credentials: 'include',
       });
     } catch {
       // Handle error gracefully
@@ -99,9 +95,8 @@ export function useNotifications() {
     const prev = [...notifications.value];
     notifications.value = notifications.value.filter((n) => n.id !== id);
     try {
-      await $fetch(`/api/v1/notifications/${id}`, {
+      await apiFetch(`/api/v1/notifications/${id}`, {
         method: 'DELETE',
-        credentials: 'include',
       });
     } catch {
       notifications.value = prev;
@@ -112,9 +107,8 @@ export function useNotifications() {
     const prev = [...notifications.value];
     notifications.value = [];
     try {
-      await $fetch('/api/v1/notifications', {
+      await apiFetch('/api/v1/notifications', {
         method: 'DELETE',
-        credentials: 'include',
       });
     } catch {
       notifications.value = prev;
@@ -137,10 +131,9 @@ export function useNotifications() {
     });
 
     try {
-      const res = await $fetch<FollowMutationResult>(`/api/v1/users/${userId}/follow`, {
+      const res = await apiFetch<FollowMutationResult>(`/api/v1/users/${userId}/follow`, {
         method: 'POST',
         body: { follow: nextFollow },
-        credentials: 'include',
       });
       notifications.value.forEach((n) => {
         if (n.user && n.user.id === userId) {
@@ -187,11 +180,10 @@ export function useNotifications() {
 
     try {
       const action = accept ? 'accept' : 'reject';
-      const res = await $fetch<FollowActionResult>(
+      const res = await apiFetch<FollowActionResult>(
         `/api/v1/profile/follow-requests/${followerId}/${action}`,
         {
           method: 'POST',
-          credentials: 'include',
         }
       );
       return res;

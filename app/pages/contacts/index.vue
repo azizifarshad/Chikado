@@ -13,11 +13,7 @@ const { contacts, isContact, addContact, updateContact, removeContact, fetchCont
 const { searchUsers, currentUserId } = useUsers();
 
 // Server-side hydration for contacts
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data: initialContacts } = await useFetch<Contact[]>('/api/v1/contacts', {
-  credentials: 'include',
-  headers,
-});
+const { data: initialContacts } = await useApiFetch<Contact[]>('/api/v1/contacts');
 if (initialContacts.value && contacts.value.length === 0) {
   contacts.value = initialContacts.value;
 }

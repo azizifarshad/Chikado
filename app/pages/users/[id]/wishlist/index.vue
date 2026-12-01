@@ -14,13 +14,10 @@ if (currentUserId.value && id === currentUserId.value) {
   await navigateTo(`/profile/wishlist?list=${visibility.value}`, { replace: true });
 }
 
-const headers = import.meta.server ? useRequestHeaders(['cookie']) : undefined;
-const { data, error } = await useFetch<WishlistData>(
+const { data, error } = await useApiFetch<WishlistData>(
   `/api/v1/users/${id}/wishlist`,
   {
     query: computed(() => ({ visibility: visibility.value })),
-    credentials: 'include',
-    headers,
     watch: [visibility],
   }
 );

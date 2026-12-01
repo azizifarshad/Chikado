@@ -52,4 +52,43 @@ public sealed class DomainInvariantsTests
         Assert.False(expired.IsActive(now));
         Assert.False(revoked.IsActive(now));
     }
+
+    [Fact]
+    public void RefreshToken_IsWithinRotationGrace_AllowsShortWindowOnlyForRotatedTokens()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var grace = TimeSpan.FromSeconds(15);
+
+        var justRotated = new RefreshToken
+        {
+            UserId = Guid.NewGuid(),
+            TokenHash = "hash-r1",
+            ExpiresAt = now.AddDays(30),
+            RevokedAt = now.AddSeconds(-5),
+            ReplacedAt = now.AddSeconds(-5)
+        };
+
+        var staleRotated = new RefreshToken
+        {
+            UserId = Guid.NewGuid(),
+            TokenHash = "hash-r2",
+            ExpiresAt = now.AddDays(30),
+            RevokedAt = now.AddSeconds(-20),
+            ReplacedAt = now.AddSeconds(-20)
+        };
+
+        var loggedOut = new RefreshToken
+        {
+            UserId = Guid.NewGuid(),
+            TokenHash = "hash-r3",
+            ExpiresAt = now.AddDays(30),
+            RevokedAt = now.AddSeconds(-2),
+            ReplacedAt = null
+        };
+
+        Assert.False(justRotated.IsActive(now));
+        Assert.True(justRotated.IsWithinRotationGrace(now, grace));
+        Assert.False(staleRotated.IsWithinRotationGrace(now, grace));
+        Assert.False(loggedOut.IsWithinRotationGrace(now, grace));
+    }
 }
