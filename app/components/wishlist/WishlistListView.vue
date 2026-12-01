@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import IconBell from '~icons/mdi/bell-outline';
-import IconDots from '~icons/mdi/dots-horizontal';
 import IconChevronRight from '~icons/mdi/chevron-right';
 import IconStar from '~icons/mdi/star';
 import IconAccountGroup from '~icons/mdi/account-group-outline';
@@ -23,7 +21,6 @@ const emit = defineEmits<{
   (e: 'changed'): void;
 }>();
 
-const { unreadCount } = useNotifications();
 const { updateWishlistTitle, deleteItem, deleteWishlist } = useWishlist();
 const notify = useNotify();
 
@@ -80,6 +77,11 @@ watch(
   }
 );
 
+function startEditingTitle() {
+  titleDraft.value = props.title;
+  editingTitle.value = true;
+}
+
 async function saveTitle() {
   const next = titleDraft.value.trim();
   if (!next || savingTitle.value || !props.visibility) return;
@@ -121,25 +123,24 @@ const iconBtn =
         >
           <IconChevronRight class="h-5 w-5" />
         </button>
-        <div class="flex items-center gap-2">
-          <NuxtLink
-            v-if="isOwner"
-            to="/notifications"
-            :class="iconBtn"
-            class="relative"
-            aria-label="اعلان‌ها"
-            title="اعلان‌ها"
+        <div v-if="isOwner && visibility" class="flex items-center gap-2">
+          <button
+            type="button"
+            class="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition active:scale-90 hover:bg-red-500/20"
+            aria-label="حذف لیست"
+            title="حذف لیست"
+            @click="confirmClearList = true"
           >
-            <IconBell class="h-5 w-5" />
-            <span
-              v-if="unreadCount > 0"
-              class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-500 px-1 text-[10px] font-bold text-white shadow"
-            >
-              {{ unreadCount > 9 ? '+9' : unreadCount }}
-            </span>
-          </NuxtLink>
-          <button type="button" :class="iconBtn" aria-label="بیشتر">
-            <IconDots class="h-5 w-5" />
+            <IconTrash class="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            :class="iconBtn"
+            aria-label="ویرایش عنوان"
+            title="ویرایش عنوان"
+            @click="startEditingTitle"
+          >
+            <IconPencil class="h-5 w-5" />
           </button>
         </div>
       </div>
@@ -175,18 +176,7 @@ const iconBtn =
           </button>
         </div>
 
-        <div v-else class="mt-3 flex items-center justify-center gap-2">
-          <h1 class="text-lg sm:text-xl font-bold text-primary-700">{{ title }}</h1>
-          <button
-            v-if="isOwner && visibility"
-            type="button"
-            class="flex h-7 w-7 items-center justify-center rounded-full text-primary-400 hover:bg-box-secondary hover:text-primary-700"
-            aria-label="ویرایش عنوان"
-            @click="editingTitle = true"
-          >
-            <IconPencil class="h-4 w-4" />
-          </button>
-        </div>
+        <h1 v-else class="mt-3 text-lg sm:text-xl font-bold text-primary-700">{{ title }}</h1>
 
         <div class="mt-1.5 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-primary-400">
           <span dir="ltr" class="inline-block font-medium">{{ owner.username }}</span>
@@ -206,24 +196,14 @@ const iconBtn =
           </span>
         </div>
 
-        <div v-if="isOwner && visibility" class="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <div v-if="isOwner && visibility === 'close_friends'" class="mt-3 flex flex-wrap items-center justify-center gap-2">
           <button
-            v-if="visibility === 'close_friends'"
             type="button"
             class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-4 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/20 active:scale-95"
             @click="closeFriendsOpen = true"
           >
             <IconStar class="h-3.5 w-3.5" />
             مدیریت کلوز فرند
-          </button>
-
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 rounded-full border border-red-300/70 bg-red-500/5 px-3.5 py-1.5 text-xs font-medium text-red-500 transition hover:bg-red-500/15 active:scale-95"
-            @click="confirmClearList = true"
-          >
-            <IconTrash class="h-3.5 w-3.5" />
-            حذف لیست
           </button>
         </div>
       </header>
