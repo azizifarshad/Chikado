@@ -127,6 +127,9 @@ async function onRespondIncoming(accept: boolean) {
     if (user.value) {
       user.value = {
         ...user.value,
+        followStatus: res.followStatus,
+        incomingFollowStatus: res.incomingFollowStatus,
+        isFollowing: res.isFollowing,
         isMutualFollow: res.isMutualFollow,
       };
     }

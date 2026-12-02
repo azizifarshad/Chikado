@@ -84,16 +84,9 @@ function handleCountsUpdated(payload: { followers?: number; following?: number; 
   }
 }
 
-const effectiveFollowStatus = computed(() => {
-  if (props.user.followStatus) return props.user.followStatus;
-  return props.user.isFollowing ? 'accepted' : 'none';
-});
+const effectiveFollowStatus = computed(() => resolveOutgoingFollowStatus(props.user));
 
-const followButtonLabel = computed(() => {
-  if (effectiveFollowStatus.value === 'accepted') return 'دنبال می‌کنید';
-  if (effectiveFollowStatus.value === 'pending') return 'درخواست ارسال شد';
-  return 'دنبال کردن';
-});
+const followButtonLabel = computed(() => getFollowStateLabel(props.user));
 
 const wishlistTitle = computed(() =>
   props.isOwner ? 'ویش لیست من' : 'ویش لیست',
@@ -345,15 +338,7 @@ const iconBtn =
           alt=""
           class="h-24 w-24 sm:h-28 sm:w-28 rounded-full border-4 border-background-secondary bg-box-secondary object-cover shadow-md"
         />
-        <div class="mt-3 flex items-center gap-2">
-          <h1 class="text-xl sm:text-2xl font-bold text-primary-700">{{ user.name }}</h1>
-          <span
-            v-if="!isOwner && user.isMutualFollow"
-            class="rounded-full bg-accent-100 px-2.5 py-0.5 text-[11px] font-semibold text-accent-600"
-          >
-            دوست متقابل ✦
-          </span>
-        </div>
+        <h1 class="mt-3 text-xl sm:text-2xl font-bold text-primary-700">{{ user.name }}</h1>
         <p class="text-sm sm:text-base text-primary-400" dir="ltr">@{{ user.username }}</p>
         <p v-if="user.bio" class="mt-1.5 text-sm sm:text-base text-primary-400 text-center max-w-md">{{ user.bio }}</p>
 
@@ -443,13 +428,7 @@ const iconBtn =
           type="button"
           :disabled="followBusy"
           class="mt-4 w-full max-w-xs sm:max-w-sm rounded-full py-2.5 sm:py-3 text-sm font-medium transition-all duration-200 active:scale-95 shadow-sm disabled:opacity-70"
-          :class="
-            effectiveFollowStatus === 'accepted'
-              ? 'border border-box-300 bg-box-primary text-primary-500 hover:bg-box-secondary'
-              : effectiveFollowStatus === 'pending'
-                ? 'border border-accent-300 bg-accent-100/70 text-accent-700 hover:bg-accent-100'
-                : 'bg-black text-white hover:bg-neutral-800'
-          "
+          :class="getFollowStateClass(props.user, 'dark')"
           :aria-pressed="effectiveFollowStatus !== 'none'"
           @click="handleFollowButtonClick"
         >

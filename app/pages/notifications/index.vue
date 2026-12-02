@@ -131,17 +131,13 @@ function handleDeleteClick(e: Event, id: string) {
 }
 
 function getFollowButtonLabel(item: NotificationItem) {
-  const status = item.user?.followStatus ?? (item.user?.isFollowing ? 'accepted' : 'none');
-  if (status === 'accepted') return 'دنبال می‌کنید';
-  if (status === 'pending') return 'درخواست ارسال شد';
-  return 'دنبال کردن';
+  return item.user ? getFollowStateLabel(item.user) : 'دنبال کردن';
 }
 
 function getFollowButtonClass(item: NotificationItem) {
-  const status = item.user?.followStatus ?? (item.user?.isFollowing ? 'accepted' : 'none');
-  if (status === 'accepted') return 'border border-box-300 bg-box-secondary text-primary-500';
-  if (status === 'pending') return 'border border-accent-300 bg-accent-100/70 text-accent-700';
-  return 'bg-black text-white hover:bg-neutral-800';
+  return item.user
+    ? getFollowStateClass(item.user, 'dark')
+    : 'bg-black text-white hover:bg-neutral-800';
 }
 </script>
 

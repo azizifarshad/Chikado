@@ -5,6 +5,7 @@ import IconPlus from '~icons/mdi/plus';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconTrash from '~icons/mdi/trash-can-outline';
 import IconCheck from '~icons/mdi/check';
+import IconDots from '~icons/mdi/dots-horizontal';
 import ContactSheet from '~/components/contacts/ContactSheet.vue';
 import type { Contact, FollowRelationStatus, FollowUserItem, ProfileUser } from '~~/shared/types';
 
@@ -49,6 +50,13 @@ async function refreshFollowing() {
 onMounted(() => {
   void fetchContacts();
   void refreshFollowing();
+  document.addEventListener('pointerdown', handleDocumentPointerDown);
+  document.addEventListener('keydown', handleDocumentKeyDown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown);
+  document.removeEventListener('keydown', handleDocumentKeyDown);
 });
 
 const query = ref('');
@@ -109,34 +117,13 @@ watch(followEventSeq, () => {
   }
 });
 
-// نتایج سراسری را همراه وضعیت «اضافه شده» نشان بده
+// نتایج سراسری را همراه مخاطب متناظر (در صورت وجود) نشان بده
 const otherUsers = computed(() =>
-  remoteResults.value.map((u) => ({ user: u, added: isContact(u.id) }))
+  remoteResults.value.map((u) => ({
+    user: u,
+    contact: contacts.value.find((c) => c.userId === u.id) ?? null,
+  }))
 );
-
-function effectiveFollowStatus(item: {
-  followStatus?: FollowRelationStatus;
-  isFollowing?: boolean;
-}): FollowRelationStatus {
-  if (item.followStatus) return item.followStatus;
-  return item.isFollowing ? 'accepted' : 'none';
-}
-
-function followLabel(status: FollowRelationStatus): string {
-  if (status === 'accepted') return 'دنبال می‌کنید';
-  if (status === 'pending') return 'درخواست ارسال شد';
-  return 'دنبال کردن';
-}
-
-function followButtonClass(status: FollowRelationStatus): string {
-  if (status === 'accepted') {
-    return 'border border-box-300 bg-box-secondary text-primary-500 hover:bg-box-tertiary';
-  }
-  if (status === 'pending') {
-    return 'border border-accent-300 bg-accent-100/70 text-accent-700 hover:bg-accent-100';
-  }
-  return 'bg-accent-500 text-white hover:bg-accent-600';
-}
 
 function syncUserFollowLocally(
   userId: string,
@@ -205,7 +192,7 @@ function handleFollowClick(
   name: string,
   item: { followStatus?: FollowRelationStatus; isFollowing?: boolean }
 ) {
-  const status = effectiveFollowStatus(item);
+  const status = resolveOutgoingFollowStatus(item);
   if (status === 'none') {
     void executeFollowToggle(userId, true);
     return;
@@ -252,7 +239,7 @@ async function handleAddAndFollow(u: ProfileUser) {
       return;
     }
 
-    const currentStatus = effectiveFollowStatus(u);
+    const currentStatus = resolveOutgoingFollowStatus(u);
     if (currentStatus === 'none') {
       try {
         const res = await setFollow(u.id, true);
@@ -305,10 +292,31 @@ async function handleSaveFollowerAsContact(u: FollowUserItem) {
   }
 }
 
-// Update / Delete
+// Update / Delete / Row menu
+const openMenuKey = ref<string | null>(null);
+
+function toggleRowMenu(key: string) {
+  openMenuKey.value = openMenuKey.value === key ? null : key;
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  if (!openMenuKey.value) return;
+  const target = event.target as HTMLElement | null;
+  if (!target?.closest('[data-contact-menu]')) {
+    openMenuKey.value = null;
+  }
+}
+
+function handleDocumentKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && openMenuKey.value) {
+    openMenuKey.value = null;
+  }
+}
+
 const sheetContact = ref<Contact | null>(null);
 const sheetMode = ref<'edit' | 'delete'>('edit');
 const openSheet = (c: Contact, m: 'edit' | 'delete') => {
+  openMenuKey.value = null;
   sheetContact.value = c;
   sheetMode.value = m;
 };
@@ -324,17 +332,14 @@ async function onDelete() {
   await removeContact(sheetContact.value.id);
   closeSheet();
 }
-
-const iconBtn =
-  'flex h-8 w-8 items-center justify-center rounded-full text-primary-400 transition active:scale-90 hover:bg-box-secondary hover:text-primary-600';
 </script>
 
 <template>
   <div
     class="flex min-h-screen flex-col bg-background-secondary pb-28 pt-6"
   >
-    <div class="mx-auto w-full max-w-2xl px-4 sm:px-6">
-      <div class="flex items-center justify-between">
+    <div class="mx-auto w-full max-w-2xl px-3 sm:px-6">
+      <div class="flex items-center justify-between px-1 sm:px-0">
         <h1 class="text-xl sm:text-2xl font-bold text-primary-700">مخاطبین</h1>
         <span class="text-xs sm:text-sm font-medium text-primary-400">
           {{ contacts.length.toLocaleString('fa-IR') }} مخاطب
@@ -365,7 +370,7 @@ const iconBtn =
 
       <!-- مخاطبین من -->
       <section class="mt-6">
-        <h2 v-if="query || extraFollowing.length" class="mb-2 text-xs font-semibold text-primary-350">
+        <h2 v-if="query || extraFollowing.length" class="mb-2 px-1 text-xs font-semibold text-primary-350 sm:px-0">
           مخاطبین شما
         </h2>
 
@@ -373,29 +378,21 @@ const iconBtn =
           <li
             v-for="c in filteredContacts"
             :key="c.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
+            class="flex flex-nowrap items-center justify-between gap-2 rounded-2xl px-2 py-2.5 sm:px-3 transition hover:bg-box-primary hover:shadow-sm"
           >
             <NuxtLink
               :to="`/users/${c.userId}`"
-              class="flex min-w-[160px] flex-1 items-center gap-3"
+              class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3"
             >
               <img
                 :src="c.avatar"
                 alt=""
-                class="h-12 w-12 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
+                class="h-10 w-10 sm:h-11 sm:w-11 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
               />
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <p class="truncate text-sm font-semibold text-primary-700">
-                    {{ c.name }}
-                  </p>
-                  <span
-                    v-if="c.isMutualFollow"
-                    class="flex-shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-600"
-                  >
-                    دوست متقابل ✦
-                  </span>
-                </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-primary-700">
+                  {{ c.name }}
+                </p>
                 <p
                   class="truncate text-xs text-primary-400"
                   dir="ltr"
@@ -406,52 +403,87 @@ const iconBtn =
               </div>
             </NuxtLink>
 
-            <div class="flex flex-shrink-0 flex-wrap items-center justify-end gap-1">
+            <div class="flex flex-shrink-0 flex-nowrap items-center gap-1 sm:gap-1.5">
               <template v-if="c.incomingFollowStatus === 'pending'">
                 <button
                   type="button"
                   :disabled="busyUsers[c.userId]"
-                  class="rounded-full bg-accent-500 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                  class="flex h-7 w-7 items-center justify-center rounded-full bg-accent-500 text-white transition hover:bg-accent-600 active:scale-90 disabled:opacity-50"
+                  aria-label="تایید درخواست"
+                  title="تایید"
                   @click="handleRespondIncoming(c.userId, c.name, true)"
                 >
-                  تایید
+                  <IconCheck class="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   :disabled="busyUsers[c.userId]"
-                  class="rounded-full border border-box-300 bg-box-secondary px-2.5 py-1 text-[11px] font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                  class="flex h-7 w-7 items-center justify-center rounded-full border border-box-300 bg-box-secondary text-primary-500 transition hover:bg-box-tertiary active:scale-90 disabled:opacity-50"
+                  aria-label="رد درخواست"
+                  title="رد"
                   @click="handleRespondIncoming(c.userId, c.name, false)"
                 >
-                  رد
+                  <IconClose class="h-3.5 w-3.5" />
                 </button>
               </template>
 
               <button
                 type="button"
                 :disabled="busyUsers[c.userId]"
-                class="rounded-full px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
-                :class="followButtonClass(effectiveFollowStatus(c))"
+                class="whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
+                :class="getFollowStateClass(c)"
                 @click="handleFollowClick(c.userId, c.name, c)"
               >
-                {{ followLabel(effectiveFollowStatus(c)) }}
+                {{ getFollowStateLabel(c) }}
               </button>
 
-              <button
-                type="button"
-                :class="iconBtn"
-                aria-label="ویرایش"
-                @click="openSheet(c, 'edit')"
-              >
-                <IconPencil class="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                :class="iconBtn"
-                aria-label="حذف"
-                @click="openSheet(c, 'delete')"
-              >
-                <IconTrash class="h-4 w-4 text-red-500" />
-              </button>
+              <div class="relative flex-shrink-0" data-contact-menu>
+                <button
+                  type="button"
+                  class="flex h-8 w-8 items-center justify-center rounded-full text-primary-500 transition hover:bg-box-secondary active:scale-95"
+                  aria-label="گزینه‌های مخاطب"
+                  aria-haspopup="menu"
+                  :aria-expanded="openMenuKey === `contact:${c.id}`"
+                  @click.stop="toggleRowMenu(`contact:${c.id}`)"
+                >
+                  <IconDots class="h-4 w-4 sm:h-5 sm:w-5" />
+                </button>
+
+                <Transition
+                  enter-active-class="transition duration-150 ease-out"
+                  enter-from-class="scale-95 opacity-0"
+                  enter-to-class="scale-100 opacity-100"
+                  leave-active-class="transition duration-100 ease-in"
+                  leave-from-class="scale-100 opacity-100"
+                  leave-to-class="scale-95 opacity-0"
+                >
+                  <div
+                    v-if="openMenuKey === `contact:${c.id}`"
+                    role="menu"
+                    class="absolute left-0 top-full z-30 mt-1.5 w-44 origin-top-left overflow-hidden rounded-2xl border border-box-300 bg-box-primary p-1.5 shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-primary-700 transition hover:bg-box-secondary"
+                      @click="openSheet(c, 'edit')"
+                    >
+                      <IconPencil class="h-4 w-4 text-primary-400" />
+                      <span>ویرایش نام</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-red-600 transition hover:bg-red-500/10"
+                      @click="openSheet(c, 'delete')"
+                    >
+                      <IconTrash class="h-4 w-4" />
+                      <span>حذف مخاطب</span>
+                    </button>
+                  </div>
+                </Transition>
+              </div>
             </div>
           </li>
         </ul>
@@ -466,7 +498,7 @@ const iconBtn =
 
       <!-- افرادی که دنبال می‌کنید (خارج از دفترچه مخاطبین) -->
       <section v-if="extraFollowing.length" class="mt-6 border-t border-box-300/60 pt-4">
-        <h2 class="mb-2 text-xs font-semibold text-primary-350">
+        <h2 class="mb-2 px-1 text-xs font-semibold text-primary-350 sm:px-0">
           افرادی که دنبال می‌کنید
         </h2>
 
@@ -474,29 +506,21 @@ const iconBtn =
           <li
             v-for="u in extraFollowing"
             :key="u.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
+            class="flex flex-nowrap items-center justify-between gap-2 rounded-2xl px-2 py-2.5 sm:px-3 transition hover:bg-box-primary hover:shadow-sm"
           >
             <NuxtLink
               :to="`/users/${u.id}`"
-              class="flex min-w-[160px] flex-1 items-center gap-3"
+              class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3"
             >
               <img
                 :src="u.avatar"
                 alt=""
-                class="h-12 w-12 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
+                class="h-10 w-10 sm:h-11 sm:w-11 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
               />
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <p class="truncate text-sm font-semibold text-primary-700">
-                    {{ u.name }}
-                  </p>
-                  <span
-                    v-if="u.isMutualFollow"
-                    class="flex-shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-600"
-                  >
-                    دوست متقابل ✦
-                  </span>
-                </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-primary-700">
+                  {{ u.name }}
+                </p>
                 <p
                   class="truncate text-xs text-primary-400"
                   dir="ltr"
@@ -507,20 +531,20 @@ const iconBtn =
               </div>
             </NuxtLink>
 
-            <div class="flex flex-shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <div class="flex flex-shrink-0 flex-nowrap items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
                 :disabled="busyUsers[u.id]"
-                class="rounded-full px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
-                :class="followButtonClass(effectiveFollowStatus(u))"
+                class="whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
+                :class="getFollowStateClass(u)"
                 @click="handleFollowClick(u.id, u.name, u)"
               >
-                {{ followLabel(effectiveFollowStatus(u)) }}
+                {{ getFollowStateLabel(u) }}
               </button>
               <button
                 type="button"
                 :disabled="busyUsers[u.id]"
-                class="flex h-8 items-center gap-1 rounded-full border border-box-300 bg-box-primary px-2.5 text-[11px] font-medium text-primary-600 transition hover:bg-box-secondary active:scale-95 disabled:opacity-50"
+                class="flex h-8 flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-box-300 bg-box-primary px-2.5 text-[11px] font-medium text-primary-600 transition hover:bg-box-secondary active:scale-95 disabled:opacity-50"
                 title="ذخیره در مخاطبین"
                 @click="handleSaveFollowerAsContact(u)"
               >
@@ -534,7 +558,7 @@ const iconBtn =
 
       <!-- سایر کاربران چیکادو -->
       <section v-if="norm(query).length >= 2" class="mt-6 border-t border-box-300/60 pt-4">
-        <h2 class="mb-2 text-xs font-semibold text-primary-350">
+        <h2 class="mb-2 px-1 text-xs font-semibold text-primary-350 sm:px-0">
           کاربران چیکادو
         </h2>
 
@@ -544,31 +568,23 @@ const iconBtn =
 
         <ul v-else-if="otherUsers.length" class="flex flex-col gap-1">
           <li
-            v-for="{ user: u, added } in otherUsers"
+            v-for="{ user: u, contact: c } in otherUsers"
             :key="u.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl p-2.5 transition hover:bg-box-primary hover:shadow-sm"
+            class="flex flex-nowrap items-center justify-between gap-2 rounded-2xl px-2 py-2.5 sm:px-3 transition hover:bg-box-primary hover:shadow-sm"
           >
             <NuxtLink
               :to="`/users/${u.id}`"
-              class="flex min-w-[160px] flex-1 items-center gap-3"
+              class="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3"
             >
               <img
                 :src="u.avatar"
                 alt=""
-                class="h-12 w-12 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
+                class="h-10 w-10 sm:h-11 sm:w-11 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary object-cover"
               />
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <p class="truncate text-sm font-semibold text-primary-700">
-                    {{ u.name }}
-                  </p>
-                  <span
-                    v-if="u.isMutualFollow"
-                    class="flex-shrink-0 rounded-full bg-accent-100 px-2 py-0.5 text-[10px] font-semibold text-accent-600"
-                  >
-                    دوست متقابل ✦
-                  </span>
-                </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-semibold text-primary-700">
+                  {{ u.name }}
+                </p>
                 <p
                   class="truncate text-xs text-primary-400"
                   dir="ltr"
@@ -579,47 +595,92 @@ const iconBtn =
               </div>
             </NuxtLink>
 
-            <div class="flex flex-shrink-0 flex-wrap items-center justify-end gap-1.5">
+            <div class="flex flex-shrink-0 flex-nowrap items-center gap-1 sm:gap-1.5">
               <template v-if="u.incomingFollowStatus === 'pending'">
                 <button
                   type="button"
                   :disabled="busyUsers[u.id]"
-                  class="rounded-full bg-accent-500 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                  class="flex h-7 w-7 items-center justify-center rounded-full bg-accent-500 text-white transition hover:bg-accent-600 active:scale-90 disabled:opacity-50"
+                  aria-label="تایید درخواست"
+                  title="تایید"
                   @click="handleRespondIncoming(u.id, u.name, true)"
                 >
-                  تایید
+                  <IconCheck class="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   :disabled="busyUsers[u.id]"
-                  class="rounded-full border border-box-300 bg-box-secondary px-2.5 py-1.5 text-[11px] font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                  class="flex h-7 w-7 items-center justify-center rounded-full border border-box-300 bg-box-secondary text-primary-500 transition hover:bg-box-tertiary active:scale-90 disabled:opacity-50"
+                  aria-label="رد درخواست"
+                  title="رد"
                   @click="handleRespondIncoming(u.id, u.name, false)"
                 >
-                  رد
+                  <IconClose class="h-3.5 w-3.5" />
                 </button>
               </template>
 
               <button
                 type="button"
                 :disabled="busyUsers[u.id]"
-                class="rounded-full px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
-                :class="followButtonClass(effectiveFollowStatus(u))"
+                class="whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-semibold transition active:scale-95 disabled:opacity-50"
+                :class="getFollowStateClass(u)"
                 @click="handleFollowClick(u.id, u.name, u)"
               >
-                {{ followLabel(effectiveFollowStatus(u)) }}
+                {{ getFollowStateLabel(u) }}
               </button>
 
-              <span
-                v-if="added"
-                class="flex items-center gap-1 rounded-full bg-box-secondary px-2.5 py-1.5 text-[11px] text-primary-400"
-              >
-                <IconCheck class="h-3.5 w-3.5 text-green-600" /> مخاطب
-              </span>
+              <div v-if="c" class="relative flex-shrink-0" data-contact-menu>
+                <button
+                  type="button"
+                  class="flex h-8 w-8 items-center justify-center rounded-full text-primary-500 transition hover:bg-box-secondary active:scale-95"
+                  aria-label="گزینه‌های مخاطب"
+                  aria-haspopup="menu"
+                  :aria-expanded="openMenuKey === `search:${c.id}`"
+                  @click.stop="toggleRowMenu(`search:${c.id}`)"
+                >
+                  <IconDots class="h-4 w-4 sm:h-5 sm:w-5" />
+                </button>
+
+                <Transition
+                  enter-active-class="transition duration-150 ease-out"
+                  enter-from-class="scale-95 opacity-0"
+                  enter-to-class="scale-100 opacity-100"
+                  leave-active-class="transition duration-100 ease-in"
+                  leave-from-class="scale-100 opacity-100"
+                  leave-to-class="scale-95 opacity-0"
+                >
+                  <div
+                    v-if="openMenuKey === `search:${c.id}`"
+                    role="menu"
+                    class="absolute left-0 top-full z-30 mt-1.5 w-44 origin-top-left overflow-hidden rounded-2xl border border-box-300 bg-box-primary p-1.5 shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-primary-700 transition hover:bg-box-secondary"
+                      @click="openSheet(c, 'edit')"
+                    >
+                      <IconPencil class="h-4 w-4 text-primary-400" />
+                      <span>ویرایش نام</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-red-600 transition hover:bg-red-500/10"
+                      @click="openSheet(c, 'delete')"
+                    >
+                      <IconTrash class="h-4 w-4" />
+                      <span>حذف مخاطب</span>
+                    </button>
+                  </div>
+                </Transition>
+              </div>
               <button
                 v-else
                 type="button"
                 :disabled="busyUsers[u.id]"
-                class="flex h-8 items-center gap-1 rounded-full bg-black px-3 text-[11px] font-medium text-white transition active:scale-95 hover:bg-neutral-800 disabled:opacity-50"
+                class="flex h-8 flex-shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-black px-2.5 sm:px-3 text-[11px] font-medium text-white transition active:scale-95 hover:bg-neutral-800 disabled:opacity-50"
                 @click="handleAddAndFollow(u)"
               >
                 <IconPlus class="h-3.5 w-3.5" /> افزودن

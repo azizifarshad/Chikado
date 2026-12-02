@@ -298,22 +298,10 @@ async function executeRemoveFollower(user: FollowUserItem) {
                     type="button"
                     :disabled="busyMap[item.id]"
                     class="rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 disabled:opacity-50"
-                    :class="
-                      item.followStatus === 'accepted'
-                        ? 'border border-box-300 bg-box-secondary text-primary-500'
-                        : item.followStatus === 'pending'
-                          ? 'border border-accent-300 bg-accent-100/60 text-accent-700'
-                          : 'bg-black text-white hover:bg-neutral-800'
-                    "
+                    :class="getFollowStateClass(item, 'dark')"
                     @click="onToggleFollowUser(item)"
                   >
-                    {{
-                      item.followStatus === 'accepted'
-                        ? 'دنبال می‌کنید'
-                        : item.followStatus === 'pending'
-                          ? 'درخواست ارسال شد'
-                          : 'دنبال کردن'
-                    }}
+                    {{ getFollowStateLabel(item) }}
                   </button>
                   <button
                     v-if="isOwner && activeTab === 'followers'"
