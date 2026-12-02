@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chikado-static-v2';
+const CACHE_NAME = 'chikado-static-v3';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icon-192.png',
@@ -11,7 +11,18 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE_URLS.map((url) =>
+            fetch(new Request(url, { cache: 'reload' })).then((response) => {
+              if (!response.ok) {
+                throw new Error(`Precache failed for ${url}: ${response.status}`);
+              }
+              return cache.put(url, response);
+            })
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -47,7 +58,7 @@ self.addEventListener('fetch', (event) => {
           new Response(
             '<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>چیکادو - آفلاین</title><body style="font-family:sans-serif;text-align:center;padding:3rem 1.5rem;background:#ffffff;color:#111827"><h2>اتصال اینترنت برقرار نیست</h2><p>لطفاً اینترنت خود را بررسی کنید و دوباره تلاش کنید.</p><button onclick="location.reload()" style="margin-top:1rem;padding:0.75rem 1.5rem;border:none;border-radius:0.75rem;background:#fb5945;color:#fff;font-size:1rem;cursor:pointer">تلاش مجدد</button></body></html>',
             {
-              status: 503,
+              status: 200,
               headers: { 'Content-Type': 'text/html; charset=utf-8' },
             }
           )
