@@ -7,7 +7,6 @@ import IconChevronRight from '~icons/mdi/chevron-right';
 import IconCheck from '~icons/mdi/check';
 import IconStar from '~icons/mdi/star';
 import IconLock from '~icons/mdi/lock-outline';
-import IconAccountGroup from '~icons/mdi/account-group-outline';
 import IconTrash from '~icons/mdi/delete-outline';
 import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
 import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
@@ -97,7 +96,7 @@ const followButtonLabel = computed(() => {
 });
 
 const wishlistTitle = computed(() =>
-  props.isOwner ? 'ویش لیست من' : `ویش لیست ${props.user.name}`,
+  props.isOwner ? 'ویش لیست من' : 'ویش لیست',
 );
 const wishlistBase = computed(() =>
   props.isOwner ? '/profile/wishlist' : `/users/${props.user.id}/wishlist`,
@@ -109,7 +108,7 @@ const displayedWishlists = computed<UserWishlistSummary[]>(() => {
     return [
       {
         id: 'default',
-        title: props.isOwner ? 'ویش لیست من' : `ویش لیست ${props.user.name}`,
+        title: props.isOwner ? 'ویش لیست من' : 'ویش لیست',
         visibility: 'followers',
         itemCount: props.wishlistCount,
         items: props.wishlist,
@@ -125,6 +124,116 @@ const editingTitleInput = ref('');
 const renamingBusy = ref(false);
 const deletingWishlistTarget = ref<UserWishlistSummary | null>(null);
 const deletingWishlistBusy = ref(false);
+const openMenuVisibility = ref<WishlistVisibility | null>(null);
+
+function toggleWishlistMenu(visibility: WishlistVisibility) {
+  openMenuVisibility.value = openMenuVisibility.value === visibility ? null : visibility;
+}
+
+function handleOpenEditTitle(w: UserWishlistSummary) {
+  openMenuVisibility.value = null;
+  startEditTitle(w);
+}
+
+function handleOpenCloseFriends() {
+  openMenuVisibility.value = null;
+  closeFriendsModalOpen.value = true;
+}
+
+function handleOpenDeleteWishlist(w: UserWishlistSummary) {
+  openMenuVisibility.value = null;
+  deletingWishlistTarget.value = w;
+}
+
+const carouselRefs = ref<Partial<Record<WishlistVisibility, HTMLElement>>>({});
+const carouselState = ref<Record<WishlistVisibility, { hasOverflow: boolean; canRight: boolean; canLeft: boolean }>>({
+  followers: { hasOverflow: false, canRight: false, canLeft: false },
+  close_friends: { hasOverflow: false, canRight: false, canLeft: false },
+});
+
+function setCarouselRef(visibility: WishlistVisibility, el: unknown) {
+  if (el instanceof HTMLElement) {
+    if (carouselRefs.value[visibility] !== el) {
+      carouselRefs.value[visibility] = el;
+      nextTick(() => updateCarouselState(visibility));
+    }
+  } else if (carouselRefs.value[visibility]) {
+    delete carouselRefs.value[visibility];
+  }
+}
+
+function updateCarouselState(visibility: WishlistVisibility) {
+  const el = carouselRefs.value[visibility];
+  if (!el) return;
+  const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+  const hasOverflow = maxScroll > 4;
+  let next: { hasOverflow: boolean; canRight: boolean; canLeft: boolean };
+  if (!hasOverflow) {
+    next = { hasOverflow: false, canRight: false, canLeft: false };
+  } else {
+    const sl = el.scrollLeft;
+    const atRight = sl > 1 ? sl >= maxScroll - 2 : sl >= -2;
+    const atLeft = sl > 1 ? sl <= 2 : sl <= -(maxScroll - 2);
+    next = {
+      hasOverflow: true,
+      canRight: !atRight,
+      canLeft: !atLeft,
+    };
+  }
+  const prev = carouselState.value[visibility];
+  if (prev.hasOverflow !== next.hasOverflow || prev.canRight !== next.canRight || prev.canLeft !== next.canLeft) {
+    carouselState.value[visibility] = next;
+  }
+}
+
+function updateAllCarousels() {
+  updateCarouselState('followers');
+  updateCarouselState('close_friends');
+}
+
+function scrollCarousel(visibility: WishlistVisibility, direction: 'right' | 'left') {
+  const el = carouselRefs.value[visibility];
+  if (!el) return;
+  const step = Math.max(220, Math.round(el.clientWidth * 0.72));
+  el.scrollBy({
+    left: direction === 'left' ? -step : step,
+    behavior: 'smooth',
+  });
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  if (!openMenuVisibility.value) return;
+  const target = event.target as HTMLElement | null;
+  if (!target?.closest('[data-wishlist-menu]')) {
+    openMenuVisibility.value = null;
+  }
+}
+
+function handleDocumentKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && openMenuVisibility.value) {
+    openMenuVisibility.value = null;
+  }
+}
+
+watch(
+  () => displayedWishlists.value.map((w) => w.items.length),
+  () => {
+    nextTick(updateAllCarousels);
+  }
+);
+
+onMounted(() => {
+  document.addEventListener('pointerdown', handleDocumentPointerDown);
+  document.addEventListener('keydown', handleDocumentKeyDown);
+  window.addEventListener('resize', updateAllCarousels);
+  nextTick(updateAllCarousels);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', handleDocumentPointerDown);
+  document.removeEventListener('keydown', handleDocumentKeyDown);
+  window.removeEventListener('resize', updateAllCarousels);
+});
 
 async function confirmDeleteWishlist() {
   const target = deletingWishlistTarget.value;
@@ -354,8 +463,8 @@ const iconBtn =
         :key="w.visibility"
         class="mt-8 sm:mt-10 border-t border-box-300/60 pt-5"
       >
-        <div class="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-0">
-          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div class="flex items-center justify-between gap-2 px-4 sm:px-0">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
             <template v-if="isOwner && editingVisibility === w.visibility">
               <form class="flex flex-wrap items-center gap-1.5" @submit.prevent="saveEditTitle(w)">
                 <input
@@ -381,113 +490,134 @@ const iconBtn =
               </form>
             </template>
 
-            <template v-else>
-              <h2 class="flex items-center gap-2 text-sm sm:text-base font-semibold text-primary-500">
-                {{ w.title }}
-                <span class="rounded-full bg-box-secondary px-2.5 py-0.5 text-xs font-normal text-primary-350">
-                  {{ fa(w.itemCount) }}
-                </span>
-              </h2>
-
-              <span
-                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-                :class="
-                  w.visibility === 'close_friends'
-                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    : 'bg-box-secondary text-primary-400'
-                "
-              >
-                <IconStar v-if="w.visibility === 'close_friends'" class="h-3 w-3" />
-                <IconAccountGroup v-else class="h-3 w-3" />
-                {{ w.visibility === 'close_friends' ? 'کلوز فرند' : 'دنبال‌کننده‌ها' }}
-              </span>
-
-              <button
-                v-if="isOwner"
-                type="button"
-                class="flex h-7 w-7 items-center justify-center rounded-full text-primary-400 transition hover:bg-box-secondary hover:text-primary-700"
-                aria-label="ویرایش عنوان ویش‌لیست"
-                title="ویرایش عنوان"
-                @click="startEditTitle(w)"
-              >
-                <IconPencil class="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                v-if="isOwner && (w.itemCount > 0 || w.id !== '00000000-0000-0000-0000-000000000000')"
-                type="button"
-                class="flex h-7 w-7 items-center justify-center rounded-full text-red-500/80 transition hover:bg-red-500/10 hover:text-red-600"
-                aria-label="حذف ویش‌لیست"
-                title="حذف ویش‌لیست"
-                @click="deletingWishlistTarget = w"
-              >
-                <IconTrash class="h-3.5 w-3.5" />
-              </button>
-            </template>
-          </div>
-
-          <div class="flex items-center gap-2.5">
-            <button
-              v-if="isOwner && w.visibility === 'close_friends'"
-              type="button"
-              class="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/20 active:scale-95"
-              @click="closeFriendsModalOpen = true"
-            >
-              <IconStar class="h-3.5 w-3.5" />
-              مدیریت کلوز فرند
-            </button>
-
             <NuxtLink
+              v-else
               :to="`${wishlistBase}?list=${w.visibility}`"
-              class="flex items-center gap-0.5 text-xs sm:text-sm font-medium text-accent-500 hover:underline"
+              class="group inline-flex min-w-0 items-center gap-1 text-sm sm:text-base font-semibold text-primary-500 transition hover:text-accent-500"
             >
-              دیدن همه
-              <IconChevronLeft class="h-4 w-4" />
+              <span class="truncate">{{ w.title }}</span>
+              <IconChevronLeft class="h-4 w-4 flex-shrink-0 text-primary-350 transition group-hover:-translate-x-0.5 group-hover:text-accent-500" />
             </NuxtLink>
           </div>
+
+          <div
+            v-if="isOwner && editingVisibility !== w.visibility"
+            class="relative flex-shrink-0"
+            data-wishlist-menu
+          >
+            <button
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-full text-primary-500 transition hover:bg-box-secondary active:scale-95"
+              aria-label="گزینه‌های ویش‌لیست"
+              aria-haspopup="menu"
+              :aria-expanded="openMenuVisibility === w.visibility"
+              @click.stop="toggleWishlistMenu(w.visibility)"
+            >
+              <IconDots class="h-5 w-5" />
+            </button>
+
+            <Transition
+              enter-active-class="transition duration-150 ease-out"
+              enter-from-class="scale-95 opacity-0"
+              enter-to-class="scale-100 opacity-100"
+              leave-active-class="transition duration-100 ease-in"
+              leave-from-class="scale-100 opacity-100"
+              leave-to-class="scale-95 opacity-0"
+            >
+              <div
+                v-if="openMenuVisibility === w.visibility"
+                role="menu"
+                class="absolute left-0 top-full z-30 mt-1.5 w-48 origin-top-left overflow-hidden rounded-2xl border border-box-300 bg-box-primary p-1.5 shadow-xl"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-primary-700 transition hover:bg-box-secondary"
+                  @click="handleOpenEditTitle(w)"
+                >
+                  <IconPencil class="h-4 w-4 text-primary-400" />
+                  <span>ویرایش عنوان</span>
+                </button>
+
+                <button
+                  v-if="w.visibility === 'close_friends'"
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-emerald-600 dark:text-emerald-400 transition hover:bg-emerald-500/10"
+                  @click="handleOpenCloseFriends"
+                >
+                  <IconStar class="h-4 w-4" />
+                  <span>مدیریت کلوز فرند</span>
+                </button>
+
+                <button
+                  v-if="w.itemCount > 0 || w.id !== '00000000-0000-0000-0000-000000000000'"
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium text-red-600 transition hover:bg-red-500/10"
+                  @click="handleOpenDeleteWishlist(w)"
+                >
+                  <IconTrash class="h-4 w-4" />
+                  <span>حذف ویش‌لیست</span>
+                </button>
+              </div>
+            </Transition>
+          </div>
         </div>
 
-        <!-- خودم: موبایل اسکرول افقی / تبلت و دسکتاپ گرید -->
-        <div
-          v-if="isOwner && w.items.length"
-          class="mt-3 flex gap-3 overflow-x-auto px-4 pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 md:grid-cols-4 [&::-webkit-scrollbar]:hidden"
-          style="scrollbar-width: none"
-        >
-          <NuxtLink
-            v-for="item in w.items"
-            :key="item.id"
-            :to="`${wishlistBase}/${item.id}`"
-            class="relative h-36 w-28 sm:h-auto sm:w-auto sm:aspect-[3/4] flex-shrink-0 overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition hover:scale-[1.02]"
+        <!-- کاروسل آیتم‌ها با نام زیر تصویر و دکمه‌های اسکرول چپ/راست -->
+        <div v-if="w.items.length" class="relative mt-3 px-4 sm:px-0">
+          <div
+            :ref="(el) => setCarouselRef(w.visibility, el)"
+            class="flex gap-3 sm:gap-4 overflow-x-auto scroll-smooth pb-1 [&::-webkit-scrollbar]:hidden"
+            style="scrollbar-width: none"
+            @scroll="updateCarouselState(w.visibility)"
           >
-            <img :src="item.image" :alt="item.alt" class="h-full w-full object-cover" />
-            <span
-              v-if="item.isReserved"
-              class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md shadow-sm"
+            <NuxtLink
+              v-for="item in w.items"
+              :key="item.id"
+              :to="`${wishlistBase}/${item.id}`"
+              class="group flex w-32 sm:w-40 flex-shrink-0 flex-col"
             >
-              رزرو شده
-            </span>
-          </NuxtLink>
-        </div>
+              <div class="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition group-hover:scale-[1.02]">
+                <img :src="item.image" :alt="item.alt" class="h-full w-full object-cover" />
+                <span
+                  v-if="item.isReserved"
+                  class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md shadow-sm"
+                >
+                  رزرو شده
+                </span>
+              </div>
+              <p
+                class="mt-1.5 px-1 text-center text-xs sm:text-sm font-medium text-primary-600 truncate"
+                :title="item.alt"
+              >
+                {{ item.alt }}
+              </p>
+            </NuxtLink>
+          </div>
 
-        <!-- دیگران: گرید ریسپانسیو -->
-        <div
-          v-else-if="w.items.length"
-          class="mt-3 grid grid-cols-2 gap-3 px-4 sm:grid-cols-3 sm:gap-4 sm:px-0 md:grid-cols-4"
-        >
-          <NuxtLink
-            v-for="item in w.items"
-            :key="item.id"
-            :to="`${wishlistBase}/${item.id}`"
-            class="relative aspect-square overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition hover:scale-[1.02]"
+          <button
+            v-if="carouselState[w.visibility].hasOverflow"
+            type="button"
+            :disabled="!carouselState[w.visibility].canRight"
+            class="absolute right-1.5 sm:-right-3 top-[42%] z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-box-300 bg-box-primary/95 text-primary-700 shadow-md backdrop-blur-sm transition hover:bg-box-primary active:scale-90 disabled:pointer-events-none disabled:opacity-35"
+            aria-label="اسکرول به راست"
+            @click="scrollCarousel(w.visibility, 'right')"
           >
-            <img :src="item.image" :alt="item.alt" class="h-full w-full object-cover" />
-            <span
-              v-if="item.isReserved"
-              class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md shadow-sm"
-            >
-              رزرو شده
-            </span>
-          </NuxtLink>
+            <IconChevronRight class="h-4 w-4" />
+          </button>
+
+          <button
+            v-if="carouselState[w.visibility].hasOverflow"
+            type="button"
+            :disabled="!carouselState[w.visibility].canLeft"
+            class="absolute left-1.5 sm:-left-3 top-[42%] z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-box-300 bg-box-primary/95 text-primary-700 shadow-md backdrop-blur-sm transition hover:bg-box-primary active:scale-90 disabled:pointer-events-none disabled:opacity-35"
+            aria-label="اسکرول به چپ"
+            @click="scrollCarousel(w.visibility, 'left')"
+          >
+            <IconChevronLeft class="h-4 w-4" />
+          </button>
         </div>
 
         <p v-else class="mt-6 text-center text-sm text-primary-350">هنوز کادویی به این ویش‌لیست اضافه نشده.</p>

@@ -856,10 +856,15 @@ public sealed class UserProfileService(
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 followersWishlist?.Id ?? Guid.Empty,
-                followersWishlist?.Title ?? WishlistVisibilityMapper.DefaultTitle(WishlistVisibility.Followers, user.Name),
+                WishlistVisibilityMapper.ResolveTitle(
+                    followersWishlist?.Title,
+                    WishlistVisibility.Followers,
+                    isOwner,
+                    user.Name,
+                    user.Username),
                 WishlistVisibilityMapper.ToApiString(WishlistVisibility.Followers),
                 items.Count,
-                items.Take(4).ToList()));
+                items));
         }
 
         if (isOwner || canViewCloseFriends)
@@ -868,10 +873,15 @@ public sealed class UserProfileService(
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 closeFriendsWishlist?.Id ?? Guid.Empty,
-                closeFriendsWishlist?.Title ?? WishlistVisibilityMapper.DefaultTitle(WishlistVisibility.CloseFriends, user.Name),
+                WishlistVisibilityMapper.ResolveTitle(
+                    closeFriendsWishlist?.Title,
+                    WishlistVisibility.CloseFriends,
+                    isOwner,
+                    user.Name,
+                    user.Username),
                 WishlistVisibilityMapper.ToApiString(WishlistVisibility.CloseFriends),
                 items.Count,
-                items.Take(4).ToList()));
+                items));
         }
 
         var primaryPreview = visibleWishlists.FirstOrDefault()?.Items ?? [];

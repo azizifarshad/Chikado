@@ -58,7 +58,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             wishlist?.Id ?? Guid.Empty,
             WishlistVisibilityMapper.ToApiString(parsedVisibility),
             new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
-            wishlist?.Title ?? WishlistVisibilityMapper.DefaultTitle(parsedVisibility, owner.Name),
+            WishlistVisibilityMapper.ResolveTitle(wishlist?.Title, parsedVisibility, isOwner, owner.Name, owner.Username),
             items);
 
         return (true, false, false, data);
@@ -108,7 +108,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
             MapItem(item, isOwner, requesterId),
             WishlistVisibilityMapper.ToApiString(item.Wishlist.Visibility),
-            item.Wishlist.Title);
+            WishlistVisibilityMapper.ResolveTitle(item.Wishlist.Title, item.Wishlist.Visibility, isOwner, owner.Name, owner.Username));
 
         return (true, false, detail);
     }
@@ -617,7 +617,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         var created = new Wishlist
         {
             OwnerId = owner.Id,
-            Title = WishlistVisibilityMapper.DefaultTitle(visibility, owner.Name),
+            Title = WishlistVisibilityMapper.DefaultTitle(visibility),
             Visibility = visibility
         };
         dbContext.Wishlists.Add(created);

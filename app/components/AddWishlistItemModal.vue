@@ -45,8 +45,8 @@ const link = ref('');
 const note = ref('');
 const price = ref<string>('');
 const visibility = ref<WishlistVisibility>('followers');
-const followersTitle = ref('ویش لیست دنبال‌کننده‌ها');
-const closeFriendsTitle = ref('دوستان نزدیک');
+const followersTitle = ref('ویش لیست من');
+const closeFriendsTitle = ref('ویش لیست کلوز فرند');
 
 const imageFile = ref<File | null>(null);
 const imagePreview = ref('');

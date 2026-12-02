@@ -36,11 +36,47 @@ public static class WishlistVisibilityMapper
         }
     }
 
-    public static string DefaultTitle(WishlistVisibility visibility, string ownerName) => visibility switch
+    public static string DefaultTitle(WishlistVisibility visibility, bool isOwner = false) => visibility switch
     {
-        WishlistVisibility.CloseFriends => "دوستان نزدیک",
-        _ => $"ویش لیست {ownerName}"
+        WishlistVisibility.CloseFriends => "ویش لیست کلوز فرند",
+        _ => isOwner ? "ویش لیست من" : "ویش لیست"
     };
+
+    public static string ResolveTitle(
+        string? storedTitle,
+        WishlistVisibility visibility,
+        bool isOwner,
+        string? legacyOwnerName = null,
+        string? legacyOwnerUsername = null)
+    {
+        var trimmed = storedTitle?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return DefaultTitle(visibility, isOwner);
+        }
+
+        if (visibility == WishlistVisibility.CloseFriends)
+        {
+            return string.Equals(trimmed, "دوستان نزدیک", StringComparison.Ordinal)
+                ? DefaultTitle(WishlistVisibility.CloseFriends, isOwner)
+                : trimmed;
+        }
+
+        if (string.Equals(trimmed, "ویش لیست", StringComparison.Ordinal)
+            || string.Equals(trimmed, "ویش لیست من", StringComparison.Ordinal)
+            || MatchesLegacyOwnerTitle(trimmed, legacyOwnerName)
+            || MatchesLegacyOwnerTitle(trimmed, legacyOwnerUsername))
+        {
+            return DefaultTitle(WishlistVisibility.Followers, isOwner);
+        }
+
+        return trimmed;
+    }
+
+    private static bool MatchesLegacyOwnerTitle(string title, string? ownerIdentifier) =>
+        !string.IsNullOrWhiteSpace(ownerIdentifier)
+        && (string.Equals(title, $"ویش لیست {ownerIdentifier}", StringComparison.Ordinal)
+            || string.Equals(title, $"ویش‌لیست {ownerIdentifier}", StringComparison.Ordinal));
 }
 
 public sealed record WishlistReserverDto(Guid Id, string Avatar);

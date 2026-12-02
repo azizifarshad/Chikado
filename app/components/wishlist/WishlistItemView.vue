@@ -157,7 +157,14 @@ const topBtn =
                   >
                     <IconStar v-if="visibility === 'close_friends'" class="h-3.5 w-3.5" />
                     <IconAccountGroup v-else class="h-3.5 w-3.5" />
-                    {{ wishlistTitle || (visibility === 'close_friends' ? 'دوستان نزدیک' : 'ویش لیست دنبال‌کننده‌ها') }}
+                    {{
+                      wishlistTitle ||
+                      (visibility === 'close_friends'
+                        ? 'ویش لیست کلوز فرند'
+                        : isOwner
+                          ? 'ویش لیست من'
+                          : 'ویش لیست')
+                    }}
                   </span>
 
                   <button
