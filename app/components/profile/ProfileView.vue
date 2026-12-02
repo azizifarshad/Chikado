@@ -304,7 +304,7 @@ const unfollowDialogConfirmText = computed(() =>
 );
 
 const iconBtn =
-  'flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-primary-700 backdrop-blur-sm transition active:scale-90 hover:bg-white';
+  'flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#070707] backdrop-blur-sm transition active:scale-90 hover:bg-white';
 </script>
 
 <template>

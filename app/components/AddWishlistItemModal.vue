@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
                 type="button"
                 @click="removeImage"
                 aria-label="حذف عکس"
-                class="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-primary-700 shadow-sm"
+                class="absolute left-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#070707] shadow-sm"
               >
                 <IconClose class="h-4 w-4" />
               </button>
@@ -425,7 +425,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 @click="openFilePicker"
-                class="absolute bottom-3 right-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-primary-700 shadow-sm"
+                class="absolute bottom-3 right-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-[#070707] shadow-sm"
               >
                 تغییر عکس
               </button>

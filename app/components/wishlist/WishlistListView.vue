@@ -243,7 +243,7 @@ const iconBtn =
           <div v-if="isOwner" class="absolute left-2 top-2 z-10 flex items-center gap-1.5">
             <button
               type="button"
-              class="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-primary-700 shadow-sm backdrop-blur transition hover:bg-white active:scale-90"
+              class="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#070707] shadow-sm backdrop-blur transition hover:bg-white active:scale-90"
               aria-label="ویرایش کادو"
               title="ویرایش کادو"
               @click.prevent.stop="editingItem = item"

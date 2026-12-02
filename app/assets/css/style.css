@@ -81,6 +81,7 @@
 ========================= */
 
 :root {
+  color-scheme: light;
   /* PRIMARY */
   --theme-primary-50: #FFFFFF;
   --theme-primary-100: #F2F1F0;
@@ -160,18 +161,21 @@
 ========================= */
 
 .dark {
-  /* PRIMARY — petrol teal scale based on #286970 */
-  --theme-primary-100: #08191b;
-  --theme-primary-200: #0e292c;
-  --theme-primary-250: #13363a;
-  --theme-primary-300: #19454a;
-  --theme-primary-350: #1f5359;
-  --theme-primary-400: #235e65;
-  --theme-primary-450: #246168;
-  --theme-primary-500: #286970;
-  --theme-primary-600: #3d878f;
-  --theme-primary-700: #68aeb6;
-  --theme-primary-800: #a2d4d9;
+  color-scheme: dark;
+
+  /* PRIMARY — white text, icons, and contrast borders on dark surfaces */
+  --theme-primary-50: #ffffff;
+  --theme-primary-100: #ffffff;
+  --theme-primary-200: #ffffff;
+  --theme-primary-250: #ffffff;
+  --theme-primary-300: #ffffff;
+  --theme-primary-350: #ffffff;
+  --theme-primary-400: #ffffff;
+  --theme-primary-450: #ffffff;
+  --theme-primary-500: #ffffff;
+  --theme-primary-600: #ffffff;
+  --theme-primary-700: #ffffff;
+  --theme-primary-800: #ffffff;
 
   /* SECONDARY */
   --theme-secondary-100: #4c0519;
@@ -223,18 +227,18 @@
 
   /* TEXT COLORS */
   --color-primary-100: #ffffff;
-  --color-primary-200: #eef5f5;
-  --color-primary-250: #dce8e9;
-  --color-primary-300: #c2d5d7;
-  --color-primary-350: #8faab0;
-  --color-primary-400: #668589;
-  --color-primary-450: #476468;
-  --color-primary-500: #e3eeee;
-  --color-primary-600: #f4f9f9;
+  --color-primary-200: #ffffff;
+  --color-primary-250: #ffffff;
+  --color-primary-300: #ffffff;
+  --color-primary-350: #ffffff;
+  --color-primary-400: #ffffff;
+  --color-primary-450: #ffffff;
+  --color-primary-500: #ffffff;
+  --color-primary-600: #ffffff;
   --color-primary-700: #ffffff;
   --color-primary-800: #ffffff;
 
-  --color-secondary-100: #8faab0;
+  --color-secondary-100: #ffffff;
 }
 
 /* =========================
@@ -255,6 +259,11 @@ body {
   transition:
     background-color 0.3s ease,
     color 0.3s ease;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .Vue-Toastification__container .Vue-Toastification__toast,
