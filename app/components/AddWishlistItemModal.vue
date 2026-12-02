@@ -1,9 +1,13 @@
 <script lang="ts" setup>
 import { ref, computed, onBeforeUnmount, watch } from 'vue';
 import type { ProfileResponse, WishlistEntry, WishlistVisibility } from '~~/shared/types';
+import {
+  formatPriceInPersianWords,
+  formatThousandTomanInput,
+  parsePriceFromThousandTomanInput,
+} from '~/utils/format';
+import { toEnglishDigits } from '~/utils/username';
 
-import IconChevronLeft from '~icons/mdi/chevron-left';
-import IconDotsHorizontal from '~icons/mdi/dots-horizontal';
 import IconImagePlus from '~icons/mdi/image-plus-outline';
 import IconLink from '~icons/mdi/link-variant';
 import IconClose from '~icons/mdi/close';
@@ -69,7 +73,7 @@ watch(
       title.value = val.item.title;
       link.value = val.item.shopUrl ?? '';
       note.value = val.item.brand ?? '';
-      price.value = val.item.price > 0 ? String(val.item.price) : '';
+      price.value = formatThousandTomanInput(val.item.price);
       visibility.value = val.visibility ?? 'followers';
       imagePreview.value = isDefaultWishlistImage(val.item.image) ? '' : val.item.image;
     } else {
@@ -97,6 +101,31 @@ void apiFetch<ProfileResponse>('/api/v1/profile')
 const isFormValid = computed(() => {
   return title.value.trim().length > 0;
 });
+
+const parsedPriceTomans = computed(() => parsePriceFromThousandTomanInput(price.value));
+const priceInWords = computed(() => formatPriceInPersianWords(parsedPriceTomans.value));
+
+function handlePriceInput(event: Event) {
+  const el = event.target as HTMLInputElement;
+  const english = toEnglishDigits(el.value).replace(/[٬,\s]/g, '');
+  let sanitized = '';
+  let hasDot = false;
+  for (const ch of english) {
+    if (ch >= '0' && ch <= '9') {
+      sanitized += ch;
+    } else if (ch === '.' && !hasDot) {
+      hasDot = true;
+      sanitized += ch;
+    }
+  }
+  const [intPart = '', decPart] = sanitized.split('.');
+  const limitedInt = intPart.slice(0, 9);
+  sanitized = decPart !== undefined ? `${limitedInt}.${decPart.slice(0, 3)}` : limitedInt;
+  if (el.value !== sanitized) {
+    el.value = sanitized;
+  }
+  price.value = sanitized;
+}
 
 function openFilePicker() {
   fileInput.value?.click();
@@ -163,14 +192,14 @@ async function handleAddItem() {
       uploadedImageUrl = uploaded;
     }
 
-    const parsedPrice = price.value ? Number(price.value) : 0;
+    const tomansPrice = parsedPriceTomans.value;
 
     if (props.editItem) {
       const updated = await updateItem(props.editItem.item.id, {
         title: title.value.trim(),
         link: link.value.trim(),
         note: note.value.trim(),
-        price: parsedPrice,
+        price: tomansPrice,
         image: uploadedImageUrl,
         visibility: visibility.value,
       });
@@ -197,7 +226,7 @@ async function handleAddItem() {
       title: title.value.trim(),
       link: link.value.trim() || undefined,
       note: note.value.trim() || undefined,
-      price: price.value ? parsedPrice : undefined,
+      price: tomansPrice > 0 ? tomansPrice : undefined,
       image: uploadedImageUrl,
       visibility: visibility.value,
     });
@@ -248,16 +277,8 @@ onBeforeUnmount(() => {
     >
       <!-- Modal Header -->
       <header
-        class="flex shrink-0 items-center justify-between border-b border-box-300 px-5 py-4"
+        class="flex shrink-0 items-center justify-end border-b border-box-300 px-5 py-4"
       >
-        <button
-          type="button"
-          aria-label="گزینه‌های بیشتر"
-          class="flex h-9 w-9 items-center justify-center rounded-full bg-box-secondary text-primary-700 transition active:scale-90"
-        >
-          <IconDotsHorizontal class="h-5 w-5" />
-        </button>
-
         <button
           type="button"
           @click="goBack"
@@ -293,7 +314,7 @@ onBeforeUnmount(() => {
           <!-- Target wishlist selector -->
           <div class="flex flex-col gap-2">
             <span class="text-xs font-medium text-primary-400">
-              {{ isEditMode ? 'در کدام ویش‌لیست باشد؟' : 'افزودن به کدام ویش‌لیست؟' }}
+              {{ isEditMode ? 'در کدام لیست باشد؟' : 'افزودن به کدام لیست؟' }}
             </span>
             <div class="grid grid-cols-2 gap-2">
               <button
@@ -327,6 +348,33 @@ onBeforeUnmount(() => {
                 </span>
                 <span class="text-[10px] text-emerald-600 dark:text-emerald-400">فقط کلوز فرند</span>
               </button>
+            </div>
+          </div>
+
+          <!-- Link -->
+          <div class="flex flex-col gap-2">
+            <label
+              for="item-link"
+              class="text-xs font-medium text-primary-700"
+            >
+              لینک
+            </label>
+
+            <div
+              class="flex h-12 items-center gap-2 rounded-xl border border-box-300 bg-box-primary px-3 focus-within:border-primary-400"
+            >
+              <IconLink
+                class="h-5 w-5 shrink-0 text-primary-400"
+              />
+
+              <input
+                id="item-link"
+                v-model="link"
+                type="url"
+                dir="ltr"
+                placeholder="https://..."
+                class="h-full min-w-0 flex-1 bg-transparent text-left text-sm text-primary-500 outline-none placeholder:text-primary-350"
+              />
             </div>
           </div>
 
@@ -411,33 +459,6 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <!-- Link -->
-          <div class="flex flex-col gap-2">
-            <label
-              for="item-link"
-              class="text-xs font-medium text-primary-700"
-            >
-              لینک
-            </label>
-
-            <div
-              class="flex h-12 items-center gap-2 rounded-xl border border-box-300 bg-box-primary px-3 focus-within:border-primary-400"
-            >
-              <IconLink
-                class="h-5 w-5 shrink-0 text-primary-400"
-              />
-
-              <input
-                id="item-link"
-                v-model="link"
-                type="url"
-                dir="ltr"
-                placeholder="https://..."
-                class="h-full min-w-0 flex-1 bg-transparent text-left text-sm text-primary-500 outline-none placeholder:text-primary-350"
-              />
-            </div>
-          </div>
-
           <!-- Note -->
           <div class="flex flex-col gap-2">
             <label
@@ -463,22 +484,30 @@ onBeforeUnmount(() => {
               for="item-price"
               class="text-xs font-medium text-primary-700"
             >
-              قیمت
+              قیمت تقریبی
             </label>
 
             <div
-              class="flex h-12 w-32 items-center rounded-xl border border-box-300 bg-box-primary px-3 focus-within:border-primary-400"
+              class="flex h-12 w-full items-center rounded-xl border border-box-300 bg-box-primary px-4 focus-within:border-primary-400"
             >
               <input
                 id="item-price"
-                v-model="price"
-                type="number"
-                min="0"
-                inputmode="numeric"
-                placeholder="۴۵۰۰۰"
-                class="w-full min-w-0 bg-transparent text-sm text-primary-500 outline-none placeholder:text-primary-350"
+                :value="price"
+                type="text"
+                inputmode="decimal"
+                dir="ltr"
+                autocomplete="off"
+                class="w-full min-w-0 bg-transparent text-right text-sm text-primary-500 outline-none placeholder:text-primary-350"
+                @input="handlePriceInput"
               />
             </div>
+
+            <p
+              v-if="priceInWords"
+              class="text-xs font-medium text-accent-500"
+            >
+              {{ priceInWords }}
+            </p>
           </div>
 
           <!-- Submit -->
