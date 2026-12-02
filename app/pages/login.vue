@@ -128,9 +128,8 @@ async function handleOtpLogin() {
     <div
       class="flex w-full max-w-sm sm:max-w-md flex-col gap-6 rounded-3xl border border-box-300 bg-box-primary p-6 sm:p-8 shadow-xl transition-colors duration-300"
     >
-      <div class="flex flex-col items-center gap-1 text-center">
+      <div class="flex flex-col items-center text-center">
         <BrandLogo variant="stacked" />
-        <p class="text-sm text-primary-350">خوش آمدید! لطفاً وارد شوید</p>
       </div>
 
       <!-- Login Mode Switcher -->
@@ -161,17 +160,9 @@ async function handleOtpLogin() {
         @submit.prevent="handlePasswordLogin"
       >
         <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between">
-            <label for="identifier" class="text-sm font-medium text-primary-400">
-              {{ identifierInfo.label }}
-            </label>
-            <span
-              v-if="identifierInfo.mode === 'phone'"
-              class="text-[11px] text-primary-350"
-            >
-              حداکثر ۱۱ رقم
-            </span>
-          </div>
+          <label for="identifier" class="text-sm font-medium text-primary-400">
+            {{ identifierInfo.label }}
+          </label>
           <input
             id="identifier"
             :value="identifier"
@@ -184,7 +175,6 @@ async function handleOtpLogin() {
             autocorrect="off"
             spellcheck="false"
             autocomplete="username"
-            placeholder="نام کاربری یا 09123456789"
             required
             class="w-full rounded-xl border bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:ring-1"
             :class="[
@@ -209,7 +199,6 @@ async function handleOtpLogin() {
             v-model="password"
             name="password"
             autocomplete="current-password"
-            placeholder="گذرواژه خود را وارد کنید"
             required
           />
         </div>
@@ -253,7 +242,6 @@ async function handleOtpLogin() {
             dir="ltr"
             maxlength="11"
             autocomplete="tel"
-            placeholder="09123456789"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
             @input="handleOtpPhoneInput"

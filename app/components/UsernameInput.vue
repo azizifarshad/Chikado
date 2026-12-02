@@ -14,7 +14,7 @@ const props = withDefaults(
   {
     id: 'username',
     name: 'username',
-    placeholder: 'ali.reza_98',
+    placeholder: '',
     required: false,
     forceValidate: false,
   }
@@ -72,9 +72,6 @@ function handleInput(event: Event) {
 
     <p v-if="validationError" class="text-[11px] leading-4 text-red-500">
       {{ validationError }}
-    </p>
-    <p v-else class="text-[11px] leading-4 text-primary-350">
-      فقط حروف انگلیسی، اعداد، نقطه (.) و آندرلاین (_) — بین ۳ تا ۳۰ کاراکتر (شروع با عدد یا نقطه مجاز نیست)
     </p>
   </div>
 </template>

@@ -35,29 +35,31 @@ async function handleLogout() {
 
           <!-- Desktop Navigation -->
           <nav class="hidden items-center gap-1 sm:gap-2 md:flex">
-            <NuxtLink
-              to="/"
-              class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
-              active-class="!bg-box-secondary !text-accent-500 !font-semibold"
-            >
-              خانه
-            </NuxtLink>
+            <template v-if="auth.isAuthenticated.value">
+              <NuxtLink
+                to="/"
+                class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
+                active-class="!bg-box-secondary !text-accent-500 !font-semibold"
+              >
+                خانه
+              </NuxtLink>
 
-            <NuxtLink
-              to="/contacts"
-              class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
-              active-class="!bg-box-secondary !text-accent-500 !font-semibold"
-            >
-              مخاطبین
-            </NuxtLink>
+              <NuxtLink
+                to="/contacts"
+                class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
+                active-class="!bg-box-secondary !text-accent-500 !font-semibold"
+              >
+                مخاطبین
+              </NuxtLink>
 
-            <NuxtLink
-              to="/calendar"
-              class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
-              active-class="!bg-box-secondary !text-accent-500 !font-semibold"
-            >
-              تقویم
-            </NuxtLink>
+              <NuxtLink
+                to="/calendar"
+                class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
+                active-class="!bg-box-secondary !text-accent-500 !font-semibold"
+              >
+                تقویم
+              </NuxtLink>
+            </template>
 
             <NuxtLink
               to="/about"
@@ -72,6 +74,7 @@ async function handleLogout() {
         <div class="flex items-center gap-3">
           <!-- Notification Bell -->
           <NuxtLink
+            v-if="auth.isAuthenticated.value"
             to="/notifications"
             class="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-box-300 bg-box-secondary text-primary-500 transition-all duration-300 hover:scale-105 active:scale-95 hover:text-primary-700"
             title="اعلان‌ها"

@@ -1,16 +1,22 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
+import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
 
 const phoneNumber = ref('');
 const code = ref('');
 const newPassword = ref('');
 const step = ref<'send' | 'reset'>('send');
 const isLoading = ref(false);
+const resetSubmitted = ref(false);
 const message = ref('');
 const errorMessage = ref('');
 
 const notify = useNotify();
 const auth = useAuth();
+
+watch([phoneNumber, code, newPassword], () => {
+  if (errorMessage.value) errorMessage.value = '';
+});
 
 async function handleSendCode() {
   if (!phoneNumber.value || isLoading.value) return;
@@ -23,6 +29,7 @@ async function handleSendCode() {
     await auth.sendOtp(phoneNumber.value, 2);
     message.value = 'کد بازیابی به شماره موبایل شما ارسال شد';
     notify.success(message.value);
+    resetSubmitted.value = false;
     step.value = 'reset';
   } catch (err: unknown) {
     const fetchErr = err as { data?: { message?: string } };
@@ -34,7 +41,19 @@ async function handleSendCode() {
 }
 
 async function handleResetPassword() {
-  if (!phoneNumber.value || !code.value || !newPassword.value || isLoading.value) return;
+  resetSubmitted.value = true;
+  if (isLoading.value) return;
+
+  if (!phoneNumber.value || !code.value || !newPassword.value) {
+    errorMessage.value = 'لطفاً کد تایید و گذرواژه جدید را وارد کنید.';
+    return;
+  }
+
+  const passwordErr = validatePassword(newPassword.value);
+  if (passwordErr) {
+    errorMessage.value = passwordErr;
+    return;
+  }
 
   isLoading.value = true;
   message.value = '';
@@ -87,7 +106,6 @@ async function handleResetPassword() {
             type="tel"
             dir="ltr"
             autocomplete="tel"
-            placeholder="09123456789"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
@@ -138,7 +156,8 @@ async function handleResetPassword() {
             v-model="newPassword"
             name="newPassword"
             autocomplete="new-password"
-            placeholder="حداقل ۶ کاراکتر"
+            :min-length="MIN_PASSWORD_LENGTH"
+            :force-validate="resetSubmitted"
             required
           />
         </div>

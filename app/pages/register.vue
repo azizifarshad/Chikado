@@ -1,6 +1,7 @@
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { UserGender } from '~~/shared/types';
+import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
 import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
 
 const name = ref('');
@@ -18,6 +19,13 @@ const submitAttempted = ref(false);
 
 const notify = useNotify();
 const auth = useAuth();
+
+watch(
+  [name, username, phoneNumber, birthDate, gender, password, confirmPassword],
+  () => {
+    if (errorMessage.value) errorMessage.value = '';
+  }
+);
 
 async function handleSubmit() {
   submitAttempted.value = true;
@@ -38,6 +46,12 @@ async function handleSubmit() {
   const usernameErr = validateInstagramUsername(username.value);
   if (usernameErr) {
     errorMessage.value = usernameErr;
+    return;
+  }
+
+  const passwordErr = validatePassword(password.value);
+  if (passwordErr) {
+    errorMessage.value = passwordErr;
     return;
   }
 
@@ -130,7 +144,6 @@ async function handleVerifyOtp() {
             name="name"
             type="text"
             autocomplete="name"
-            placeholder="مثلاً: سارا محمدی"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
@@ -159,7 +172,6 @@ async function handleVerifyOtp() {
             type="tel"
             dir="ltr"
             autocomplete="tel"
-            placeholder="09123456789"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
           />
@@ -192,7 +204,8 @@ async function handleVerifyOtp() {
             v-model="password"
             name="password"
             autocomplete="new-password"
-            placeholder="حداقل ۶ کاراکتر"
+            :min-length="MIN_PASSWORD_LENGTH"
+            :force-validate="submitAttempted"
             required
           />
         </div>
@@ -206,7 +219,6 @@ async function handleVerifyOtp() {
             v-model="confirmPassword"
             name="confirmPassword"
             autocomplete="new-password"
-            placeholder="تایید گذرواژه خود را وارد کنید"
             required
           />
         </div>
