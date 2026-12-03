@@ -1,7 +1,5 @@
 <script lang="ts" setup>
 import IconChevronRight from '~icons/mdi/chevron-right';
-import IconHeart from '~icons/mdi/heart';
-import IconHeartOutline from '~icons/mdi/heart-outline';
 import IconArrow from '~icons/mdi/arrow-top-right';
 import IconShare from '~icons/mdi/export-variant';
 import IconPencil from '~icons/mdi/pencil-outline';
@@ -13,7 +11,7 @@ import type { WishlistEntry, WishlistVisibility } from '~~/shared/types';
 
 const props = defineProps<{
   item: WishlistEntry;
-  /** true = کادوی خودم (بدون رزرو و علاقه‌مندی) */
+  /** true = کادوی خودم (بدون رزرو) */
   isOwner: boolean;
   visibility?: WishlistVisibility;
   wishlistTitle?: string;
@@ -22,7 +20,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'back'): void;
   (e: 'toggle-reserve'): void;
-  (e: 'toggle-favorite'): void;
   (e: 'edit'): void;
   (e: 'delete'): void;
   (e: 'move', target: WishlistVisibility): void;
@@ -102,22 +99,6 @@ const topBtn =
             :alt="item.title"
             class="h-full w-full object-cover"
           />
-
-          <button
-            v-if="!isOwner"
-            type="button"
-            class="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-black shadow transition active:scale-90 hover:bg-white"
-            :aria-label="
-              item.isFavorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'
-            "
-            :aria-pressed="!!item.isFavorite"
-            @click="emit('toggle-favorite')"
-          >
-            <component
-              :is="item.isFavorite ? IconHeart : IconHeartOutline"
-              class="h-5 w-5 text-red-500"
-            />
-          </button>
 
           <span
             v-if="item.isReserved || item.reservedBy?.length"

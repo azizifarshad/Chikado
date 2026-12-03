@@ -4,7 +4,7 @@ import type { WishlistEntry, WishlistItemDetailResponse } from '~~/shared/types'
 const route = useRoute();
 const auth = useAuth();
 const { currentUserId } = useUsers();
-const { setReserve, setFavorite } = useWishlist();
+const { setReserve } = useWishlist();
 
 const id = route.params.id as string;
 const itemId = String(route.params.itemId);
@@ -48,17 +48,6 @@ async function onToggleReserve() {
     it.reservedByMe = prev.me;
   }
 }
-
-async function onToggleFavorite() {
-  const it = item.value;
-  const next = !it.isFavorite;
-  it.isFavorite = next;
-
-  const success = await setFavorite(id, it.id, next);
-  if (!success) {
-    it.isFavorite = !next;
-  }
-}
 </script>
 
 <template>
@@ -67,6 +56,5 @@ async function onToggleFavorite() {
     :item="item"
     @back="goBack"
     @toggle-reserve="onToggleReserve"
-    @toggle-favorite="onToggleFavorite"
   />
 </template>
