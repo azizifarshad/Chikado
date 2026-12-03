@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 import type { UserGender } from '~~/shared/types';
+import { OTP_RESEND_COOLDOWN_SECONDS, useOtpCooldown } from '~/composables/useOtpCooldown';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
 import { normalizeUsername, toEnglishDigits, validateInstagramUsername } from '~/utils/username';
 
@@ -23,11 +24,17 @@ const confirmPassword = ref('');
 const otpCode = ref('');
 const step = ref<'register' | 'verify-otp'>('register');
 const isLoading = ref(false);
+const resendingOtp = ref(false);
 const errorMessage = ref('');
 const submitAttempted = ref(false);
 
 const notify = useNotify();
 const auth = useAuth();
+const {
+  remainingSeconds: otpCooldownSeconds,
+  start: startOtpCooldown,
+  reset: resetOtpCooldown,
+} = useOtpCooldown(OTP_RESEND_COOLDOWN_SECONDS);
 
 watch(
   [name, username, phoneNumber, birthDate, gender, password, confirmPassword],
@@ -85,7 +92,9 @@ async function handleSubmit() {
 
     if (res.success) {
       notify.success('کد تایید به شماره موبایل شما ارسال شد');
+      otpCode.value = '';
       step.value = 'verify-otp';
+      startOtpCooldown();
     }
   } catch (err: unknown) {
     const fetchErr = err as { data?: { message?: string } };
@@ -120,6 +129,33 @@ async function handleVerifyOtp() {
   } finally {
     isLoading.value = false;
   }
+}
+
+async function handleResendOtp() {
+  if (!phoneNumber.value || resendingOtp.value || otpCooldownSeconds.value > 0) return;
+
+  resendingOtp.value = true;
+  errorMessage.value = '';
+
+  try {
+    await auth.sendOtp(phoneNumber.value, 0);
+    otpCode.value = '';
+    startOtpCooldown();
+    notify.success('کد تایید جدید ارسال شد');
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { message?: string } };
+    errorMessage.value = fetchErr?.data?.message || 'خطا در ارسال مجدد کد تایید';
+    notify.error('ارسال مجدد کد ناموفق بود');
+  } finally {
+    resendingOtp.value = false;
+  }
+}
+
+function handleEditPhone() {
+  step.value = 'register';
+  otpCode.value = '';
+  errorMessage.value = '';
+  resetOtpCooldown();
 }
 </script>
 
@@ -264,39 +300,17 @@ async function handleVerifyOtp() {
         novalidate
         @submit.prevent="handleVerifyOtp"
       >
-        <p class="text-xs text-center text-primary-400">
-          کد ۶ رقمی ارسال‌شده به شماره {{ phoneNumber }} را وارد کنید
-        </p>
-
-        <div class="flex flex-col gap-1.5">
-          <label for="otpCode" class="text-sm font-medium text-primary-400">
-            کد تایید
-          </label>
-          <input
-            id="otpCode"
-            v-model="otpCode"
-            name="otpCode"
-            type="text"
-            inputmode="numeric"
-            dir="ltr"
-            maxlength="6"
-            placeholder="123456"
-            required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-center text-base tracking-widest text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
-          />
-        </div>
-
-        <p v-if="errorMessage" class="text-xs text-red-500 text-center">
-          {{ errorMessage }}
-        </p>
-
-        <button
-          type="submit"
-          :disabled="isLoading"
-          class="w-full cursor-pointer rounded-full bg-accent-500 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
-        >
-          {{ isLoading ? 'در حال بررسی...' : 'تایید و ورود' }}
-        </button>
+        <OtpVerifySection
+          v-model="otpCode"
+          :phone-number="phoneNumber"
+          :cooldown-seconds="otpCooldownSeconds"
+          :loading="isLoading"
+          :resending="resendingOtp"
+          :error-message="errorMessage"
+          subtitle="کد ۶ رقمی ارسال‌شده به شماره زیر را وارد کنید"
+          @confirm-edit-phone="handleEditPhone"
+          @resend="handleResendOtp"
+        />
       </form>
 
       <div class="flex items-center gap-3">

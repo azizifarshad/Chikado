@@ -53,7 +53,22 @@ public sealed class AuthService(
 
         if (usernameOwner is not null && usernameOwner.Id != existingByPhone?.Id)
         {
-            return new AuthOperationResult(false, 409, "این نام کاربری قبلاً انتخاب شده است.");
+            if (usernameOwner.IsPhoneVerified)
+            {
+                return new AuthOperationResult(false, 409, "این نام کاربری قبلاً انتخاب شده است.");
+            }
+
+            if (existingByPhone is null)
+            {
+                // Allow the user to replace the phone on an unverified registration draft.
+                existingByPhone = usernameOwner;
+                existingByPhone.PhoneNumber = normalizedPhone;
+            }
+            else
+            {
+                dbContext.Users.Remove(usernameOwner);
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
         }
 
         User targetUser;

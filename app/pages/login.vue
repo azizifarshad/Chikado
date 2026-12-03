@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
+import { OTP_RESEND_COOLDOWN_SECONDS, useOtpCooldown } from '~/composables/useOtpCooldown';
 import { analyzeLoginIdentifier, toEnglishDigits } from '~/utils/username';
 
 const mode = ref<'password' | 'otp'>('password');
@@ -9,11 +10,18 @@ const phoneNumber = ref('');
 const otpCode = ref('');
 const otpSent = ref(false);
 const isLoading = ref(false);
+const resendingOtp = ref(false);
 const errorMessage = ref('');
 const identifierSubmitted = ref(false);
+const otpPhoneInput = ref<HTMLInputElement | null>(null);
 
 const notify = useNotify();
 const auth = useAuth();
+const {
+  remainingSeconds: otpCooldownSeconds,
+  start: startOtpCooldown,
+  reset: resetOtpCooldown,
+} = useOtpCooldown(OTP_RESEND_COOLDOWN_SECONDS);
 
 onMounted(async () => {
   if (!auth.isAuthenticated.value && auth.hasSessionHint()) {
@@ -84,7 +92,9 @@ async function handleSendOtp() {
 
   try {
     await auth.sendOtp(phoneNumber.value, 1);
+    otpCode.value = '';
     otpSent.value = true;
+    startOtpCooldown();
     notify.success('کد یک‌بارمصرف ارسال شد');
   } catch (err: unknown) {
     const fetchErr = err as {
@@ -109,6 +119,35 @@ async function handleSendOtp() {
   } finally {
     isLoading.value = false;
   }
+}
+
+async function handleResendOtp() {
+  if (!phoneNumber.value || resendingOtp.value || otpCooldownSeconds.value > 0) return;
+
+  resendingOtp.value = true;
+  errorMessage.value = '';
+
+  try {
+    await auth.sendOtp(phoneNumber.value, 1);
+    otpCode.value = '';
+    startOtpCooldown();
+    notify.success('کد یک‌بارمصرف جدید ارسال شد');
+  } catch (err: unknown) {
+    const fetchErr = err as { data?: { message?: string } };
+    errorMessage.value = fetchErr?.data?.message || 'خطا در ارسال مجدد کد یک‌بارمصرف';
+    notify.error('ارسال مجدد کد ناموفق بود');
+  } finally {
+    resendingOtp.value = false;
+  }
+}
+
+async function handleEditOtpPhone() {
+  otpSent.value = false;
+  otpCode.value = '';
+  errorMessage.value = '';
+  resetOtpCooldown();
+  await nextTick();
+  otpPhoneInput.value?.focus();
 }
 
 async function handleOtpLogin() {
@@ -245,54 +284,52 @@ async function handleOtpLogin() {
         novalidate
         @submit.prevent="otpSent ? handleOtpLogin() : handleSendOtp()"
       >
-        <div class="flex flex-col gap-1.5">
-          <label for="phoneNumber" class="text-sm font-medium text-primary-400">
-            شماره موبایل
-          </label>
-          <input
-            id="phoneNumber"
-            :value="phoneNumber"
-            name="phoneNumber"
-            type="tel"
-            inputmode="numeric"
-            dir="ltr"
-            maxlength="11"
-            autocomplete="tel"
-            required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
-            @input="handleOtpPhoneInput"
-          />
-        </div>
+        <template v-if="!otpSent">
+          <div class="flex flex-col gap-1.5">
+            <label for="phoneNumber" class="text-sm font-medium text-primary-400">
+              شماره موبایل
+            </label>
+            <input
+              id="phoneNumber"
+              ref="otpPhoneInput"
+              :value="phoneNumber"
+              name="phoneNumber"
+              type="tel"
+              inputmode="numeric"
+              dir="ltr"
+              maxlength="11"
+              autocomplete="tel"
+              required
+              class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+              @input="handleOtpPhoneInput"
+            />
+          </div>
 
-        <div v-if="otpSent" class="flex flex-col gap-1.5">
-          <label for="otpCode" class="text-sm font-medium text-primary-400">
-            کد یک‌بارمصرف
-          </label>
-          <input
-            id="otpCode"
-            v-model="otpCode"
-            name="otpCode"
-            type="text"
-            inputmode="numeric"
-            dir="ltr"
-            maxlength="6"
-            placeholder="123456"
-            required
-            class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-center text-base tracking-widest text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
-          />
-        </div>
+          <p v-if="errorMessage" class="text-xs text-red-500 text-center">
+            {{ errorMessage }}
+          </p>
 
-        <p v-if="errorMessage" class="text-xs text-red-500 text-center">
-          {{ errorMessage }}
-        </p>
+          <button
+            type="submit"
+            :disabled="isLoading"
+            class="w-full cursor-pointer rounded-full bg-accent-500 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
+          >
+            {{ isLoading ? 'در حال ارسال...' : 'ارسال کد یک‌بارمصرف' }}
+          </button>
+        </template>
 
-        <button
-          type="submit"
-          :disabled="isLoading"
-          class="w-full cursor-pointer rounded-full bg-accent-500 py-3 text-sm font-semibold text-white transition-all duration-200 hover:bg-accent-600 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 shadow-sm"
-        >
-          {{ otpSent ? (isLoading ? 'در حال بررسی...' : 'تایید و ورود') : (isLoading ? 'در حال ارسال...' : 'ارسال کد یک‌بارمصرف') }}
-        </button>
+        <OtpVerifySection
+          v-else
+          v-model="otpCode"
+          :phone-number="phoneNumber"
+          :cooldown-seconds="otpCooldownSeconds"
+          :loading="isLoading"
+          :resending="resendingOtp"
+          :error-message="errorMessage"
+          code-label="کد یک‌بارمصرف"
+          @confirm-edit-phone="handleEditOtpPhone"
+          @resend="handleResendOtp"
+        />
       </form>
 
       <div class="flex items-center gap-3">
