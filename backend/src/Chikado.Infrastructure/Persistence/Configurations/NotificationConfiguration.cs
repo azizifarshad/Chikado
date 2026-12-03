@@ -15,6 +15,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(n => n.Title).HasMaxLength(200).IsRequired();
         builder.Property(n => n.Message).HasMaxLength(1000).IsRequired();
         builder.Property(n => n.TargetUrl).HasMaxLength(500);
+        builder.Property(n => n.ReminderGroupKey).HasMaxLength(160);
 
         builder.HasOne(n => n.RecipientUser)
             .WithMany(u => u.Notifications)

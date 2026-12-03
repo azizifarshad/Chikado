@@ -18,4 +18,6 @@ public sealed record NotificationDto(
     DateTimeOffset CreatedAt,
     bool IsRead,
     NotificationUserDto? User,
-    string? TargetUrl);
+    string? TargetUrl,
+    string? ReminderGroupKey = null,
+    bool IsReminderMuted = false);

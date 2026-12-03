@@ -78,6 +78,41 @@ export function useNotifications() {
     }
   }
 
+  async function muteReminder(id: string): Promise<boolean> {
+    const target = notifications.value.find((n) => n.id === id);
+    if (!target) return false;
+
+    const groupKey = target.reminderGroupKey;
+    const prevStates = notifications.value.map((n) => ({
+      id: n.id,
+      isRead: n.isRead,
+      isReminderMuted: n.isReminderMuted,
+    }));
+
+    notifications.value.forEach((n) => {
+      if (n.id === id || (groupKey && n.reminderGroupKey === groupKey)) {
+        n.isRead = true;
+        n.isReminderMuted = true;
+      }
+    });
+
+    try {
+      await apiFetch(`/api/v1/notifications/${id}/mute-reminder`, {
+        method: 'POST',
+      });
+      return true;
+    } catch {
+      notifications.value.forEach((n) => {
+        const prev = prevStates.find((p) => p.id === n.id);
+        if (prev) {
+          n.isRead = prev.isRead;
+          n.isReminderMuted = prev.isReminderMuted;
+        }
+      });
+      return false;
+    }
+  }
+
   async function markAllAsRead(): Promise<void> {
     notifications.value.forEach((n) => {
       n.isRead = true;
@@ -212,6 +247,7 @@ export function useNotifications() {
     pendingFollowRequestCount,
     fetchNotifications,
     markAsRead,
+    muteReminder,
     markAllAsRead,
     removeNotification,
     clearAll,

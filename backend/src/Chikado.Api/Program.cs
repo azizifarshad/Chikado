@@ -127,6 +127,7 @@ app.MapAuthEndpoints();
 app.MapProfileAndUsersEndpoints();
 app.MapWishlistEndpoints();
 app.MapCalendarContactsNotificationsEndpoints();
+app.MapPushEndpoints();
 app.MapRealtimeEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(postgresConnection))
@@ -142,7 +143,7 @@ if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(post
     recurringJobs.AddOrUpdate<BirthdayReminderJob>(
         "daily-birthday-reminders",
         job => job.ExecuteAsync(null, CancellationToken.None),
-        Cron.Daily);
+        "*/5 * * * *");
     recurringJobs.AddOrUpdate<CalendarOccasionSyncJob>(
         "monthly-calendar-occasion-sync",
         job => job.ExecuteAsync(CancellationToken.None),

@@ -16,6 +16,8 @@ public sealed class ChikadoDbContext(DbContextOptions<ChikadoDbContext> options)
     public DbSet<Contact> Contacts => Set<Contact>();
     public DbSet<CalendarEvent> CalendarEvents => Set<CalendarEvent>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<SentReminder> SentReminders => Set<SentReminder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -52,6 +52,9 @@ services:
       Sms__MelipayamakPassword: ${Sms__MelipayamakPassword:-}
       Sms__MelipayamakFrom: ${Sms__MelipayamakFrom:-}
       Storage__LocalPath: ${Storage__LocalPath:-/app/uploads}
+      WebPush__PublicKey: ${WebPush__PublicKey:-}
+      WebPush__PrivateKey: ${WebPush__PrivateKey:-}
+      WebPush__Subject: ${WebPush__Subject:-mailto:support@chikado.fun}
     volumes:
       - uploads_data:/app/uploads
     healthcheck:

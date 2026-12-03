@@ -3,6 +3,7 @@ export default defineNuxtPlugin(() => {
   const realtime = useRealtime();
   const notifications = useNotifications();
   const contacts = useContacts();
+  const push = usePushNotifications();
 
   watch(
     () => auth.isAuthenticated.value,
@@ -10,6 +11,7 @@ export default defineNuxtPlugin(() => {
       if (loggedIn) {
         realtime.connect();
         void notifications.fetchNotifications(true);
+        void push.refreshPushState();
       } else {
         realtime.disconnect();
       }

@@ -1,4 +1,5 @@
 import type { FollowRelationStatus } from '~~/shared/types';
+import { playNotificationChime } from '~/utils/notificationSound';
 
 export interface RealtimeEventPayload {
   type: string;
@@ -90,15 +91,20 @@ export function useRealtime() {
     }
 
     if (payload.type === 'follow.requested') {
+      playNotificationChime();
       notify.info(
         payload.message ||
           `${payload.actorName || 'یک کاربر'} درخواست دنبال کردن برای شما ارسال کرد.`
       );
     } else if (payload.type === 'follow.accepted') {
+      playNotificationChime();
       notify.success(
         payload.message ||
           `${payload.actorName || 'کاربر'} درخواست دنبال کردن شما را پذیرفت.`
       );
+    } else if (payload.type === 'notifications.updated' && payload.message) {
+      playNotificationChime();
+      notify.info(payload.message);
     }
   }
 

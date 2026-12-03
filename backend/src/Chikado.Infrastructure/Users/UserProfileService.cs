@@ -1,4 +1,6 @@
 using Chikado.Application.Auth;
+using Chikado.Application.Notifications.Contracts;
+using Chikado.Application.Notifications.Interfaces;
 using Chikado.Application.Realtime;
 using Chikado.Application.Storage;
 using Chikado.Application.Users;
@@ -17,7 +19,8 @@ namespace Chikado.Infrastructure.Users;
 public sealed class UserProfileService(
     ChikadoDbContext dbContext,
     IFileStorageService fileStorageService,
-    IRealtimeNotifier realtimeNotifier) : IUserProfileService
+    IRealtimeNotifier realtimeNotifier,
+    IWebPushService webPushService) : IUserProfileService
 {
     private const string DefaultCover = "/images/cover-placeholder.jpg";
 
@@ -419,6 +422,15 @@ public sealed class UserProfileService(
                     IncomingFollowStatus: "pending",
                     Message: $"{requesterName} درخواست دنبال کردن شما را ارسال کرد."),
                 cancellationToken);
+
+            await webPushService.SendToUserAsync(
+                targetUserId,
+                new WebPushMessage(
+                    "درخواست دنبال کردن جدید 👥",
+                    $"{requesterName} درخواست دنبال کردن شما را ارسال کرد.",
+                    $"/users/{requesterId}",
+                    $"follow-req-{requesterId:N}"),
+                cancellationToken);
         }
         else if (!desiredState && outgoing is not null)
         {
@@ -650,6 +662,18 @@ public sealed class UserProfileService(
             userId,
             new RealtimeEvent("notifications.updated", ActorUserId: followerId),
             cancellationToken);
+
+        if (accept)
+        {
+            await webPushService.SendToUserAsync(
+                followerId,
+                new WebPushMessage(
+                    "درخواست شما تایید شد ✓",
+                    $"{myName} درخواست دنبال کردن شما را پذیرفت.",
+                    $"/users/{userId}",
+                    $"follow-acc-{userId:N}"),
+                cancellationToken);
+        }
 
         return (true, 200, result.Message, result);
     }

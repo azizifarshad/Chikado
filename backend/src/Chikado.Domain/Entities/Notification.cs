@@ -13,6 +13,8 @@ public sealed class Notification
     public Guid? ActorUserId { get; set; }
     public Guid? GiftItemId { get; set; }
     public string? TargetUrl { get; set; }
+    public string? ReminderGroupKey { get; set; }
+    public bool IsReminderMuted { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public User RecipientUser { get; set; } = null!;

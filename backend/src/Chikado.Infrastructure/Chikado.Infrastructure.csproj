@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Chikado.Application\Chikado.Application.csproj" />
+    <InternalsVisibleTo Include="Chikado.UnitTests" />
   </ItemGroup>
 
   <ItemGroup>

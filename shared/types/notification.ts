@@ -30,4 +30,6 @@ export interface NotificationItem {
   gift?: NotificationGift;
   eventDate?: string;
   targetUrl?: string;
+  reminderGroupKey?: string | null;
+  isReminderMuted?: boolean;
 }

@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<SmsOptions>(configuration.GetSection(SmsOptions.SectionName));
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+        services.Configure<WebPushOptions>(configuration.GetSection(WebPushOptions.SectionName));
 
         var redisConnection = configuration.GetConnectionString("Redis");
         services.AddSingleton<IConnectionMultiplexer>(_ =>
@@ -66,6 +67,11 @@ public static class DependencyInjection
         services.AddScoped<CalendarOccasionSyncJob>();
         services.AddScoped<IContactService, ContactService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddHttpClient<WebPushService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
+        services.AddScoped<IWebPushService, WebPushService>();
         services.AddScoped<BirthdayReminderJob>();
 
         var smsProvider = configuration.GetValue<string>($"{SmsOptions.SectionName}:Provider");

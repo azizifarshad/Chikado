@@ -133,13 +133,14 @@ public sealed class CalendarContactsNotificationsTests : IAsyncLifetime
         var addContactRes = await clientA.PostAsJsonAsync("/api/v1/contacts", new CreateContactRequest(_userBId));
         Assert.Equal(HttpStatusCode.Created, addContactRes.StatusCode);
 
-        // 5. BirthdayReminderJob creates notification idempotently on Friend B's birthday
+        // 5. BirthdayReminderJob creates 10/7/1-day reminder notifications idempotently in Tehran windows
         using (var scope = _factory.Services.CreateScope())
         {
             var job = scope.ServiceProvider.GetRequiredService<BirthdayReminderJob>();
-            var birthdayUtc = new DateTimeOffset(2026, 11, 26, 8, 0, 0, TimeSpan.Zero);
-            await job.ExecuteAsync(birthdayUtc);
-            await job.ExecuteAsync(birthdayUtc);
+            // Friend B's birthday is Nov 26; 10 days before (Nov 16) at 21:10 Tehran (17:40 UTC) ensures all window slots for that day are eligible
+            var tenDaysBeforeAfterWindowsUtc = new DateTimeOffset(2026, 11, 16, 17, 40, 0, TimeSpan.Zero);
+            await job.ExecuteAsync(tenDaysBeforeAfterWindowsUtc);
+            await job.ExecuteAsync(tenDaysBeforeAfterWindowsUtc);
         }
 
         var notifRes = await clientA.GetAsync("/api/v1/notifications");

@@ -1,7 +1,9 @@
 using Chikado.Application.Notifications.Contracts;
 using Chikado.Application.Notifications.Interfaces;
 using Chikado.Application.Users;
+using Chikado.Domain.Entities;
 using Chikado.Domain.Enums;
+using Chikado.Infrastructure.Jobs;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -69,7 +71,9 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
                 n.CreatedAt,
                 n.IsRead,
                 actorDto,
-                n.TargetUrl);
+                n.TargetUrl,
+                n.ReminderGroupKey,
+                n.IsReminderMuted);
         }).ToList();
     }
 
@@ -83,6 +87,54 @@ public sealed class NotificationService(ChikadoDbContext dbContext) : INotificat
         }
 
         item.IsRead = true;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return true;
+    }
+
+    public async Task<bool> MuteReminderAsync(Guid recipientUserId, Guid notificationId, CancellationToken cancellationToken = default)
+    {
+        var item = await dbContext.Notifications
+            .FirstOrDefaultAsync(n => n.Id == notificationId && n.RecipientUserId == recipientUserId, cancellationToken);
+        if (item is null)
+        {
+            return false;
+        }
+
+        item.IsRead = true;
+        item.IsReminderMuted = true;
+
+        if (!string.IsNullOrWhiteSpace(item.ReminderGroupKey))
+        {
+            var groupKey = item.ReminderGroupKey;
+            var siblings = await dbContext.Notifications
+                .Where(n => n.RecipientUserId == recipientUserId
+                    && n.ReminderGroupKey == groupKey
+                    && n.Id != item.Id
+                    && !n.IsReminderMuted)
+                .ToListAsync(cancellationToken);
+
+            foreach (var sibling in siblings)
+            {
+                sibling.IsReminderMuted = true;
+            }
+
+            var muteKey = BirthdayReminderJob.BuildMuteKey(groupKey);
+            var alreadyMuted = await dbContext.SentReminders
+                .AnyAsync(s => s.RecipientUserId == recipientUserId && s.DedupeKey == muteKey, cancellationToken);
+
+            if (!alreadyMuted)
+            {
+                var now = DateTimeOffset.UtcNow;
+                dbContext.SentReminders.Add(new SentReminder
+                {
+                    RecipientUserId = recipientUserId,
+                    DedupeKey = muteKey,
+                    ScheduledSlotUtc = now,
+                    SentAt = now
+                });
+            }
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
     }

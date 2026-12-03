@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chikado-static-v3';
+const CACHE_NAME = 'chikado-static-v4';
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/icon-192.png',
@@ -102,5 +102,65 @@ self.addEventListener('fetch', (event) => {
         return response;
       });
     })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'چیکادو',
+    body: 'یک اعلان جدید دارید.',
+    url: '/notifications',
+    tag: 'chikado-notification',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      if (parsed && typeof parsed === 'object') {
+        data = { ...data, ...parsed };
+      }
+    } catch {
+      const text = event.data.text();
+      if (text) data.body = text;
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: data.icon || '/icon-192.png',
+      badge: data.badge || '/icon-192.png',
+      tag: data.tag || 'chikado-notification',
+      dir: 'rtl',
+      lang: 'fa',
+      renotify: true,
+      silent: false,
+      vibrate: [200, 100, 200],
+      data: { url: data.url || '/notifications' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl =
+    (event.notification.data && event.notification.data.url) || '/notifications';
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if ('focus' in client) {
+            if ('navigate' in client) {
+              client.navigate(targetUrl).catch(() => {});
+            }
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(targetUrl);
+      })
   );
 });

@@ -207,6 +207,21 @@ public static class CalendarContactsNotificationsEndpoints
             return ok ? Results.Ok(new { success = true }) : Results.NotFound();
         });
 
+        notificationsGroup.MapPost("/{id:guid}/mute-reminder", async (
+            Guid id,
+            ClaimsPrincipal principal,
+            INotificationService notificationService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var ok = await notificationService.MuteReminderAsync(userId, id, ct);
+            return ok ? Results.Ok(new { success = true, isReminderMuted = true }) : Results.NotFound();
+        });
+
         notificationsGroup.MapPost("/mark-all-read", async (
             ClaimsPrincipal principal,
             INotificationService notificationService,
