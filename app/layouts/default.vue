@@ -1,10 +1,7 @@
 <script lang="ts" setup>
-import IconSun from '~icons/mdi/weather-sunny'
-import IconMoon from '~icons/mdi/weather-night'
 import IconBell from '~icons/mdi/bell-outline'
 import { useNotifications } from '~/composables/useNotifications'
 
-const { isDark, toggleTheme } = useTheme()
 const { unreadCount } = useNotifications()
 const auth = useAuth()
 
@@ -90,21 +87,7 @@ async function handleLogout() {
           </NuxtLink>
 
           <!-- Theme Toggle -->
-          <button
-            @click="toggleTheme"
-            class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-box-300 bg-box-secondary transition-all duration-300 hover:scale-105 active:scale-95"
-            :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
-          >
-            <IconSun
-              v-if="isDark"
-              class="h-5 w-5 text-yellow-300"
-            />
-
-            <IconMoon
-              v-else
-              class="h-5 w-5 text-black"
-            />
-          </button>
+          <ThemeToggle />
 
           <template v-if="auth.isAuthenticated.value">
             <span class="hidden sm:inline text-xs font-medium text-primary-500">

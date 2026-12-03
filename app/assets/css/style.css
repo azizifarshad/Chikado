@@ -190,18 +190,18 @@
   --theme-secondary-700: #ffe4e6;
   --theme-secondary-800: #fff1f2;
 
-  /* BACKGROUND — deep petrol teal surfaces matching #286970 */
-  --theme-background-primary: #071315;
-  --theme-background-secondary: #0b1d20;
+  /* BACKGROUND — deep velvety OLED black */
+  --theme-background-primary: #050506;
+  --theme-background-secondary: #09090b;
 
   /* BOX */
-  --theme-box-100: #0f2427;
-  --theme-box-200: #163337;
-  --theme-box-300: #224a4f;
+  --theme-box-100: #111114;
+  --theme-box-200: #18181c;
+  --theme-box-300: #27272d;
 
-  --theme-box-primary: #0f2427;
-  --theme-box-secondary: #163337;
-  --theme-box-tertiary: #224a4f;
+  --theme-box-primary: #111114;
+  --theme-box-secondary: #18181c;
+  --theme-box-tertiary: #27272d;
 
   --theme-box-gradient-start: #286970;
   --theme-box-gradient-end: #19454a;
