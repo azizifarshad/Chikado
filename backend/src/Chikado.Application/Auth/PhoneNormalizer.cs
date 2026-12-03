@@ -20,9 +20,14 @@ public static partial class PhoneNormalizer
             return null;
         }
 
-        var cleaned = input.Trim()
+        var cleaned = ConvertPersianAndArabicDigits(input.Trim())
             .Replace(" ", string.Empty)
-            .Replace("-", string.Empty);
+            .Replace("-", string.Empty)
+            .Replace("(", string.Empty)
+            .Replace(")", string.Empty)
+            .Replace("\u200c", string.Empty)
+            .Replace("\u200e", string.Empty)
+            .Replace("\u200f", string.Empty);
 
         if (cleaned.StartsWith("0098", StringComparison.Ordinal))
         {
@@ -42,6 +47,22 @@ public static partial class PhoneNormalizer
         }
 
         return IranE164Regex().IsMatch(cleaned) ? cleaned : null;
+    }
+
+    private static string ConvertPersianAndArabicDigits(string value)
+    {
+        Span<char> buffer = value.Length <= 64 ? stackalloc char[value.Length] : new char[value.Length];
+        for (var i = 0; i < value.Length; i++)
+        {
+            var ch = value[i];
+            buffer[i] = ch switch
+            {
+                >= '۰' and <= '۹' => (char)('0' + (ch - '۰')),
+                >= '٠' and <= '٩' => (char)('0' + (ch - '٠')),
+                _ => ch
+            };
+        }
+        return new string(buffer);
     }
 
     public static string NormalizeUsername(string input) => input.Trim().ToLowerInvariant();

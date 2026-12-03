@@ -1,8 +1,16 @@
-import type { Contact, FollowRelationStatus, ProfileUser } from '~~/shared/types';
+import type {
+  Contact,
+  FollowRelationStatus,
+  MatchPhoneEntryInput,
+  MatchedPhoneContact,
+  ProfileUser,
+} from '~~/shared/types';
 
 export function useContacts() {
   const contacts = useState<Contact[]>('contacts_list', () => []);
   const isLoaded = useState<boolean>('contacts_loaded', () => false);
+  const phoneBookContacts = useState<MatchedPhoneContact[]>('phone_book_contacts', () => []);
+  const phoneAccessGranted = useState<boolean>('phone_access_granted', () => false);
 
   async function fetchContacts(): Promise<Contact[]> {
     try {
@@ -28,11 +36,25 @@ export function useContacts() {
     }
   ) {
     const idx = contacts.value.findIndex((c) => c.userId === userId);
-    if (idx === -1) return;
-    contacts.value[idx] = {
-      ...contacts.value[idx]!,
-      ...patch,
-    };
+    if (idx !== -1) {
+      contacts.value[idx] = {
+        ...contacts.value[idx]!,
+        ...patch,
+      };
+    }
+
+    for (let i = 0; i < phoneBookContacts.value.length; i++) {
+      const entry = phoneBookContacts.value[i];
+      if (entry?.registeredUser?.userId === userId) {
+        phoneBookContacts.value[i] = {
+          ...entry,
+          registeredUser: {
+            ...entry.registeredUser,
+            ...patch,
+          },
+        };
+      }
+    }
   }
 
   async function addContact(u: ProfileUser): Promise<Contact | null> {
@@ -79,14 +101,26 @@ export function useContacts() {
     }
   }
 
+  async function matchPhoneContacts(entries: MatchPhoneEntryInput[]): Promise<MatchedPhoneContact[]> {
+    const matched = await apiFetch<MatchedPhoneContact[]>('/api/v1/contacts/match-phones', {
+      method: 'POST',
+      body: { entries },
+    });
+    phoneBookContacts.value = matched;
+    return matched;
+  }
+
   return {
     contacts,
     isLoaded,
+    phoneBookContacts,
+    phoneAccessGranted,
     fetchContacts,
     isContact,
     applyFollowUpdate,
     addContact,
     updateContact,
     removeContact,
+    matchPhoneContacts,
   };
 }

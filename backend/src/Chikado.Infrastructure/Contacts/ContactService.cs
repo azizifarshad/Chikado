@@ -1,3 +1,4 @@
+using Chikado.Application.Auth;
 using Chikado.Application.Contacts.Contracts;
 using Chikado.Application.Contacts.Interfaces;
 using Chikado.Application.Users;
@@ -146,6 +147,107 @@ public sealed class ContactService(ChikadoDbContext dbContext) : IContactService
         dbContext.Contacts.Remove(contact);
         await dbContext.SaveChangesAsync(cancellationToken);
         return true;
+    }
+
+    public async Task<IReadOnlyList<MatchedPhoneContactDto>> MatchPhonesAsync(
+        Guid ownerId,
+        IReadOnlyList<MatchPhoneEntry> entries,
+        CancellationToken cancellationToken = default)
+    {
+        if (entries.Count == 0)
+        {
+            return [];
+        }
+
+        var normalizedEntries = new List<(string ContactName, string RawPhone, string? NormalizedPhone)>();
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var entry in entries.Take(500))
+        {
+            var rawPhone = entry.PhoneNumber?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(rawPhone))
+            {
+                continue;
+            }
+
+            var normalized = PhoneNormalizer.NormalizeIranPhone(rawPhone);
+            var dedupeKey = normalized ?? rawPhone;
+            if (!seenKeys.Add(dedupeKey))
+            {
+                continue;
+            }
+
+            var contactName = string.IsNullOrWhiteSpace(entry.Name) ? rawPhone : entry.Name.Trim();
+            normalizedEntries.Add((contactName, rawPhone, normalized));
+        }
+
+        if (normalizedEntries.Count == 0)
+        {
+            return [];
+        }
+
+        var lookupPhones = normalizedEntries
+            .Where(e => e.NormalizedPhone is not null)
+            .Select(e => e.NormalizedPhone!)
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        var matchedUsers = lookupPhones.Count == 0
+            ? []
+            : await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.IsPhoneVerified && u.Id != ownerId && lookupPhones.Contains(u.PhoneNumber))
+                .Select(u => new
+                {
+                    u.Id,
+                    u.PhoneNumber,
+                    u.Name,
+                    u.Username,
+                    u.AvatarUrl,
+                    u.Gender
+                })
+                .ToListAsync(cancellationToken);
+
+        var matchedIds = matchedUsers.Select(u => u.Id).ToList();
+        var (outgoingMap, incomingMap) = await LoadFollowStatusesAsync(ownerId, matchedIds, cancellationToken);
+
+        var userByPhone = matchedUsers.ToDictionary(
+            u => u.PhoneNumber,
+            u =>
+            {
+                var hasOut = outgoingMap.TryGetValue(u.Id, out var outStatus);
+                var hasIn = incomingMap.TryGetValue(u.Id, out var inStatus);
+                var isFollowing = hasOut && outStatus == FollowStatus.Accepted;
+                var isMutual = isFollowing && hasIn && inStatus == FollowStatus.Accepted;
+
+                return new MatchedPhoneUserDto(
+                    u.Id,
+                    u.Name,
+                    u.Username,
+                    DefaultAvatars.Resolve(u.AvatarUrl, u.Gender),
+                    isFollowing,
+                    isMutual,
+                    hasOut ? FollowStatusMapper.ToApiString(outStatus) : "none",
+                    hasIn ? FollowStatusMapper.ToApiString(inStatus) : "none");
+            },
+            StringComparer.Ordinal);
+
+        return normalizedEntries
+            .Select(e =>
+            {
+                MatchedPhoneUserDto? matchedUser = e.NormalizedPhone is not null && userByPhone.TryGetValue(e.NormalizedPhone, out var found)
+                    ? found
+                    : null;
+
+                return new MatchedPhoneContactDto(
+                    e.ContactName,
+                    e.RawPhone,
+                    e.NormalizedPhone,
+                    matchedUser);
+            })
+            .OrderByDescending(x => x.RegisteredUser is not null)
+            .ThenBy(x => x.ContactName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     private async Task<(Dictionary<Guid, FollowStatus> Outgoing, Dictionary<Guid, FollowStatus> Incoming)> LoadFollowStatusesAsync(

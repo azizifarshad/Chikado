@@ -19,3 +19,26 @@ export interface CreateContactInput {
 export interface UpdateContactInput {
   name: string;
 }
+
+export interface MatchPhoneEntryInput {
+  name: string;
+  phoneNumber: string;
+}
+
+export interface MatchedPhoneUser {
+  userId: string;
+  name: string;
+  username: string;
+  avatar: string;
+  isFollowing?: boolean;
+  isMutualFollow?: boolean;
+  followStatus?: FollowRelationStatus;
+  incomingFollowStatus?: FollowRelationStatus;
+}
+
+export interface MatchedPhoneContact {
+  contactName: string;
+  phoneNumber: string;
+  normalizedPhone?: string | null;
+  registeredUser?: MatchedPhoneUser | null;
+}

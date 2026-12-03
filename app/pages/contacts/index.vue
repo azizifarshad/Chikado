@@ -7,7 +7,14 @@ import IconTrash from '~icons/mdi/trash-can-outline';
 import IconCheck from '~icons/mdi/check';
 import IconDots from '~icons/mdi/dots-horizontal';
 import ContactSheet from '~/components/contacts/ContactSheet.vue';
-import type { Contact, FollowRelationStatus, FollowUserItem, ProfileUser } from '~~/shared/types';
+import PhoneBookSection from '~/components/contacts/PhoneBookSection.vue';
+import type {
+  Contact,
+  FollowRelationStatus,
+  FollowUserItem,
+  MatchedPhoneUser,
+  ProfileUser,
+} from '~~/shared/types';
 
 const { contacts, isContact, addContact, updateContact, removeContact, fetchContacts, applyFollowUpdate } =
   useContacts();
@@ -263,6 +270,19 @@ async function handleAddAndFollow(u: ProfileUser) {
   } finally {
     busyUsers.value[u.id] = false;
   }
+}
+
+async function handleSaveMatchedPhoneContact(u: MatchedPhoneUser) {
+  await handleSaveFollowerAsContact({
+    id: u.userId,
+    name: u.name,
+    username: u.username,
+    avatar: u.avatar,
+    isFollowing: !!u.isFollowing,
+    followStatus: u.followStatus,
+    incomingFollowStatus: u.incomingFollowStatus,
+    isMutualFollow: u.isMutualFollow,
+  });
 }
 
 async function handleSaveFollowerAsContact(u: FollowUserItem) {
@@ -693,6 +713,17 @@ async function onDelete() {
           کاربری با این مشخصات پیدا نشد.
         </p>
       </section>
+
+      <!-- مخاطبین دفتر تلفن گوشی -->
+      <PhoneBookSection
+        :owner-id="currentUserId"
+        :search-query="query"
+        :busy-users="busyUsers"
+        :is-contact-saved="isContact"
+        @follow-click="handleFollowClick"
+        @respond-incoming="handleRespondIncoming"
+        @save-contact="handleSaveMatchedPhoneContact"
+      />
     </div>
 
     <ContactSheet

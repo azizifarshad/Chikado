@@ -161,6 +161,20 @@ public static class CalendarContactsNotificationsEndpoints
             return deleted ? Results.Ok(new { success = true }) : Results.NotFound();
         });
 
+        contactsGroup.MapPost("/match-phones", async (
+            [FromBody] MatchPhonesRequest request,
+            ClaimsPrincipal principal,
+            IContactService contactService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await contactService.MatchPhonesAsync(userId, request.Entries ?? [], ct));
+        });
+
         var notificationsGroup = endpoints.MapGroup("/api/v1/notifications")
             .WithTags("Notifications")
             .RequireAuthorization();

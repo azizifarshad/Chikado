@@ -15,4 +15,8 @@ public interface IContactService
         string name,
         CancellationToken cancellationToken = default);
     Task<bool> DeleteContactAsync(Guid ownerId, Guid contactId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<MatchedPhoneContactDto>> MatchPhonesAsync(
+        Guid ownerId,
+        IReadOnlyList<MatchPhoneEntry> entries,
+        CancellationToken cancellationToken = default);
 }
