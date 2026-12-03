@@ -182,25 +182,19 @@ public static class ProfileAndUsersEndpoints
             return user is null ? Results.NotFound() : Results.Ok(user);
         });
 
-        usersGroup.MapGet("/{id:guid}/followers", async (
+        usersGroup.MapGet("/{id:guid}/followers", (
             Guid id,
             ClaimsPrincipal principal,
             IUserProfileService profileService,
             CancellationToken ct) =>
-        {
-            Guid? requesterId = TryGetUserId(principal, out var reqId) ? reqId : null;
-            return Results.Ok(await profileService.GetFollowersAsync(id, requesterId, ct));
-        });
+            HandleOwnerFollowListAsync(id, principal, (reqId, token) => profileService.GetFollowersAsync(id, reqId, token), ct));
 
-        usersGroup.MapGet("/{id:guid}/following", async (
+        usersGroup.MapGet("/{id:guid}/following", (
             Guid id,
             ClaimsPrincipal principal,
             IUserProfileService profileService,
             CancellationToken ct) =>
-        {
-            Guid? requesterId = TryGetUserId(principal, out var reqId) ? reqId : null;
-            return Results.Ok(await profileService.GetFollowingAsync(id, requesterId, ct));
-        });
+            HandleOwnerFollowListAsync(id, principal, (reqId, token) => profileService.GetFollowingAsync(id, reqId, token), ct));
 
         usersGroup.MapPost("/{id:guid}/follow", async (
             Guid id,
@@ -277,5 +271,26 @@ public static class ProfileAndUsersEndpoints
 
         var url = await deleter(userId, ct);
         return url is null ? Results.NotFound() : Results.Ok(new { url });
+    }
+
+    private static async Task<IResult> HandleOwnerFollowListAsync(
+        Guid targetUserId,
+        ClaimsPrincipal principal,
+        Func<Guid, CancellationToken, Task<IReadOnlyList<FollowUserDto>>> loader,
+        CancellationToken ct)
+    {
+        if (!TryGetUserId(principal, out var requesterId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (requesterId != targetUserId)
+        {
+            return Results.Json(
+                new { success = false, message = "دوست شماست ؟! دوست شما دوست ما نخواهد بود." },
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        return Results.Ok(await loader(requesterId, ct));
     }
 }

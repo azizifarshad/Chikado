@@ -66,8 +66,13 @@ watch(
 
 const followModalOpen = ref(false);
 const followModalTab = ref<FollowListTab>('followers');
+const privateFollowPopupOpen = ref(false);
 
 function openFollowModal(tab: FollowListTab) {
+  if (!props.isOwner) {
+    privateFollowPopupOpen.value = true;
+    return;
+  }
   followModalTab.value = tab;
   followModalOpen.value = true;
 }
@@ -662,6 +667,7 @@ const iconBtn =
     </div>
 
     <FollowListModal
+      v-if="isOwner"
       :open="followModalOpen"
       :user-id="user.id"
       :is-owner="isOwner"
@@ -672,6 +678,36 @@ const iconBtn =
       @close="followModalOpen = false"
       @counts-updated="handleCountsUpdated"
     />
+
+    <ClientOnly>
+      <Teleport to="body">
+        <div
+          v-if="!isOwner && privateFollowPopupOpen"
+          class="fixed inset-0 z-[110] flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+          @click.self="privateFollowPopupOpen = false"
+        >
+          <div
+            dir="rtl"
+            role="dialog"
+            aria-modal="true"
+            class="w-full max-w-sm rounded-3xl border border-box-300 bg-box-primary p-6 text-center shadow-2xl"
+          >
+            <p class="text-base font-bold leading-7 text-primary-700">
+              دوست شماست ؟!
+              <br />
+              دوست شما دوست ما نخواهد بود.
+            </p>
+            <button
+              type="button"
+              class="mt-5 w-full rounded-full bg-accent-500 py-2.5 text-xs font-semibold text-white transition hover:bg-accent-600 active:scale-95"
+              @click="privateFollowPopupOpen = false"
+            >
+              باشه
+            </button>
+          </div>
+        </div>
+      </Teleport>
+    </ClientOnly>
 
     <CloseFriendsModal
       v-if="isOwner"

@@ -197,11 +197,17 @@ public sealed class UserProfileIntegrationTests : IAsyncLifetime
         var aAcceptsBJson = JsonDocument.Parse(await aAcceptsB.Content.ReadAsStringAsync()).RootElement;
         Assert.True(aAcceptsBJson.GetProperty("isMutualFollow").GetBoolean());
 
-        // Followers list on B contains A
-        var bFollowersRes = await clientA.GetAsync($"/api/v1/users/{_userBId}/followers");
+        // Owner B sees A in followers list, while A (even as a mutual follower) cannot inspect B's lists
+        var bFollowersRes = await clientB.GetAsync($"/api/v1/users/{_userBId}/followers");
         Assert.Equal(HttpStatusCode.OK, bFollowersRes.StatusCode);
         var bFollowersJson = JsonDocument.Parse(await bFollowersRes.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(1, bFollowersJson.GetArrayLength());
+
+        var aViewingBFollowers = await clientA.GetAsync($"/api/v1/users/{_userBId}/followers");
+        Assert.Equal(HttpStatusCode.Forbidden, aViewingBFollowers.StatusCode);
+
+        var aViewingBFollowing = await clientA.GetAsync($"/api/v1/users/{_userBId}/following");
+        Assert.Equal(HttpStatusCode.Forbidden, aViewingBFollowing.StatusCode);
 
         // Unfollow & cancel flow
         var aUnfollowsB = await clientA.PostAsJsonAsync($"/api/v1/users/{_userBId}/follow", new FollowRequest(false));
