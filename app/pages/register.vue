@@ -1,12 +1,21 @@
 <script lang="ts" setup>
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { UserGender } from '~~/shared/types';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
-import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
+import { normalizeUsername, toEnglishDigits, validateInstagramUsername } from '~/utils/username';
+
+const route = useRoute();
+
+function sanitizePhone(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return toEnglishDigits(value).replace(/\D+/g, '').slice(0, 11);
+}
+
+const isNotRegisteredRedirect = computed(() => route.query.reason === 'not_registered');
 
 const name = ref('');
 const username = ref('');
-const phoneNumber = ref('');
+const phoneNumber = ref(sanitizePhone(route.query.phone));
 const birthDate = ref('');
 const gender = ref<UserGender | ''>('');
 const password = ref('');
@@ -128,6 +137,16 @@ async function handleVerifyOtp() {
         </p>
       </div>
 
+      <div
+        v-if="step === 'register' && isNotRegisteredRedirect"
+        role="status"
+        class="rounded-2xl border border-accent-300/60 bg-accent-100/80 px-4 py-3 text-center text-xs font-medium leading-6 text-accent-700 dark:border-accent-400/40 dark:bg-accent-950/60"
+      >
+        حساب تاییدشده‌ای با این شماره یافت نشد.
+        <br />
+        اگر ثبت نام نکردید حالا ثبت نام کنید.
+      </div>
+
       <form
         v-if="step === 'register'"
         class="flex flex-col gap-4"
@@ -167,13 +186,16 @@ async function handleVerifyOtp() {
           </label>
           <input
             id="phoneNumber"
-            v-model="phoneNumber"
+            :value="phoneNumber"
             name="phoneNumber"
             type="tel"
+            inputmode="numeric"
             dir="ltr"
+            maxlength="11"
             autocomplete="tel"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            @input="phoneNumber = sanitizePhone(($event.target as HTMLInputElement).value); ($event.target as HTMLInputElement).value = phoneNumber"
           />
         </div>
 

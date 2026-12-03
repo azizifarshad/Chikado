@@ -87,7 +87,23 @@ async function handleSendOtp() {
     otpSent.value = true;
     notify.success('کد یک‌بارمصرف ارسال شد');
   } catch (err: unknown) {
-    const fetchErr = err as { data?: { message?: string } };
+    const fetchErr = err as {
+      statusCode?: number;
+      status?: number;
+      response?: { status?: number };
+      data?: { message?: string };
+    };
+    const status = fetchErr?.statusCode ?? fetchErr?.status ?? fetchErr?.response?.status;
+    if (status === 404) {
+      await navigateTo({
+        path: '/register',
+        query: {
+          phone: phoneNumber.value,
+          reason: 'not_registered',
+        },
+      });
+      return;
+    }
     errorMessage.value = fetchErr?.data?.message || 'خطا در ارسال کد یک‌بارمصرف';
     notify.error('ارسال کد ناموفق بود');
   } finally {
