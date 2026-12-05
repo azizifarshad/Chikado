@@ -19,7 +19,9 @@ public sealed record ReservedItemPreviewDto(
     string Alt,
     string Title,
     string Status,
-    string ReserverAvatar);
+    string ReserverAvatar,
+    Guid OwnerId = default,
+    string OwnerName = "");
 
 public sealed record FollowUserDto(
     Guid Id,

@@ -54,10 +54,11 @@ const { data: reserved, status, error, refresh } = await useApiFetch<ReservedIte
         v-else-if="reserved && reserved.length"
         class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-4"
       >
-        <div
+        <NuxtLink
           v-for="r in reserved"
           :key="r.id"
-          class="group flex flex-col rounded-3xl border border-box-300 bg-box-primary p-3 shadow-sm transition hover:shadow-md"
+          :to="r.ownerId ? `/users/${r.ownerId}/wishlist/${r.id}` : '/profile'"
+          class="group flex flex-col rounded-3xl border border-box-300 bg-box-primary p-3 shadow-sm transition hover:shadow-md active:scale-[0.98]"
         >
           <div class="relative aspect-square w-full overflow-hidden rounded-2xl bg-box-secondary">
             <img
@@ -68,19 +69,24 @@ const { data: reserved, status, error, refresh } = await useApiFetch<ReservedIte
             <img
               :src="r.reserverAvatar"
               alt=""
-              class="absolute -right-1 -top-1 h-8 w-8 rounded-full border-2 border-box-primary object-cover shadow"
+              class="absolute right-1.5 top-1.5 h-8 w-8 rounded-full border-2 border-box-primary object-cover shadow"
             />
           </div>
 
           <div class="mt-3 flex flex-1 flex-col justify-between">
-            <h2 class="truncate text-sm font-semibold text-primary-700">{{ r.title }}</h2>
+            <div>
+              <h2 class="truncate text-sm font-semibold text-primary-700 transition group-hover:text-accent-500">{{ r.title }}</h2>
+              <p v-if="r.ownerName" class="mt-0.5 truncate text-[11px] text-primary-400">
+                برای {{ r.ownerName }}
+              </p>
+            </div>
             <div class="mt-2 flex items-center justify-between">
               <span class="rounded-full bg-box-secondary px-2.5 py-0.5 text-[11px] font-medium text-accent-500">
                 {{ r.status }}
               </span>
             </div>
           </div>
-        </div>
+        </NuxtLink>
       </div>
 
       <div

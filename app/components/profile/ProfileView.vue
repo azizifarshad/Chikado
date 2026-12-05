@@ -646,22 +646,27 @@ const iconBtn =
           class="mt-3 flex gap-3 overflow-x-auto px-4 pb-2 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 md:grid-cols-4 [&::-webkit-scrollbar]:hidden"
           style="scrollbar-width: none"
         >
-          <div v-for="r in reserved" :key="r.id" class="w-28 flex-shrink-0 sm:w-auto">
-            <div class="relative h-28 w-28 sm:h-auto sm:w-auto sm:aspect-square">
-              <img :src="r.image" :alt="r.alt" class="h-full w-full rounded-2xl bg-box-secondary object-cover shadow-sm" />
+          <NuxtLink
+            v-for="r in reserved"
+            :key="r.id"
+            :to="r.ownerId ? `/users/${r.ownerId}/wishlist/${r.id}` : '/profile/reserved'"
+            class="group block w-28 flex-shrink-0 sm:w-auto transition active:scale-[0.98]"
+          >
+            <div class="relative h-28 w-28 sm:h-auto sm:w-auto sm:aspect-square overflow-hidden rounded-2xl bg-box-secondary shadow-sm">
+              <img :src="r.image" :alt="r.alt" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
               <img
                 :src="r.reserverAvatar"
                 alt=""
-                class="absolute -right-1.5 -top-1.5 h-7 w-7 rounded-full border-2 border-background-secondary object-cover"
+                class="absolute right-1.5 top-1.5 h-7 w-7 rounded-full border-2 border-background-secondary object-cover"
               />
             </div>
             <div class="mt-2 flex items-center justify-between gap-1">
-              <p class="truncate text-sm font-medium text-primary-500">{{ r.title }}</p>
+              <p class="truncate text-sm font-medium text-primary-500 transition group-hover:text-accent-500">{{ r.title }}</p>
               <span class="max-w-[55%] truncate rounded-full bg-box-secondary px-2 py-0.5 text-[10px] text-primary-400">
                 {{ r.status }}
               </span>
             </div>
-          </div>
+          </NuxtLink>
         </div>
       </section>
     </div>

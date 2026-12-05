@@ -44,6 +44,8 @@ public sealed class UserProfileService(
             .Select(r => new
             {
                 r.WishlistItem.Id,
+                r.WishlistItem.Wishlist.OwnerId,
+                OwnerName = r.WishlistItem.Wishlist.Owner.Name,
                 r.WishlistItem.ImageUrl,
                 r.WishlistItem.Title
             })
@@ -56,7 +58,9 @@ public sealed class UserProfileService(
                 r.Title,
                 r.Title,
                 "در حال رزرو",
-                myAvatar))
+                myAvatar,
+                r.OwnerId,
+                r.OwnerName))
             .ToList();
 
         return new MyProfileResponse(
