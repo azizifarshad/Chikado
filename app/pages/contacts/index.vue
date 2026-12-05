@@ -374,7 +374,7 @@ async function onDelete() {
         <input
           v-model="query"
           type="search"
-          placeholder="جستجوی نام یا آیدی کاربر"
+          placeholder="جستجوی نام مخاطب یا نام کاربری دقیق"
           class="w-full rounded-full border border-box-300 bg-box-primary py-3 pl-10 pr-11 text-sm text-primary-700 outline-none transition focus:border-accent-500 focus:ring-1 focus:ring-accent-500 shadow-sm"
         />
         <button
@@ -509,7 +509,7 @@ async function onDelete() {
         </ul>
 
         <p v-else-if="!query && !extraFollowing.length" class="mt-10 rounded-2xl bg-box-primary p-8 text-center text-sm text-primary-350 shadow-sm">
-          هنوز مخاطبی ندارید. نام یا آیدی دوستتان را جستجو کنید و اضافه‌اش کنید.
+          هنوز مخاطبی ندارید. نام کاربری دقیق دوستتان را جستجو کنید و اضافه‌اش کنید.
         </p>
         <p v-else-if="query" class="py-6 text-center text-xs text-primary-350">
           بین مخاطبین شما نبود.
@@ -710,7 +710,7 @@ async function onDelete() {
         </ul>
 
         <p v-else class="py-6 text-center text-xs text-primary-350">
-          کاربری با این مشخصات پیدا نشد.
+          کاربری با این نام کاربری پیدا نشد.
         </p>
       </section>
 

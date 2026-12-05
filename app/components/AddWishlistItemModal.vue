@@ -3,6 +3,7 @@ import { ref, computed, onBeforeUnmount, watch } from 'vue';
 import type { ProfileResponse, WishlistEntry, WishlistVisibility } from '~~/shared/types';
 import {
   formatPriceInPersianWords,
+  formatThousandGroupedDigits,
   formatThousandTomanInput,
   parsePriceFromThousandTomanInput,
 } from '~/utils/format';
@@ -104,27 +105,46 @@ const isFormValid = computed(() => {
 
 const parsedPriceTomans = computed(() => parsePriceFromThousandTomanInput(price.value));
 const priceInWords = computed(() => formatPriceInPersianWords(parsedPriceTomans.value));
+const priceInputEl = ref<HTMLInputElement | null>(null);
+
+function focusPriceInput() {
+  priceInputEl.value?.focus();
+}
 
 function handlePriceInput(event: Event) {
   const el = event.target as HTMLInputElement;
-  const english = toEnglishDigits(el.value).replace(/[٬,\s]/g, '');
-  let sanitized = '';
-  let hasDot = false;
-  for (const ch of english) {
-    if (ch >= '0' && ch <= '9') {
-      sanitized += ch;
-    } else if (ch === '.' && !hasDot) {
-      hasDot = true;
-      sanitized += ch;
+  const rawVal = el.value;
+  const prevVal = price.value;
+  const caretPos = el.selectionStart ?? rawVal.length;
+
+  const prevDigits = toEnglishDigits(prevVal).replace(/\D+/g, '');
+  let nextDigits = toEnglishDigits(rawVal).replace(/\D+/g, '').slice(0, 9);
+
+  let digitsBeforeCaret = toEnglishDigits(rawVal.slice(0, caretPos)).replace(/\D+/g, '').length;
+
+  if (rawVal.length < prevVal.length && nextDigits === prevDigits && digitsBeforeCaret > 0) {
+    nextDigits = nextDigits.slice(0, digitsBeforeCaret - 1) + nextDigits.slice(digitsBeforeCaret);
+    digitsBeforeCaret--;
+  }
+
+  const formatted = formatThousandGroupedDigits(nextDigits);
+  const leadingZerosRemoved = Math.max(0, nextDigits.length - nextDigits.replace(/^0+/, '').length);
+  const targetDigitsBeforeCaret = Math.max(0, digitsBeforeCaret - leadingZerosRemoved);
+
+  price.value = formatted;
+  if (el.value !== formatted) {
+    el.value = formatted;
+  }
+
+  let newCaret = 0;
+  let seenDigits = 0;
+  while (newCaret < formatted.length && seenDigits < targetDigitsBeforeCaret) {
+    if (formatted[newCaret]! >= '0' && formatted[newCaret]! <= '9') {
+      seenDigits++;
     }
+    newCaret++;
   }
-  const [intPart = '', decPart] = sanitized.split('.');
-  const limitedInt = intPart.slice(0, 9);
-  sanitized = decPart !== undefined ? `${limitedInt}.${decPart.slice(0, 3)}` : limitedInt;
-  if (el.value !== sanitized) {
-    el.value = sanitized;
-  }
-  price.value = sanitized;
+  el.setSelectionRange?.(newCaret, newCaret);
 }
 
 function openFilePicker() {
@@ -488,18 +508,29 @@ onBeforeUnmount(() => {
             </label>
 
             <div
-              class="flex h-12 w-full items-center rounded-xl border border-box-300 bg-box-primary px-4 focus-within:border-primary-400"
+              dir="ltr"
+              class="flex h-12 w-full cursor-text items-center rounded-xl border border-box-300 bg-box-primary px-4 focus-within:border-primary-400"
+              @click="focusPriceInput"
             >
+              <span class="mr-2 shrink-0 select-none text-xs text-primary-400">
+                تومان
+              </span>
               <input
                 id="item-price"
+                ref="priceInputEl"
                 :value="price"
                 type="text"
-                inputmode="decimal"
+                inputmode="numeric"
                 dir="ltr"
                 autocomplete="off"
-                class="w-full min-w-0 bg-transparent text-right text-sm text-primary-500 outline-none placeholder:text-primary-350"
+                placeholder="0"
+                class="w-full min-w-0 bg-transparent p-0 text-right text-sm tabular-nums text-primary-500 outline-none placeholder:text-primary-350"
                 @input="handlePriceInput"
               />
+              <span
+                class="shrink-0 select-none text-sm tabular-nums"
+                :class="price ? 'text-primary-500' : 'text-primary-350'"
+              >.000</span>
             </div>
 
             <p

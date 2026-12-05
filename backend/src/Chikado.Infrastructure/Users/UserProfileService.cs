@@ -246,12 +246,17 @@ public sealed class UserProfileService(
         return await BuildProfileDtoAsync(user, requesterId, cancellationToken);
     }
 
+    public static string NormalizeExactUsernameQuery(string? query) =>
+        string.IsNullOrWhiteSpace(query)
+            ? string.Empty
+            : PhoneNormalizer.NormalizeUsername(query).TrimStart('@').Trim();
+
     public async Task<IReadOnlyList<UserProfileDto>> SearchUsersAsync(
         string query,
         Guid? requesterId,
         CancellationToken cancellationToken = default)
     {
-        var norm = query.Trim().ToLowerInvariant().TrimStart('@');
+        var norm = NormalizeExactUsernameQuery(query);
         if (string.IsNullOrWhiteSpace(norm))
         {
             return [];
@@ -259,8 +264,7 @@ public sealed class UserProfileService(
 
         var matched = await dbContext.Users
             .AsNoTracking()
-            .Where(u => u.IsPhoneVerified
-                && (u.Username.Contains(norm) || EF.Functions.ILike(u.Name, $"%{norm}%")))
+            .Where(u => u.IsPhoneVerified && u.Username == norm)
             .OrderBy(u => u.Username)
             .Take(25)
             .ToListAsync(cancellationToken);

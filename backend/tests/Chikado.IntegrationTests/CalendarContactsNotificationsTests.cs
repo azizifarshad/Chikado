@@ -147,5 +147,16 @@ public sealed class CalendarContactsNotificationsTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, notifRes.StatusCode);
         var notifs = JsonDocument.Parse(await notifRes.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(1, notifs.GetArrayLength());
+
+        // 6. Global user search matches ONLY exact username (no prefix/substring or display name)
+        var partialSearch = JsonDocument.Parse(await (await clientA.GetAsync("/api/v1/users/search?q=ccn")).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(0, partialSearch.GetArrayLength());
+
+        var nameSearch = JsonDocument.Parse(await (await clientA.GetAsync("/api/v1/users/search?q=Friend%20B")).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(0, nameSearch.GetArrayLength());
+
+        var exactSearch = JsonDocument.Parse(await (await clientA.GetAsync("/api/v1/users/search?q=@CCN_B")).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(1, exactSearch.GetArrayLength());
+        Assert.Equal("ccn_b", exactSearch[0].GetProperty("username").GetString());
     }
 }

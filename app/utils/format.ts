@@ -81,23 +81,29 @@ export function numberToPersianWords(value: number): string {
   return parts.join(' و ');
 }
 
-/** Parses an input entered in thousand-Toman units into integer Tomans (19000 -> 19000000). */
+/** Inserts '.' every 3 digits from right to left for an integer digit string ("1000" -> "1.000"). */
+export function formatThousandGroupedDigits(raw: string): string {
+  const digits = toEnglishDigits(raw).replace(/\D+/g, '').replace(/^0+/, '');
+  if (!digits) return '';
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/** Parses an input entered in thousand-Toman units into integer Tomans ("1.000" -> 1000000). */
 export function parsePriceFromThousandTomanInput(raw: string): number {
-  const cleaned = toEnglishDigits(raw).trim().replace(/[٬,\s]/g, '');
-  if (!cleaned) return 0;
-  const parsed = Number(cleaned);
-  if (!Number.isFinite(parsed) || parsed <= 0) return 0;
-  const tomans = Math.round(parsed * 1000);
+  const digits = toEnglishDigits(raw).replace(/\D+/g, '').replace(/^0+/, '');
+  if (!digits) return 0;
+  const parsed = Number(digits);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) return 0;
+  const tomans = parsed * 1000;
   return Number.isSafeInteger(tomans) && tomans > 0 ? tomans : 0;
 }
 
-/** Formats stored integer Tomans into the thousand-Toman form field value (19000000 -> "19000"). */
+/** Formats stored integer Tomans into the grouped thousand-Toman field value (1500000 -> "1.500"). */
 export function formatThousandTomanInput(tomans: number): string {
   if (!Number.isFinite(tomans) || tomans <= 0) return '';
-  const thousands = tomans / 1000;
-  return Number.isInteger(thousands)
-    ? String(thousands)
-    : String(Number(thousands.toFixed(3)));
+  const thousands = Math.round(tomans / 1000);
+  if (thousands <= 0) return '';
+  return formatThousandGroupedDigits(String(thousands));
 }
 
 /** Formats a positive Toman amount in full Persian words with the "تومان" suffix. */
