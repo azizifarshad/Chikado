@@ -1,12 +1,30 @@
 <script lang="ts" setup>
 import type { ProfileResponse } from '~~/shared/types';
 
+const auth = useAuth();
+
 const { data: profile, status, error, refresh } = await useApiFetch<ProfileResponse>(
   '/api/v1/profile',
   {
     deep: true,
+    immediate: auth.isAuthenticated.value,
   }
 );
+
+if (import.meta.client) {
+  onMounted(async () => {
+    if (!auth.isAuthenticated.value) {
+      await auth.fetchMe();
+    }
+    if (!auth.isAuthenticated.value) {
+      await navigateTo('/login', { replace: true });
+      return;
+    }
+    if (!profile.value && status.value !== 'pending') {
+      await refresh();
+    }
+  });
+}
 
 const { followEventSeq } = useRealtime();
 watch(followEventSeq, () => {
@@ -19,10 +37,10 @@ function handleEditProfile() {
 </script>
 
 <template>
-  <div v-if="status === 'pending' && !profile" class="flex min-h-screen items-center justify-center bg-background-secondary">
+  <div v-if="!auth.isAuthenticated.value || (status === 'pending' && !profile)" class="flex min-h-screen items-center justify-center bg-background-secondary">
     <div class="flex flex-col items-center gap-3">
       <div class="h-10 w-10 animate-spin rounded-full border-4 border-box-300 border-t-accent-500"></div>
-      <p class="text-xs text-primary-400">در حال بارگذاری پروفایل...</p>
+      <p class="text-xs text-primary-400">در حال بارگذاری...</p>
     </div>
   </div>
 
