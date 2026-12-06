@@ -374,7 +374,7 @@ async function onDelete() {
         <input
           v-model="query"
           type="search"
-          placeholder="جستجوی نام مخاطب یا نام کاربری دقیق"
+          placeholder="جستجوی کاربر"
           class="w-full rounded-full border border-box-300 bg-box-primary py-3 pl-10 pr-11 text-sm text-primary-700 outline-none transition focus:border-accent-500 focus:ring-1 focus:ring-accent-500 shadow-sm"
         />
         <button
