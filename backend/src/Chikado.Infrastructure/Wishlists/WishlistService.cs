@@ -1,3 +1,4 @@
+using Chikado.Application.Storage;
 using Chikado.Application.Users;
 using Chikado.Application.Wishlists;
 using Chikado.Application.Wishlists.Contracts;
@@ -10,7 +11,9 @@ using Npgsql;
 
 namespace Chikado.Infrastructure.Wishlists;
 
-public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistService
+public sealed class WishlistService(
+    ChikadoDbContext dbContext,
+    IFileStorageService fileStorageService) : IWishlistService
 {
 
     public async Task<(bool Found, bool Forbidden, bool InvalidVisibility, WishlistDataDto? Data)> GetWishlistByUserIdAsync(
@@ -238,9 +241,15 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         {
             item.ShopUrl = string.IsNullOrWhiteSpace(request.Link) ? null : request.Link.Trim();
         }
+        string? previousImageUrl = null;
         if (request.Image is not null)
         {
-            item.ImageUrl = WishlistImages.Resolve(request.Image);
+            var resolvedImage = WishlistImages.Resolve(request.Image);
+            if (!string.Equals(item.ImageUrl, resolvedImage, StringComparison.OrdinalIgnoreCase))
+            {
+                previousImageUrl = item.ImageUrl;
+                item.ImageUrl = resolvedImage;
+            }
         }
         if (request.Size is not null)
         {
@@ -252,6 +261,7 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await DeleteUnreferencedImagesAsync([previousImageUrl], cancellationToken);
         return (true, 200, "Wishlist item updated.", MapItem(item, isOwner: true, requesterId));
     }
 
@@ -274,8 +284,10 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
             return (false, 403, "فقط امکان حذف کادوهای خودتان وجود دارد.");
         }
 
+        var imageUrl = item.ImageUrl;
         dbContext.WishlistItems.Remove(item);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await DeleteUnreferencedImagesAsync([imageUrl], cancellationToken);
         return (true, 200, "Wishlist item deleted.");
     }
 
@@ -329,8 +341,15 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         if (wishlist is not null)
         {
+            var imageUrls = await dbContext.WishlistItems
+                .Where(i => i.WishlistId == wishlist.Id && i.ImageUrl != null)
+                .Select(i => i.ImageUrl!)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+
             dbContext.Wishlists.Remove(wishlist);
             await dbContext.SaveChangesAsync(cancellationToken);
+            await DeleteUnreferencedImagesAsync(imageUrls, cancellationToken);
         }
 
         return (true, 200, "Wishlist deleted.");
@@ -699,5 +718,37 @@ public sealed class WishlistService(ChikadoDbContext dbContext) : IWishlistServi
 
         return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var parsed)
             && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps);
+    }
+
+    private async Task DeleteUnreferencedImagesAsync(
+        IEnumerable<string?> candidateUrls,
+        CancellationToken cancellationToken)
+    {
+        var uploadUrls = candidateUrls
+            .Where(u => !string.IsNullOrWhiteSpace(u) && u.StartsWith("/uploads/", StringComparison.OrdinalIgnoreCase))
+            .Select(u => u!.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (uploadUrls.Count == 0)
+        {
+            return;
+        }
+
+        var stillReferenced = await dbContext.WishlistItems
+            .AsNoTracking()
+            .Where(i => i.ImageUrl != null && uploadUrls.Contains(i.ImageUrl))
+            .Select(i => i.ImageUrl!)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var referencedSet = new HashSet<string>(stillReferenced, StringComparer.OrdinalIgnoreCase);
+        foreach (var url in uploadUrls)
+        {
+            if (!referencedSet.Contains(url))
+            {
+                await fileStorageService.DeleteAsync(url, cancellationToken);
+            }
+        }
     }
 }

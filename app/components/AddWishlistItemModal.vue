@@ -8,10 +8,19 @@ import {
   parsePriceFromThousandTomanInput,
 } from '~/utils/format';
 import { toEnglishDigits } from '~/utils/username';
+import {
+  extractApiErrorMessage,
+  IMAGE_FILE_ACCEPT,
+  isGifCandidate,
+  prepareImageFileForEditor,
+  revokeObjectUrlSafely,
+  validateRawImageForDirectUpload,
+} from '~/utils/imageEditor';
 
 import IconImagePlus from '~icons/mdi/image-plus-outline';
 import IconLink from '~icons/mdi/link-variant';
 import IconClose from '~icons/mdi/close';
+import IconCrop from '~icons/mdi/crop';
 
 const props = defineProps<{
   editItem?: {
@@ -25,7 +34,7 @@ const emit = defineEmits<{
   saved: [item: WishlistEntry];
 }>();
 
-const { addItem, updateItem, uploadImage } = useWishlist();
+const { addItem, updateItem, uploadImage, lastUploadError } = useWishlist();
 const { currentUserId } = useUsers();
 const notify = useNotify();
 
@@ -57,15 +66,35 @@ const imageFile = ref<File | null>(null);
 const imagePreview = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
 const isLocalPreview = ref(false);
+const isPreparingImage = ref(false);
+
+type CropSession = {
+  src: string;
+  fileName: string;
+  isGif: boolean;
+  wasConvertedFromHeic: boolean;
+  originalFile: File | null;
+  ownsBlobUrl: boolean;
+};
+
+const cropSession = ref<CropSession | null>(null);
 
 const errorMessage = ref('');
 const isSubmitting = ref(false);
 
+function closeCropSession() {
+  if (cropSession.value?.ownsBlobUrl) {
+    revokeObjectUrlSafely(cropSession.value.src);
+  }
+  cropSession.value = null;
+}
+
 watch(
   () => props.editItem,
   (val) => {
-    if (imagePreview.value && isLocalPreview.value) {
-      URL.revokeObjectURL(imagePreview.value);
+    closeCropSession();
+    if (isLocalPreview.value) {
+      revokeObjectUrlSafely(imagePreview.value);
     }
     imageFile.value = null;
     isLocalPreview.value = false;
@@ -148,39 +177,103 @@ function handlePriceInput(event: Event) {
 }
 
 function openFilePicker() {
+  if (isPreparingImage.value || isSubmitting.value) return;
   fileInput.value?.click();
 }
 
-function handleImageChange(event: Event) {
+async function handleImageChange(event: Event) {
   const target = event.target as HTMLInputElement;
   const file = target.files?.[0];
+  target.value = '';
 
-  if (!file) return;
-
-  if (!file.type.startsWith('image/')) {
-    errorMessage.value = 'لطفاً یک فایل تصویری انتخاب کنید.';
-    return;
-  }
-
-  if (file.size > 10 * 1024 * 1024) {
-    errorMessage.value = 'حجم عکس نباید بیشتر از ۱۰ مگابایت باشد.';
-    return;
-  }
+  if (!file || isPreparingImage.value) return;
 
   errorMessage.value = '';
+  isPreparingImage.value = true;
 
-  if (imagePreview.value && isLocalPreview.value) {
-    URL.revokeObjectURL(imagePreview.value);
+  try {
+    const prepared = await prepareImageFileForEditor(file);
+    closeCropSession();
+    cropSession.value = {
+      src: prepared.src,
+      fileName: prepared.fileName,
+      isGif: prepared.isGif,
+      wasConvertedFromHeic: prepared.wasConvertedFromHeic,
+      originalFile: prepared.originalFile,
+      ownsBlobUrl: prepared.ownsBlobUrl,
+    };
+  } catch (err: unknown) {
+    const msg = extractApiErrorMessage(
+      err instanceof Error ? { data: { message: err.message } } : err,
+      'فایل انتخاب‌شده معتبر نیست.'
+    );
+    errorMessage.value = msg;
+    notify.error(msg);
+  } finally {
+    isPreparingImage.value = false;
+  }
+}
+
+function openExistingImageCropper() {
+  if (!imagePreview.value || isPreparingImage.value || isSubmitting.value) return;
+
+  errorMessage.value = '';
+  closeCropSession();
+
+  const existingIsGif = imageFile.value
+    ? isGifCandidate(imageFile.value)
+    : /\.gif(?:[?#]|$)/i.test(imagePreview.value);
+
+  cropSession.value = {
+    src: imagePreview.value,
+    fileName: imageFile.value?.name || 'wishlist-image.webp',
+    isGif: existingIsGif,
+    wasConvertedFromHeic: false,
+    originalFile: null,
+    ownsBlobUrl: false,
+  };
+}
+
+function handleCropConfirm(croppedFile: File) {
+  const nextPreviewUrl = URL.createObjectURL(croppedFile);
+  if (isLocalPreview.value) {
+    revokeObjectUrlSafely(imagePreview.value);
+  }
+  imageFile.value = croppedFile;
+  imagePreview.value = nextPreviewUrl;
+  isLocalPreview.value = true;
+  errorMessage.value = '';
+  closeCropSession();
+}
+
+function handleCropSkip() {
+  const activeSession = cropSession.value;
+  if (!activeSession) return;
+
+  if (activeSession.originalFile) {
+    const directErr = validateRawImageForDirectUpload(activeSession.originalFile);
+    if (directErr) {
+      notify.error(directErr);
+      return;
+    }
+
+    const nextPreviewUrl = URL.createObjectURL(activeSession.originalFile);
+    if (isLocalPreview.value) {
+      revokeObjectUrlSafely(imagePreview.value);
+    }
+    imageFile.value = activeSession.originalFile;
+    imagePreview.value = nextPreviewUrl;
+    isLocalPreview.value = true;
+    errorMessage.value = '';
   }
 
-  imageFile.value = file;
-  imagePreview.value = URL.createObjectURL(file);
-  isLocalPreview.value = true;
+  closeCropSession();
 }
 
 function removeImage() {
-  if (imagePreview.value && isLocalPreview.value) {
-    URL.revokeObjectURL(imagePreview.value);
+  closeCropSession();
+  if (isLocalPreview.value) {
+    revokeObjectUrlSafely(imagePreview.value);
   }
 
   imageFile.value = null;
@@ -206,7 +299,7 @@ async function handleAddItem() {
     if (imageFile.value) {
       const uploaded = await uploadImage(imageFile.value);
       if (!uploaded) {
-        errorMessage.value = 'آپلود تصویر با خطا مواجه شد.';
+        errorMessage.value = lastUploadError.value || 'آپلود تصویر با خطا مواجه شد.';
         return;
       }
       uploadedImageUrl = uploaded;
@@ -278,8 +371,9 @@ function handleBackdropClick(event: MouseEvent) {
 }
 
 onBeforeUnmount(() => {
-  if (imagePreview.value && isLocalPreview.value) {
-    URL.revokeObjectURL(imagePreview.value);
+  closeCropSession();
+  if (isLocalPreview.value) {
+    revokeObjectUrlSafely(imagePreview.value);
   }
 });
 </script>
@@ -403,7 +497,7 @@ onBeforeUnmount(() => {
             <input
               ref="fileInput"
               type="file"
-              accept="image/*"
+              :accept="IMAGE_FILE_ACCEPT"
               class="hidden"
               @change="handleImageChange"
             />
@@ -412,13 +506,14 @@ onBeforeUnmount(() => {
             <button
               v-if="!imagePreview"
               type="button"
+              :disabled="isPreparingImage || isSubmitting"
               @click="openFilePicker"
-              class="flex h-[168px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-400 bg-box-primary text-primary-400 transition active:scale-[0.99]"
+              class="flex h-[168px] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-400 bg-box-primary text-primary-400 transition active:scale-[0.99] disabled:opacity-60"
             >
               <IconImagePlus class="h-8 w-8" />
 
               <span class="text-sm font-medium">
-                عکس بارگذاری کنید
+                {{ isPreparingImage ? 'در حال آماده‌سازی تصویر...' : 'عکس بارگذاری کنید' }}
               </span>
             </button>
 
@@ -442,13 +537,26 @@ onBeforeUnmount(() => {
                 <IconClose class="h-4 w-4" />
               </button>
 
-              <button
-                type="button"
-                @click="openFilePicker"
-                class="absolute bottom-3 right-3 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-[#070707] shadow-sm"
-              >
-                تغییر عکس
-              </button>
+              <div class="absolute bottom-3 right-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  :disabled="isPreparingImage || isSubmitting"
+                  @click="openFilePicker"
+                  class="rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-[#070707] shadow-sm disabled:opacity-60"
+                >
+                  {{ isPreparingImage ? 'در حال آماده‌سازی...' : 'تغییر عکس' }}
+                </button>
+
+                <button
+                  type="button"
+                  :disabled="isPreparingImage || isSubmitting"
+                  @click="openExistingImageCropper"
+                  class="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-medium text-[#070707] shadow-sm disabled:opacity-60"
+                >
+                  <IconCrop class="h-3.5 w-3.5" />
+                  برش تصویر
+                </button>
+              </div>
             </div>
 
             <p
@@ -559,5 +667,17 @@ onBeforeUnmount(() => {
         </form>
       </div>
     </div>
+
+    <ImageCropModal
+      :open="Boolean(cropSession)"
+      mode="wishlist"
+      :src="cropSession?.src ?? ''"
+      :file-name="cropSession?.fileName"
+      :is-gif="cropSession?.isGif"
+      :was-converted-from-heic="cropSession?.wasConvertedFromHeic"
+      @cancel="closeCropSession"
+      @confirm="handleCropConfirm"
+      @skip="handleCropSkip"
+    />
   </div>
 </template>

@@ -272,12 +272,56 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var cfAfterRemove = await cfClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends");
         Assert.Equal(HttpStatusCode.Forbidden, cfAfterRemove.StatusCode);
 
-        // Delete item and delete/clear wishlist
+        // Verify image lifecycle on disk: replacing unshared image deletes old file, deleting item deletes only unreferenced files, clearing list deletes remaining files
+        var pngBytes2 = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x02 };
+        using var form2 = new MultipartFormDataContent();
+        var fileContent2 = new ByteArrayContent(pngBytes2);
+        fileContent2.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form2.Add(fileContent2, "file", "gift2.png");
+        var uploadRes2 = await ownerClient.PostAsync("/api/v1/wishlist/upload-image", form2);
+        Assert.Equal(HttpStatusCode.OK, uploadRes2.StatusCode);
+        var replacementUrl = JsonDocument.Parse(await uploadRes2.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString()!;
+
+        using var form3 = new MultipartFormDataContent();
+        var fileContent3 = new ByteArrayContent(pngBytes2);
+        fileContent3.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form3.Add(fileContent3, "file", "gift3.png");
+        var uploadRes3 = await ownerClient.PostAsync("/api/v1/wishlist/upload-image", form3);
+        Assert.Equal(HttpStatusCode.OK, uploadRes3.StatusCode);
+        var replacementUrl2 = JsonDocument.Parse(await uploadRes3.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString()!;
+
+        string ResolveDiskPath(string relativeUrl) => Path.Combine(
+            _uploadsDir,
+            relativeUrl["/uploads/".Length..].Replace('/', Path.DirectorySeparatorChar));
+
+        Assert.True(File.Exists(ResolveDiskPath(imageUrl!)));
+        Assert.True(File.Exists(ResolveDiskPath(replacementUrl)));
+        Assert.True(File.Exists(ResolveDiskPath(replacementUrl2)));
+
+        // Replace cfItem image with unique replacementUrl -> shared imageUrl still exists
+        var swapRes1 = await ownerClient.PatchAsJsonAsync($"/api/v1/wishlist/items/{cfItemId}",
+            new UpdateWishlistItemRequest(null, null, null, null, replacementUrl, null, null));
+        Assert.Equal(HttpStatusCode.OK, swapRes1.StatusCode);
+        Assert.True(File.Exists(ResolveDiskPath(imageUrl!)));
+        Assert.True(File.Exists(ResolveDiskPath(replacementUrl)));
+
+        // Replace unique replacementUrl with replacementUrl2 -> old unique replacementUrl must be deleted from disk
+        var swapRes2 = await ownerClient.PatchAsJsonAsync($"/api/v1/wishlist/items/{cfItemId}",
+            new UpdateWishlistItemRequest(null, null, null, null, replacementUrl2, null, null));
+        Assert.Equal(HttpStatusCode.OK, swapRes2.StatusCode);
+        Assert.False(File.Exists(ResolveDiskPath(replacementUrl)));
+        Assert.True(File.Exists(ResolveDiskPath(replacementUrl2)));
+
+        // Delete cfItem -> unreferenced replacementUrl2 must be deleted, shared imageUrl still used by itemId
         var delItemRes = await ownerClient.DeleteAsync($"/api/v1/wishlist/items/{cfItemId}");
         Assert.Equal(HttpStatusCode.OK, delItemRes.StatusCode);
+        Assert.False(File.Exists(ResolveDiskPath(replacementUrl2)));
+        Assert.True(File.Exists(ResolveDiskPath(imageUrl!)));
 
+        // Delete followers wishlist -> last reference to imageUrl is gone, so imageUrl must be deleted from disk
         var delListRes = await ownerClient.DeleteAsync("/api/v1/profile/wishlists/followers");
         Assert.Equal(HttpStatusCode.OK, delListRes.StatusCode);
+        Assert.False(File.Exists(ResolveDiskPath(imageUrl!)));
 
         var afterClear = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=followers");
         Assert.Equal(HttpStatusCode.OK, afterClear.StatusCode);

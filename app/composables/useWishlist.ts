@@ -8,9 +8,13 @@ import type {
   WishlistItemDetailResponse,
   WishlistVisibility,
 } from '~~/shared/types';
+import { extractApiErrorMessage } from '~/utils/imageEditor';
 
 export function useWishlist() {
+  const lastUploadError = ref<string | null>(null);
+
   async function uploadImage(file: File): Promise<string | null> {
+    lastUploadError.value = null;
     try {
       const formData = new FormData();
       formData.append('file', file);
@@ -19,7 +23,8 @@ export function useWishlist() {
         body: formData,
       });
       return res.url;
-    } catch {
+    } catch (err: unknown) {
+      lastUploadError.value = extractApiErrorMessage(err, 'آپلود تصویر با خطا مواجه شد.');
       return null;
     }
   }
@@ -162,6 +167,7 @@ export function useWishlist() {
   }
 
   return {
+    lastUploadError,
     uploadImage,
     getWishlist,
     getItem,

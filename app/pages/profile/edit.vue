@@ -1,9 +1,19 @@
 <script lang="ts" setup>
+import { onBeforeUnmount } from 'vue';
 import IconChevronRight from '~icons/mdi/chevron-right';
 import IconCamera from '~icons/mdi/camera-outline';
 import IconTrash from '~icons/mdi/delete-outline';
 import type { ProfileResponse, UserGender } from '~~/shared/types';
 import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
+import {
+  extractApiErrorMessage,
+  IMAGE_FILE_ACCEPT,
+  MAX_UPLOAD_IMAGE_BYTES,
+  prepareImageFileForEditor,
+  revokeObjectUrlSafely,
+  validateRawImageForDirectUpload,
+  type PreparedEditorImage,
+} from '~/utils/imageEditor';
 
 const goBack = useGoBack('/');
 const notify = useNotify();
@@ -18,6 +28,8 @@ const gender = ref<UserGender>(profile.value?.user.gender ?? 'prefer_not_to_say'
 const avatarPreview = ref(profile.value?.user.avatar ?? '');
 const coverPreview = ref(profile.value?.user.cover ?? '');
 const mediaBusy = ref<'avatar' | 'cover' | null>(null);
+const cropPreparing = ref<'avatar' | 'cover' | null>(null);
+const cropSession = ref<(PreparedEditorImage & { mode: 'avatar' | 'cover' }) | null>(null);
 const isSaving = ref(false);
 const errorMessage = ref('');
 const submitAttempted = ref(false);
@@ -67,11 +79,40 @@ async function handleSave() {
   }
 }
 
-async function handleUpload(type: 'avatar' | 'cover', event: Event) {
+function closeCropSession() {
+  if (cropSession.value?.ownsBlobUrl) {
+    revokeObjectUrlSafely(cropSession.value.src);
+  }
+  cropSession.value = null;
+}
+
+async function handleFileSelect(type: 'avatar' | 'cover', event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (!file || mediaBusy.value) return;
+  if (!file || mediaBusy.value || cropPreparing.value) return;
+
+  cropPreparing.value = type;
+  try {
+    const prepared = await prepareImageFileForEditor(file);
+    closeCropSession();
+    cropSession.value = {
+      ...prepared,
+      mode: type,
+    };
+  } catch (err: unknown) {
+    notify.error(extractApiErrorMessage(err, 'فایل انتخاب‌شده معتبر نیست.'));
+  } finally {
+    cropPreparing.value = null;
+  }
+}
+
+async function uploadMediaFile(type: 'avatar' | 'cover', file: File) {
+  if (mediaBusy.value) return;
+  if (file.size <= 0 || file.size > MAX_UPLOAD_IMAGE_BYTES) {
+    notify.error('حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.');
+    return;
+  }
 
   const formData = new FormData();
   formData.append('file', file);
@@ -87,15 +128,39 @@ async function handleUpload(type: 'avatar' | 'cover', event: Event) {
     await useAuth().fetchMe();
     await refreshNuxtData();
     notify.success(type === 'avatar' ? 'تصویر پروفایل تغییر یافت' : 'تصویر کاور تغییر یافت');
-  } catch {
-    notify.error('آپلود تصویر ناموفق بود');
+  } catch (err: unknown) {
+    notify.error(extractApiErrorMessage(err, 'آپلود تصویر ناموفق بود'));
   } finally {
     mediaBusy.value = null;
   }
 }
 
+async function handleCropConfirm(file: File) {
+  const activeSession = cropSession.value;
+  if (!activeSession) return;
+  const mode = activeSession.mode;
+  closeCropSession();
+  await uploadMediaFile(mode, file);
+}
+
+async function handleCropSkip() {
+  const activeSession = cropSession.value;
+  if (!activeSession) return;
+
+  const directErr = validateRawImageForDirectUpload(activeSession.originalFile);
+  if (directErr) {
+    notify.error(directErr);
+    return;
+  }
+
+  const mode = activeSession.mode;
+  const originalFile = activeSession.originalFile;
+  closeCropSession();
+  await uploadMediaFile(mode, originalFile);
+}
+
 async function handleResetMedia(type: 'avatar' | 'cover') {
-  if (mediaBusy.value) return;
+  if (mediaBusy.value || cropPreparing.value) return;
   mediaBusy.value = type;
 
   try {
@@ -111,12 +176,16 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
         ? 'تصویر پروفایل حذف و به حالت پیش‌فرض برگشت'
         : 'تصویر کاور حذف و به حالت پیش‌فرض برگشت'
     );
-  } catch {
-    notify.error('حذف تصویر ناموفق بود');
+  } catch (err: unknown) {
+    notify.error(extractApiErrorMessage(err, 'حذف تصویر ناموفق بود'));
   } finally {
     mediaBusy.value = null;
   }
 }
+
+onBeforeUnmount(() => {
+  closeCropSession();
+});
 </script>
 
 <template>
@@ -148,23 +217,29 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
             <div class="absolute inset-x-2.5 bottom-2.5 flex flex-wrap items-center justify-end gap-2">
               <label
                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-black/75"
-                :class="{ 'pointer-events-none opacity-60': mediaBusy !== null }"
+                :class="{ 'pointer-events-none opacity-60': mediaBusy !== null || cropPreparing !== null }"
               >
                 <IconCamera class="h-3.5 w-3.5" />
-                تغییر کاور
+                {{
+                  cropPreparing === 'cover'
+                    ? 'در حال آماده‌سازی...'
+                    : mediaBusy === 'cover'
+                      ? 'در حال آپلود...'
+                      : 'تغییر کاور'
+                }}
                 <input
                   type="file"
-                  accept="image/*"
+                  :accept="IMAGE_FILE_ACCEPT"
                   class="hidden"
-                  :disabled="mediaBusy !== null"
-                  @change="(e) => handleUpload('cover', e)"
+                  :disabled="mediaBusy !== null || cropPreparing !== null"
+                  @change="(e) => handleFileSelect('cover', e)"
                 />
               </label>
 
               <button
                 v-if="hasCustomCover"
                 type="button"
-                :disabled="mediaBusy !== null"
+                :disabled="mediaBusy !== null || cropPreparing !== null"
                 class="inline-flex items-center gap-1 rounded-full bg-red-600/85 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md transition hover:bg-red-600 active:scale-95 disabled:opacity-60"
                 @click="handleResetMedia('cover')"
               >
@@ -185,23 +260,29 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
             <div class="flex flex-wrap items-center gap-2">
               <label
                 class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-box-300 bg-box-secondary px-4 py-2 text-xs font-medium text-primary-600 transition hover:bg-box-tertiary"
-                :class="{ 'pointer-events-none opacity-60': mediaBusy !== null }"
+                :class="{ 'pointer-events-none opacity-60': mediaBusy !== null || cropPreparing !== null }"
               >
                 <IconCamera class="h-3.5 w-3.5" />
-                تغییر آواتار
+                {{
+                  cropPreparing === 'avatar'
+                    ? 'در حال آماده‌سازی...'
+                    : mediaBusy === 'avatar'
+                      ? 'در حال آپلود...'
+                      : 'تغییر آواتار'
+                }}
                 <input
                   type="file"
-                  accept="image/*"
+                  :accept="IMAGE_FILE_ACCEPT"
                   class="hidden"
-                  :disabled="mediaBusy !== null"
-                  @change="(e) => handleUpload('avatar', e)"
+                  :disabled="mediaBusy !== null || cropPreparing !== null"
+                  @change="(e) => handleFileSelect('avatar', e)"
                 />
               </label>
 
               <button
                 v-if="hasCustomAvatar"
                 type="button"
-                :disabled="mediaBusy !== null"
+                :disabled="mediaBusy !== null || cropPreparing !== null"
                 class="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs font-medium text-red-500 transition hover:bg-red-500/15 active:scale-95 disabled:opacity-60"
                 @click="handleResetMedia('avatar')"
               >
@@ -273,5 +354,17 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
         </form>
       </div>
     </div>
+
+    <ImageCropModal
+      :open="Boolean(cropSession)"
+      :mode="cropSession?.mode ?? 'avatar'"
+      :src="cropSession?.src ?? ''"
+      :file-name="cropSession?.fileName"
+      :is-gif="cropSession?.isGif"
+      :was-converted-from-heic="cropSession?.wasConvertedFromHeic"
+      @cancel="closeCropSession"
+      @confirm="handleCropConfirm"
+      @skip="handleCropSkip"
+    />
   </div>
 </template>

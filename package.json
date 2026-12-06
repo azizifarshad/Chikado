@@ -15,9 +15,11 @@
     "@fullcalendar/interaction": "^6.1.21",
     "@fullcalendar/vue3": "^6.1.21",
     "@tailwindcss/vite": "^4.3.0",
+    "heic-to": "^1.6.7",
     "jalaali-js": "^2.0.1",
     "nuxt": "^4.5.2",
     "tailwindcss": "^4.3.0",
+    "vue-advanced-cropper": "^2.8.9",
     "vue-toastification": "2.0.0-rc.5"
   },
   "devDependencies": {
