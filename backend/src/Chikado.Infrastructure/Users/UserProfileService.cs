@@ -554,26 +554,54 @@ public sealed class UserProfileService(
             cancellationToken);
     }
 
-    public async Task<IReadOnlyList<FollowUserDto>> GetPendingFollowRequestsAsync(
+    public Task<IReadOnlyList<FollowUserDto>> GetPendingFollowRequestsAsync(
         Guid userId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        GetPendingFollowUsersAsync(userId, incoming: true, cancellationToken);
+
+    public Task<IReadOnlyList<FollowUserDto>> GetSentFollowRequestsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default) =>
+        GetPendingFollowUsersAsync(userId, incoming: false, cancellationToken);
+
+    private async Task<IReadOnlyList<FollowUserDto>> GetPendingFollowUsersAsync(
+        Guid userId,
+        bool incoming,
+        CancellationToken cancellationToken)
     {
-        var rows = await dbContext.UserFollows
-            .AsNoTracking()
-            .Where(f => f.FolloweeId == userId
-                && f.Status == FollowStatus.Pending
-                && f.Follower.IsPhoneVerified)
-            .OrderByDescending(f => f.CreatedAt)
-            .Select(f => new
-            {
-                f.Follower.Id,
-                f.Follower.Name,
-                f.Follower.Username,
-                f.Follower.AvatarUrl,
-                f.Follower.Gender,
-                RequestedAt = f.CreatedAt
-            })
-            .ToListAsync(cancellationToken);
+        var query = incoming
+            ? dbContext.UserFollows
+                .AsNoTracking()
+                .Where(f => f.FolloweeId == userId
+                    && f.Status == FollowStatus.Pending
+                    && f.Follower.IsPhoneVerified)
+                .OrderByDescending(f => f.CreatedAt)
+                .Select(f => new
+                {
+                    f.Follower.Id,
+                    f.Follower.Name,
+                    f.Follower.Username,
+                    f.Follower.AvatarUrl,
+                    f.Follower.Gender,
+                    RequestedAt = f.CreatedAt
+                })
+            : dbContext.UserFollows
+                .AsNoTracking()
+                .Where(f => f.FollowerId == userId
+                    && f.Status == FollowStatus.Pending
+                    && f.Followee.IsPhoneVerified)
+                .OrderByDescending(f => f.CreatedAt)
+                .Select(f => new
+                {
+                    f.Followee.Id,
+                    f.Followee.Name,
+                    f.Followee.Username,
+                    f.Followee.AvatarUrl,
+                    f.Followee.Gender,
+                    RequestedAt = f.CreatedAt
+                });
+
+        var rows = await query.ToListAsync(cancellationToken);
 
         return await MapFollowUserListAsync(
             rows.Select(r => (r.Id, r.Name, r.Username, DefaultAvatars.Resolve(r.AvatarUrl, r.Gender), r.RequestedAt)).ToList(),
@@ -861,6 +889,9 @@ public sealed class UserProfileService(
         }
 
         var isOwner = requesterId.HasValue && requesterId.Value == user.Id;
+        var sentFollowRequestsCount = isOwner
+            ? followRows.Count(f => f.FollowerId == user.Id && f.Status == FollowStatus.Pending)
+            : 0;
         var isFollowing = outgoingStatus == FollowStatus.Accepted;
         var isMutualFollow = isFollowing && incomingStatus == FollowStatus.Accepted;
 
@@ -937,7 +968,8 @@ public sealed class UserProfileService(
             visibleWishlists,
             MapStatus(outgoingStatus),
             MapStatus(incomingStatus),
-            pendingFollowRequestsCount);
+            pendingFollowRequestsCount,
+            sentFollowRequestsCount);
     }
 
     private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist) =>

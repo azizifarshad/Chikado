@@ -23,6 +23,7 @@ public interface IUserProfileService
     Task<IReadOnlyList<FollowUserDto>> GetFollowersAsync(Guid targetUserId, Guid? requesterId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FollowUserDto>> GetFollowingAsync(Guid targetUserId, Guid? requesterId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<FollowUserDto>> GetPendingFollowRequestsAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<FollowUserDto>> GetSentFollowRequestsAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<(bool Succeeded, int StatusCode, string Message, FollowActionResultDto? Result)> RespondToFollowRequestAsync(
         Guid userId,
         Guid followerId,

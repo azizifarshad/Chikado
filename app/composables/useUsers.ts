@@ -64,6 +64,10 @@ export function useUsers() {
     return await apiFetch<FollowUserItem[]>('/api/v1/profile/follow-requests');
   }
 
+  async function getSentFollowRequests(): Promise<FollowUserItem[]> {
+    return await apiFetch<FollowUserItem[]>('/api/v1/profile/follow-requests/sent');
+  }
+
   async function acceptFollowRequest(followerId: string): Promise<FollowActionResult> {
     return await apiFetch<FollowActionResult>(`/api/v1/profile/follow-requests/${followerId}/accept`, {
       method: 'POST',
@@ -90,6 +94,7 @@ export function useUsers() {
     getFollowers,
     getFollowing,
     getFollowRequests,
+    getSentFollowRequests,
     acceptFollowRequest,
     rejectFollowRequest,
     removeFollower,

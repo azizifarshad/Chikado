@@ -6,6 +6,7 @@ import type { FollowUserItem } from '~~/shared/types';
 import type { FollowActionResult } from '~/composables/useUsers';
 
 export type FollowListTab = 'followers' | 'following' | 'requests';
+export type FollowRequestsSubTab = 'received' | 'sent';
 
 const props = defineProps<{
   open: boolean;
@@ -15,11 +16,15 @@ const props = defineProps<{
   followersCount: number;
   followingCount: number;
   requestsCount: number;
+  sentRequestsCount?: number;
 }>();
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'counts-updated', payload: { followers?: number; following?: number; requests?: number }): void;
+  (
+    e: 'counts-updated',
+    payload: { followers?: number; following?: number; requests?: number; sentRequests?: number }
+  ): void;
 }>();
 
 const {
@@ -27,35 +32,69 @@ const {
   getFollowers,
   getFollowing,
   getFollowRequests,
+  getSentFollowRequests,
   setFollow,
   acceptFollowRequest,
   rejectFollowRequest,
   removeFollower,
 } = useUsers();
 const { fetchNotifications } = useNotifications();
+const { followEventSeq } = useRealtime();
 const notify = useNotify();
 
 const activeTab = ref<FollowListTab>(props.initialTab);
+const requestsSubTab = ref<FollowRequestsSubTab>('received');
 const items = ref<FollowUserItem[]>([]);
+const receivedRequests = ref<FollowUserItem[]>([]);
+const sentRequests = ref<FollowUserItem[]>([]);
+const requestsLoaded = ref(false);
 const loading = ref(false);
 const busyMap = ref<Record<string, boolean>>({});
 const pendingAction = ref<{ type: 'unfollow' | 'remove-follower'; user: FollowUserItem } | null>(null);
+
+const incomingCount = computed(() =>
+  requestsLoaded.value ? receivedRequests.value.length : props.requestsCount
+);
+const outgoingCount = computed(() =>
+  requestsLoaded.value ? sentRequests.value.length : (props.sentRequestsCount ?? 0)
+);
+const totalRequestsCount = computed(() => incomingCount.value + outgoingCount.value);
+
+const displayedItems = computed(() => {
+  if (activeTab.value !== 'requests') return items.value;
+  return requestsSubTab.value === 'received' ? receivedRequests.value : sentRequests.value;
+});
 
 watch(
   () => [props.open, props.initialTab] as const,
   ([isOpen, tab]) => {
     if (isOpen) {
       activeTab.value = tab;
+      requestsSubTab.value = 'received';
+      requestsLoaded.value = false;
       void loadTab(tab);
     }
   },
   { immediate: true }
 );
 
+watch(followEventSeq, () => {
+  if (props.open) {
+    void loadTab(activeTab.value);
+  }
+});
+
 function selectTab(tab: FollowListTab) {
-  if (activeTab.value === tab && items.value.length > 0) return;
+  if (activeTab.value === tab) return;
   activeTab.value = tab;
   void loadTab(tab);
+}
+
+function selectRequestsSubTab(subTab: FollowRequestsSubTab) {
+  requestsSubTab.value = subTab;
+  if (!requestsLoaded.value && !loading.value) {
+    void loadTab('requests');
+  }
 }
 
 async function loadTab(tab: FollowListTab) {
@@ -67,9 +106,18 @@ async function loadTab(tab: FollowListTab) {
     } else if (tab === 'following') {
       items.value = await getFollowing(props.userId);
     } else if (props.isOwner) {
-      items.value = await getFollowRequests();
+      const [received, sent] = await Promise.all([getFollowRequests(), getSentFollowRequests()]);
+      receivedRequests.value = received;
+      sentRequests.value = sent;
+      requestsLoaded.value = true;
+      emit('counts-updated', {
+        requests: received.length,
+        sentRequests: sent.length,
+      });
     } else {
-      items.value = [];
+      receivedRequests.value = [];
+      sentRequests.value = [];
+      requestsLoaded.value = true;
     }
   } catch {
     notify.error('خطا در دریافت لیست');
@@ -103,11 +151,32 @@ async function executeToggleFollowUser(user: FollowUserItem) {
       user.followStatus = res.followStatus;
       user.isFollowing = res.isFollowing;
       user.isMutualFollow = res.isMutualFollow;
+
+      if (nextFollow && res.followStatus === 'pending') {
+        requestsLoaded.value = false;
+        emit('counts-updated', { sentRequests: outgoingCount.value + 1 });
+      } else if (!nextFollow && prevStatus === 'pending') {
+        sentRequests.value = sentRequests.value.filter((i) => i.id !== user.id);
+        emit('counts-updated', {
+          sentRequests: requestsLoaded.value
+            ? sentRequests.value.length
+            : Math.max(0, outgoingCount.value - 1),
+        });
+      }
+
       if (props.isOwner && activeTab.value === 'following' && !nextFollow) {
         items.value = items.value.filter((i) => i.id !== user.id);
         emit('counts-updated', { following: Math.max(0, props.followingCount - 1) });
       }
-      notify.success(nextFollow ? 'درخواست دنبال کردن ارسال شد' : 'لغو شد');
+
+      void refreshNuxtData();
+      notify.success(
+        nextFollow
+          ? 'درخواست دنبال کردن ارسال شد'
+          : prevStatus === 'pending'
+            ? 'درخواست دنبال کردن لغو شد'
+            : 'دنبال کردن متوقف شد'
+      );
     }
   } catch {
     user.followStatus = prevStatus;
@@ -121,8 +190,8 @@ async function executeToggleFollowUser(user: FollowUserItem) {
 async function onRespondRequest(user: FollowUserItem, accept: boolean) {
   if (busyMap.value[user.id]) return;
   busyMap.value[user.id] = true;
-  const prevItems = [...items.value];
-  items.value = items.value.filter((i) => i.id !== user.id);
+  const prevItems = [...receivedRequests.value];
+  receivedRequests.value = receivedRequests.value.filter((i) => i.id !== user.id);
 
   try {
     const res: FollowActionResult = accept
@@ -137,7 +206,7 @@ async function onRespondRequest(user: FollowUserItem, accept: boolean) {
     void refreshNuxtData();
     notify.success(accept ? `درخواست ${user.name} تایید شد` : 'درخواست رد شد');
   } catch {
-    items.value = prevItems;
+    receivedRequests.value = prevItems;
     notify.error('ثبت پاسخ با خطا مواجه شد');
   } finally {
     busyMap.value[user.id] = false;
@@ -236,7 +305,38 @@ async function executeRemoveFollower(user: FollowUserItem) {
               :class="activeTab === 'requests' ? 'bg-accent-500 text-white shadow-sm' : 'text-primary-400 hover:bg-box-secondary'"
               @click="selectTab('requests')"
             >
-              درخواست‌ها ({{ requestsCount.toLocaleString('fa-IR') }})
+              درخواست‌ها ({{ totalRequestsCount.toLocaleString('fa-IR') }})
+            </button>
+          </div>
+
+          <!-- Requests sub-tabs: 1. Received  2. Sent -->
+          <div
+            v-if="isOwner && activeTab === 'requests'"
+            class="grid grid-cols-2 gap-2 border-b border-box-300 bg-box-secondary/60 px-4 py-2"
+          >
+            <button
+              type="button"
+              class="rounded-xl py-2 text-xs font-semibold transition"
+              :class="
+                requestsSubTab === 'received'
+                  ? 'bg-box-primary text-accent-500 shadow-sm ring-1 ring-box-300'
+                  : 'text-primary-400 opacity-75 hover:opacity-100'
+              "
+              @click="selectRequestsSubTab('received')"
+            >
+              درخواست‌های دریافتی ({{ incomingCount.toLocaleString('fa-IR') }})
+            </button>
+            <button
+              type="button"
+              class="rounded-xl py-2 text-xs font-semibold transition"
+              :class="
+                requestsSubTab === 'sent'
+                  ? 'bg-box-primary text-accent-500 shadow-sm ring-1 ring-box-300'
+                  : 'text-primary-400 opacity-75 hover:opacity-100'
+              "
+              @click="selectRequestsSubTab('sent')"
+            >
+              درخواست‌های ارسالی ({{ outgoingCount.toLocaleString('fa-IR') }})
             </button>
           </div>
 
@@ -246,9 +346,9 @@ async function executeRemoveFollower(user: FollowUserItem) {
               <div class="h-8 w-8 animate-spin rounded-full border-4 border-box-300 border-t-accent-500"></div>
             </div>
 
-            <ul v-else-if="items.length" class="flex flex-col gap-2">
+            <ul v-else-if="displayedItems.length" class="flex flex-col gap-2">
               <li
-                v-for="item in items"
+                v-for="item in displayedItems"
                 :key="item.id"
                 class="flex items-center justify-between gap-2 rounded-2xl border border-box-300/60 bg-box-primary p-3"
               >
@@ -270,8 +370,11 @@ async function executeRemoveFollower(user: FollowUserItem) {
                   </div>
                 </NuxtLink>
 
-                <!-- Requests tab actions -->
-                <div v-if="activeTab === 'requests'" class="flex items-center gap-1.5">
+                <!-- Received requests tab actions -->
+                <div
+                  v-if="activeTab === 'requests' && requestsSubTab === 'received'"
+                  class="flex shrink-0 items-center gap-1.5"
+                >
                   <button
                     type="button"
                     :disabled="busyMap[item.id]"
@@ -291,8 +394,26 @@ async function executeRemoveFollower(user: FollowUserItem) {
                   </button>
                 </div>
 
+                <!-- Sent requests tab actions -->
+                <div
+                  v-else-if="activeTab === 'requests' && requestsSubTab === 'sent'"
+                  class="flex shrink-0 items-center gap-1.5"
+                >
+                  <span class="hidden sm:inline-block rounded-full bg-box-secondary px-2.5 py-1 text-[11px] font-medium text-primary-400">
+                    در انتظار تایید
+                  </span>
+                  <button
+                    type="button"
+                    :disabled="busyMap[item.id]"
+                    class="rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-500 transition hover:bg-red-500/15 active:scale-95 disabled:opacity-50"
+                    @click="onToggleFollowUser(item)"
+                  >
+                    لغو درخواست
+                  </button>
+                </div>
+
                 <!-- Followers / Following actions -->
-                <div v-else class="flex items-center gap-1.5">
+                <div v-else class="flex shrink-0 items-center gap-1.5">
                   <button
                     v-if="item.id !== currentUserId"
                     type="button"
@@ -321,7 +442,9 @@ async function executeRemoveFollower(user: FollowUserItem) {
             <p v-else class="py-10 text-center text-xs text-primary-400">
               {{
                 activeTab === 'requests'
-                  ? 'درخواست دنبال کردن جدیدی وجود ندارد.'
+                  ? requestsSubTab === 'received'
+                    ? 'درخواست دنبال کردن جدیدی دریافت نشده است.'
+                    : 'درخواست ارسالی در انتظار تاییدی وجود ندارد.'
                   : activeTab === 'followers'
                     ? 'هنوز دنبال‌کننده‌ای ثبت نشده است.'
                     : 'هنوز کاربری را دنبال نمی‌کنید.'

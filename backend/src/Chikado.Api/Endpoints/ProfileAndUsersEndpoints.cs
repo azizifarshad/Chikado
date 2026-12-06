@@ -93,6 +93,19 @@ public static class ProfileAndUsersEndpoints
             return Results.Ok(await profileService.GetPendingFollowRequestsAsync(userId, ct));
         });
 
+        profileGroup.MapGet("/follow-requests/sent", async (
+            ClaimsPrincipal principal,
+            IUserProfileService profileService,
+            CancellationToken ct) =>
+        {
+            if (!TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await profileService.GetSentFollowRequestsAsync(userId, ct));
+        });
+
         profileGroup.MapPost("/follow-requests/{followerId:guid}/accept", async (
             Guid followerId,
             ClaimsPrincipal principal,

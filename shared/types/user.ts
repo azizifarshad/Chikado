@@ -56,6 +56,7 @@ export interface ProfileUser {
   incomingFollowStatus?: FollowRelationStatus;
   isMutualFollow?: boolean;
   pendingFollowRequestsCount?: number;
+  sentFollowRequestsCount?: number;
   mutualAvatars?: string[];
   wishlistCount: number;
   wishlist: WishlistItem[];
@@ -78,6 +79,7 @@ export interface HeaderUser {
   incomingFollowStatus?: FollowRelationStatus;
   isMutualFollow?: boolean;
   pendingFollowRequestsCount?: number;
+  sentFollowRequestsCount?: number;
   mutualAvatars?: string[];
 }
 

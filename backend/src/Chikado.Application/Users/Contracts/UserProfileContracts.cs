@@ -52,7 +52,8 @@ public sealed record UserProfileDto(
     IReadOnlyList<UserWishlistSummaryDto> Wishlists,
     string FollowStatus = "none",
     string IncomingFollowStatus = "none",
-    int PendingFollowRequestsCount = 0);
+    int PendingFollowRequestsCount = 0,
+    int SentFollowRequestsCount = 0);
 
 public sealed record MyProfileResponse(
     UserProfileDto User,

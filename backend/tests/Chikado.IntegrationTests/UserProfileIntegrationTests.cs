@@ -159,6 +159,20 @@ public sealed class UserProfileIntegrationTests : IAsyncLifetime
         Assert.False(aRequestsBJson.RootElement.GetProperty("isMutualFollow").GetBoolean());
         Assert.Equal(0, aRequestsBJson.RootElement.GetProperty("followers").GetInt32());
 
+        // A sees B in sent follow requests and B's public profile does not leak A's sent request count
+        var aSentRes = await clientA.GetAsync("/api/v1/profile/follow-requests/sent");
+        Assert.Equal(HttpStatusCode.OK, aSentRes.StatusCode);
+        var aSentJson = JsonDocument.Parse(await aSentRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(1, aSentJson.GetArrayLength());
+        Assert.Equal(_userBId.ToString(), aSentJson[0].GetProperty("id").GetString());
+        Assert.Equal("pending", aSentJson[0].GetProperty("followStatus").GetString());
+
+        var aProfilePending = JsonDocument.Parse(await clientA.GetStringAsync("/api/v1/profile")).RootElement.GetProperty("user");
+        Assert.Equal(1, aProfilePending.GetProperty("sentFollowRequestsCount").GetInt32());
+
+        var bViewingA = JsonDocument.Parse(await clientB.GetStringAsync($"/api/v1/users/{_userAId}")).RootElement;
+        Assert.Equal(0, bViewingA.GetProperty("sentFollowRequestsCount").GetInt32());
+
         // B sees pending request & follow notification
         var bPendingRes = await clientB.GetAsync("/api/v1/profile/follow-requests");
         Assert.Equal(HttpStatusCode.OK, bPendingRes.StatusCode);
@@ -173,12 +187,15 @@ public sealed class UserProfileIntegrationTests : IAsyncLifetime
         Assert.Equal("follow", bNotifsJson[0].GetProperty("type").GetString());
         Assert.Equal("pending", bNotifsJson[0].GetProperty("user").GetProperty("incomingFollowStatus").GetString());
 
-        // B accepts A
+        // B accepts A -> A's sent follow requests list clears
         var bAcceptsA = await clientB.PostAsync($"/api/v1/profile/follow-requests/{_userAId}/accept", null);
         Assert.Equal(HttpStatusCode.OK, bAcceptsA.StatusCode);
         var bAcceptsAJson = JsonDocument.Parse(await bAcceptsA.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(1, bAcceptsAJson.GetProperty("followers").GetInt32());
         Assert.Equal(0, bAcceptsAJson.GetProperty("pendingFollowRequestsCount").GetInt32());
+
+        var aSentAfterAccept = JsonDocument.Parse(await clientA.GetStringAsync("/api/v1/profile/follow-requests/sent")).RootElement;
+        Assert.Equal(0, aSentAfterAccept.GetArrayLength());
 
         // A sees acceptance notification
         var aNotifsRes = await clientA.GetAsync("/api/v1/notifications");

@@ -41,6 +41,7 @@ const fa = (n: number) => n.toLocaleString('fa-IR');
 const localFollowers = ref(props.user.followers);
 const localFollowing = ref(props.user.following);
 const localRequests = ref(props.user.pendingFollowRequestsCount ?? 0);
+const localSentRequests = ref(props.user.sentFollowRequestsCount ?? 0);
 
 watch(
   () => props.user.followers,
@@ -53,6 +54,13 @@ watch(
   (val) => {
     localFollowing.value = val;
   }
+);
+watch(
+  () => props.user.sentFollowRequestsCount,
+  (val) => {
+    localSentRequests.value = props.isOwner ? (val ?? 0) : 0;
+  },
+  { immediate: true }
 );
 watch(
   () => [props.user.pendingFollowRequestsCount, pendingFollowRequestCount.value] as const,
@@ -77,7 +85,12 @@ function openFollowModal(tab: FollowListTab) {
   followModalOpen.value = true;
 }
 
-function handleCountsUpdated(payload: { followers?: number; following?: number; requests?: number }) {
+function handleCountsUpdated(payload: {
+  followers?: number;
+  following?: number;
+  requests?: number;
+  sentRequests?: number;
+}) {
   if (typeof payload.followers === 'number') {
     localFollowers.value = payload.followers;
   }
@@ -86,6 +99,9 @@ function handleCountsUpdated(payload: { followers?: number; following?: number; 
   }
   if (typeof payload.requests === 'number') {
     localRequests.value = payload.requests;
+  }
+  if (typeof payload.sentRequests === 'number') {
+    localSentRequests.value = payload.sentRequests;
   }
 }
 
@@ -680,6 +696,7 @@ const iconBtn =
       :followers-count="localFollowers"
       :following-count="localFollowing"
       :requests-count="localRequests"
+      :sent-requests-count="localSentRequests"
       @close="followModalOpen = false"
       @counts-updated="handleCountsUpdated"
     />
