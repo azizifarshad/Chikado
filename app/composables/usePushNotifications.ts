@@ -1,5 +1,8 @@
 type PushPermissionState = 'default' | 'granted' | 'denied' | 'unsupported';
 
+const PUSH_PROMPT_DISMISS_KEY_PREFIX = 'chikado_push_prompt_dismissed_at:';
+const PUSH_PROMPT_DISMISS_DURATION_MS = 24 * 60 * 60 * 1000;
+
 function base64UrlToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
@@ -20,6 +23,44 @@ export function usePushNotifications() {
   const isSubscribed = useState<boolean>('push_subscribed', () => false);
   const needsIosInstall = useState<boolean>('push_needs_ios_install', () => false);
   const busy = useState<boolean>('push_busy', () => false);
+  const initialized = useState<boolean>('push_initialized', () => false);
+  const promptDismissed = useState<boolean>('push_prompt_dismissed', () => false);
+
+  function getPromptDismissKey(): string {
+    const userId = auth.user.value?.id || 'guest';
+    return `${PUSH_PROMPT_DISMISS_KEY_PREFIX}${userId}`;
+  }
+
+  function syncPromptDismissState() {
+    if (!import.meta.client) return;
+    const key = getPromptDismissKey();
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (!raw) {
+        promptDismissed.value = false;
+        return;
+      }
+      const ts = Number(raw);
+      if (Number.isFinite(ts) && Date.now() - ts < PUSH_PROMPT_DISMISS_DURATION_MS) {
+        promptDismissed.value = true;
+      } else {
+        window.localStorage.removeItem(key);
+        promptDismissed.value = false;
+      }
+    } catch {
+      promptDismissed.value = false;
+    }
+  }
+
+  function dismissPushPrompt() {
+    promptDismissed.value = true;
+    if (!import.meta.client) return;
+    try {
+      window.localStorage.setItem(getPromptDismissKey(), String(Date.now()));
+    } catch {
+      // Ignore storage access failures in private browsing modes.
+    }
+  }
 
   async function syncSubscriptionWithServer(sub: globalThis.PushSubscription) {
     if (!auth.isAuthenticated.value) return;
@@ -41,6 +82,8 @@ export function usePushNotifications() {
   async function refreshPushState() {
     if (!import.meta.client) return;
 
+    syncPromptDismissState();
+
     const ua = window.navigator.userAgent;
     const isIos =
       /iphone|ipad|ipod/i.test(ua) ||
@@ -60,6 +103,7 @@ export function usePushNotifications() {
     if (!canUsePush) {
       permission.value = 'unsupported';
       isSubscribed.value = false;
+      initialized.value = true;
       return;
     }
 
@@ -74,6 +118,8 @@ export function usePushNotifications() {
       }
     } catch {
       isSubscribed.value = false;
+    } finally {
+      initialized.value = true;
     }
   }
 
@@ -159,7 +205,10 @@ export function usePushNotifications() {
     isSubscribed,
     needsIosInstall,
     busy,
+    initialized,
+    promptDismissed,
     refreshPushState,
+    dismissPushPrompt,
     enablePush,
     disablePush,
   };
