@@ -8,9 +8,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   const isPublic = PUBLIC_ROUTES.has(to.path);
   if (!auth.isAuthenticated.value && !isPublic) {
-    // Keep PWA start_url ('/') returning 200 OK during unauthenticated SSR so
-    // Chrome/Samsung WebAPK minting and installability validators never hit an HTTP 302.
-    if (import.meta.server && to.path === '/') {
+    // Keep PWA start_url ('/') returning 200 OK during unauthenticated SSR, and
+    // let initial SSR hydration mount '/' cleanly before index.vue redirects to /login
+    // so Vue doesn't hydrate /login on top of the '/' loading spinner DOM.
+    const nuxtApp = useNuxtApp();
+    if (to.path === '/' && (import.meta.server || (nuxtApp.isHydrating && nuxtApp.payload.serverRendered))) {
       return;
     }
     return navigateTo('/login', { replace: true });
