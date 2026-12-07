@@ -177,7 +177,7 @@ const candidateList = computed(() =>
               <div>
                 <h2 class="text-sm font-bold text-primary-700">دوستان نزدیک (کلوز فرند)</h2>
                 <p class="text-[11px] text-primary-400">
-                  فقط افراد این لیست ویش‌لیست دوم شما را می‌بینند
+                  فقط افراد این لیست، لیست کادو دوم شما را می‌بینند
                 </p>
               </div>
             </div>

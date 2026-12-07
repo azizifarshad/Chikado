@@ -141,10 +141,10 @@ const topBtn =
                     {{
                       wishlistTitle ||
                       (visibility === 'close_friends'
-                        ? 'ویش لیست کلوز فرند'
+                        ? 'لیست کادو کلوز فرند'
                         : isOwner
-                          ? 'ویش لیست من'
-                          : 'ویش لیست')
+                          ? 'لیست کادو من'
+                          : 'لیست کادو')
                     }}
                   </span>
 

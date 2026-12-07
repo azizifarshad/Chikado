@@ -38,8 +38,8 @@ public static class WishlistVisibilityMapper
 
     public static string DefaultTitle(WishlistVisibility visibility, bool isOwner = false) => visibility switch
     {
-        WishlistVisibility.CloseFriends => "ویش لیست کلوز فرند",
-        _ => isOwner ? "ویش لیست من" : "ویش لیست"
+        WishlistVisibility.CloseFriends => "لیست کادو کلوز فرند",
+        _ => isOwner ? "لیست کادو من" : "لیست کادو"
     };
 
     public static string ResolveTitle(
@@ -58,12 +58,19 @@ public static class WishlistVisibilityMapper
         if (visibility == WishlistVisibility.CloseFriends)
         {
             return string.Equals(trimmed, "دوستان نزدیک", StringComparison.Ordinal)
+                || string.Equals(trimmed, "ویش لیست کلوز فرند", StringComparison.Ordinal)
+                || string.Equals(trimmed, "ویش‌لیست کلوز فرند", StringComparison.Ordinal)
+                || string.Equals(trimmed, "لیست کادو کلوز فرند", StringComparison.Ordinal)
                 ? DefaultTitle(WishlistVisibility.CloseFriends, isOwner)
                 : trimmed;
         }
 
         if (string.Equals(trimmed, "ویش لیست", StringComparison.Ordinal)
+            || string.Equals(trimmed, "ویش‌لیست", StringComparison.Ordinal)
             || string.Equals(trimmed, "ویش لیست من", StringComparison.Ordinal)
+            || string.Equals(trimmed, "ویش‌لیست من", StringComparison.Ordinal)
+            || string.Equals(trimmed, "لیست کادو", StringComparison.Ordinal)
+            || string.Equals(trimmed, "لیست کادو من", StringComparison.Ordinal)
             || MatchesLegacyOwnerTitle(trimmed, legacyOwnerName)
             || MatchesLegacyOwnerTitle(trimmed, legacyOwnerUsername))
         {
@@ -76,7 +83,8 @@ public static class WishlistVisibilityMapper
     private static bool MatchesLegacyOwnerTitle(string title, string? ownerIdentifier) =>
         !string.IsNullOrWhiteSpace(ownerIdentifier)
         && (string.Equals(title, $"ویش لیست {ownerIdentifier}", StringComparison.Ordinal)
-            || string.Equals(title, $"ویش‌لیست {ownerIdentifier}", StringComparison.Ordinal));
+            || string.Equals(title, $"ویش‌لیست {ownerIdentifier}", StringComparison.Ordinal)
+            || string.Equals(title, $"لیست کادو {ownerIdentifier}", StringComparison.Ordinal));
 }
 
 public sealed record WishlistReserverDto(Guid Id, string Avatar);

@@ -124,7 +124,7 @@ public sealed class WishlistService(
     {
         if (requesterId != targetUserId)
         {
-            return (false, 403, "فقط می‌توانید به ویش‌لیست خودتان کادو اضافه کنید.", null);
+            return (false, 403, "فقط می‌توانید به لیست کادو خودتان کادو اضافه کنید.", null);
         }
 
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -144,7 +144,7 @@ public sealed class WishlistService(
 
         if (!WishlistVisibilityMapper.TryParseApiString(request.Visibility, out var parsedVisibility))
         {
-            return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.", null);
+            return (false, 400, "نوع دسترسی لیست کادو نامعتبر است.", null);
         }
 
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == targetUserId, cancellationToken);
@@ -208,7 +208,7 @@ public sealed class WishlistService(
         {
             if (!WishlistVisibilityMapper.TryParseApiString(request.Visibility, out var targetVisibility))
             {
-                return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.", null);
+                return (false, 400, "نوع دسترسی لیست کادو نامعتبر است.", null);
             }
 
             if (targetVisibility != item.Wishlist.Visibility)
@@ -299,13 +299,13 @@ public sealed class WishlistService(
     {
         if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
         {
-            return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.", null);
+            return (false, 400, "نوع دسترسی لیست کادو نامعتبر است.", null);
         }
 
         var trimmed = title?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed) || trimmed.Length > 200)
         {
-            return (false, 400, "عنوان ویش‌لیست باید بین ۱ تا ۲۰۰ کاراکتر باشد.", null);
+            return (false, 400, "عنوان لیست کادو باید بین ۱ تا ۲۰۰ کاراکتر باشد.", null);
         }
 
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
@@ -333,7 +333,7 @@ public sealed class WishlistService(
     {
         if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
         {
-            return (false, 400, "نوع دسترسی ویش‌لیست نامعتبر است.");
+            return (false, 400, "نوع دسترسی لیست کادو نامعتبر است.");
         }
 
         var wishlist = await dbContext.Wishlists
@@ -393,7 +393,7 @@ public sealed class WishlistService(
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
         if (owner is null)
         {
-            return (false, 404, "صاحب ویش‌لیست یافت نشد.", null);
+            return (false, 404, "صاحب لیست کادو یافت نشد.", null);
         }
 
         var target = await dbContext.Users
@@ -477,7 +477,7 @@ public sealed class WishlistService(
 
         if (!hasAccess)
         {
-            return (false, 403, "شما به این ویش‌لیست دسترسی ندارید.", null);
+            return (false, 403, "شما به این لیست کادو دسترسی ندارید.", null);
         }
 
         var activeReservation = await dbContext.GiftReservations
@@ -556,7 +556,7 @@ public sealed class WishlistService(
 
         if (!hasAccess)
         {
-            return (false, 403, "شما به این ویش‌لیست دسترسی ندارید.", null);
+            return (false, 403, "شما به این لیست کادو دسترسی ندارید.", null);
         }
 
         var existing = await dbContext.WishlistFavorites

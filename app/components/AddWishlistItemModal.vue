@@ -59,8 +59,8 @@ const link = ref('');
 const note = ref('');
 const price = ref<string>('');
 const visibility = ref<WishlistVisibility>('followers');
-const followersTitle = ref('ویش لیست من');
-const closeFriendsTitle = ref('ویش لیست کلوز فرند');
+const followersTitle = ref('لیست کادو من');
+const closeFriendsTitle = ref('لیست کادو کلوز فرند');
 
 const imageFile = ref<File | null>(null);
 const imagePreview = ref('');
@@ -350,7 +350,7 @@ async function handleAddItem() {
     }
 
     await refreshNuxtData();
-    notify.success('کادو با موفقیت به ویش‌لیست اضافه شد');
+    notify.success('کادو با موفقیت به لیست کادو اضافه شد');
     emit('saved', created);
     emit('close');
   } catch {
@@ -414,7 +414,7 @@ onBeforeUnmount(() => {
           <p class="mt-1 text-xs leading-5 text-primary-400">
             {{
               isEditMode
-                ? 'مشخصات کادو یا ویش‌لیست مقصد آن را تغییر بده.'
+                ? 'مشخصات کادو یا لیست کادو مقصد آن را تغییر بده.'
                 : 'علاقه‌مندی‌های خود را با دوستانت به اشتراک بگذار تا بتوانند آن‌ها را برایت بخرند.'
             }}
           </p>
@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
             :disabled="!isFormValid || isSubmitting"
             class="mt-1 flex h-[52px] w-full items-center justify-center rounded-2xl bg-accent-500 text-sm font-semibold text-white transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span v-if="!isSubmitting">{{ isEditMode ? 'ذخیره تغییرات' : 'افزودن به ویش‌لیست' }}</span>
+            <span v-if="!isSubmitting">{{ isEditMode ? 'ذخیره تغییرات' : 'افزودن به لیست کادو' }}</span>
             <span v-else class="flex items-center gap-2">
               <svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />

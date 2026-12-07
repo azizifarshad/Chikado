@@ -27,7 +27,7 @@ if (error.value || !data.value) {
     statusCode: status === 403 ? 403 : 404,
     statusMessage:
       status === 403
-        ? 'شما به این ویش‌لیست دسترسی ندارید'
+        ? 'شما به این لیست کادو دسترسی ندارید'
         : 'لیست پیدا نشد',
     fatal: true,
   });

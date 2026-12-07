@@ -21,7 +21,7 @@ public static class WishlistEndpoints
             var (found, forbidden, invalidVisibility, data) = await wishlistService.GetWishlistByUserIdAsync(id, requesterId, visibility, ct);
             if (invalidVisibility)
             {
-                return Results.BadRequest(new { success = false, message = "نوع دسترسی ویش‌لیست نامعتبر است." });
+                return Results.BadRequest(new { success = false, message = "نوع دسترسی لیست کادو نامعتبر است." });
             }
             if (!found)
             {
@@ -29,7 +29,7 @@ public static class WishlistEndpoints
             }
             if (forbidden)
             {
-                return Results.Json(new { success = false, message = "شما به این ویش‌لیست دسترسی ندارید." }, statusCode: 403);
+                return Results.Json(new { success = false, message = "شما به این لیست کادو دسترسی ندارید." }, statusCode: 403);
             }
             return Results.Ok(data);
         }).WithTags("Wishlist");
@@ -67,7 +67,7 @@ public static class WishlistEndpoints
             }
             if (forbidden)
             {
-                return Results.Json(new { success = false, message = "شما به این ویش‌لیست دسترسی ندارید." }, statusCode: 403);
+                return Results.Json(new { success = false, message = "شما به این لیست کادو دسترسی ندارید." }, statusCode: 403);
             }
             return Results.Ok(detail);
         }).WithTags("Wishlist");

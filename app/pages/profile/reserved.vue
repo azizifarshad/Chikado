@@ -98,7 +98,7 @@ const { data: reserved, status, error, refresh } = await useApiFetch<ReservedIte
           هنوز کادویی را رزرو نکرده‌اید.
         </p>
         <p class="mt-1 text-xs text-primary-350">
-          به ویش‌لیست دوستانت سر بزن و کادوی موردنظرت را رزرو کن.
+          به لیست کادو دوستانت سر بزن و کادوی موردنظرت را رزرو کن.
         </p>
       </div>
     </div>

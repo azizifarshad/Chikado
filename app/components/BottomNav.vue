@@ -57,8 +57,8 @@ function isActive(match: string[]) {
       <button
         type="button"
         class="pointer-events-auto flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-accent-500 text-white shadow-[0_8px_30px_rgba(251,89,69,0.35)] transition duration-200 hover:scale-105 active:scale-90"
-        aria-label="افزودن کادو به ویش‌لیست"
-        title="افزودن کادو به ویش‌لیست"
+        aria-label="افزودن کادو به لیست کادو"
+        title="افزودن کادو به لیست کادو"
         @click="isAddModalOpen = true"
       >
         <IconPlus class="h-6 w-6 stroke-2" />

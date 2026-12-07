@@ -7,10 +7,10 @@ namespace Chikado.UnitTests;
 public sealed class WishlistTitlesTests
 {
     [Theory]
-    [InlineData(WishlistVisibility.Followers, true, "ویش لیست من")]
-    [InlineData(WishlistVisibility.Followers, false, "ویش لیست")]
-    [InlineData(WishlistVisibility.CloseFriends, true, "ویش لیست کلوز فرند")]
-    [InlineData(WishlistVisibility.CloseFriends, false, "ویش لیست کلوز فرند")]
+    [InlineData(WishlistVisibility.Followers, true, "لیست کادو من")]
+    [InlineData(WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData(WishlistVisibility.CloseFriends, true, "لیست کادو کلوز فرند")]
+    [InlineData(WishlistVisibility.CloseFriends, false, "لیست کادو کلوز فرند")]
     public void DefaultTitle_ReturnsExpectedLocalizedTitle(
         WishlistVisibility visibility,
         bool isOwner,
@@ -20,16 +20,21 @@ public sealed class WishlistTitlesTests
     }
 
     [Theory]
-    [InlineData(null, WishlistVisibility.Followers, true, "ویش لیست من")]
-    [InlineData(null, WishlistVisibility.Followers, false, "ویش لیست")]
-    [InlineData("ویش لیست", WishlistVisibility.Followers, true, "ویش لیست من")]
-    [InlineData("ویش لیست", WishlistVisibility.Followers, false, "ویش لیست")]
-    [InlineData("ویش لیست من", WishlistVisibility.Followers, false, "ویش لیست")]
-    [InlineData("ویش لیست فرزانه", WishlistVisibility.Followers, true, "ویش لیست من")]
-    [InlineData("ویش‌لیست فرزانه", WishlistVisibility.Followers, false, "ویش لیست")]
-    [InlineData("ویش لیست farzane.azizi", WishlistVisibility.Followers, true, "ویش لیست من")]
-    [InlineData("دوستان نزدیک", WishlistVisibility.CloseFriends, true, "ویش لیست کلوز فرند")]
-    [InlineData("دوستان نزدیک", WishlistVisibility.CloseFriends, false, "ویش لیست کلوز فرند")]
+    [InlineData(null, WishlistVisibility.Followers, true, "لیست کادو من")]
+    [InlineData(null, WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData("لیست کادو", WishlistVisibility.Followers, true, "لیست کادو من")]
+    [InlineData("لیست کادو", WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData("لیست کادو من", WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData("ویش لیست", WishlistVisibility.Followers, true, "لیست کادو من")]
+    [InlineData("ویش لیست", WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData("ویش لیست من", WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData("ویش لیست فرزانه", WishlistVisibility.Followers, true, "لیست کادو من")]
+    [InlineData("ویش‌لیست فرزانه", WishlistVisibility.Followers, false, "لیست کادو")]
+    [InlineData("ویش لیست farzane.azizi", WishlistVisibility.Followers, true, "لیست کادو من")]
+    [InlineData("دوستان نزدیک", WishlistVisibility.CloseFriends, true, "لیست کادو کلوز فرند")]
+    [InlineData("دوستان نزدیک", WishlistVisibility.CloseFriends, false, "لیست کادو کلوز فرند")]
+    [InlineData("ویش لیست کلوز فرند", WishlistVisibility.CloseFriends, true, "لیست کادو کلوز فرند")]
+    [InlineData("ویش لیست کلوز فرند", WishlistVisibility.CloseFriends, false, "لیست کادو کلوز فرند")]
     [InlineData("لیست هدیه تولد", WishlistVisibility.Followers, true, "لیست هدیه تولد")]
     [InlineData("لیست هدیه تولد", WishlistVisibility.Followers, false, "لیست هدیه تولد")]
     [InlineData("VIP List", WishlistVisibility.CloseFriends, false, "VIP List")]

@@ -92,7 +92,7 @@ async function saveTitle() {
       emit('title-updated', updated.title);
     }
     editingTitle.value = false;
-    notify.success('عنوان ویش‌لیست ذخیره شد');
+    notify.success('عنوان لیست کادو ذخیره شد');
   } catch {
     notify.error('ویرایش عنوان انجام نشد');
   } finally {
@@ -293,7 +293,7 @@ const iconBtn =
         class="w-full max-w-sm rounded-3xl border border-box-300 bg-box-primary p-6 shadow-2xl"
       >
         <h3 class="text-base font-bold text-primary-700">
-          {{ deletingItem ? 'حذف کادو' : 'حذف ویش‌لیست' }}
+          {{ deletingItem ? 'حذف کادو' : 'حذف لیست کادو' }}
         </h3>
         <p class="mt-2 text-xs leading-6 text-primary-400">
           {{

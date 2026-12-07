@@ -110,7 +110,7 @@ const effectiveFollowStatus = computed(() => resolveOutgoingFollowStatus(props.u
 const followButtonLabel = computed(() => getFollowStateLabel(props.user));
 
 const wishlistTitle = computed(() =>
-  props.isOwner ? 'ویش لیست من' : 'ویش لیست',
+  props.isOwner ? 'لیست کادو من' : 'لیست کادو',
 );
 const wishlistBase = computed(() =>
   props.isOwner ? '/profile/wishlist' : `/users/${props.user.id}/wishlist`,
@@ -122,7 +122,7 @@ const displayedWishlists = computed<UserWishlistSummary[]>(() => {
     return [
       {
         id: 'default',
-        title: props.isOwner ? 'ویش لیست من' : 'ویش لیست',
+        title: props.isOwner ? 'لیست کادو من' : 'لیست کادو',
         visibility: 'followers',
         itemCount: props.wishlistCount,
         items: props.wishlist,
@@ -256,12 +256,12 @@ async function confirmDeleteWishlist() {
   try {
     const ok = await deleteWishlist(target.visibility);
     if (!ok) {
-      notify.error('حذف ویش‌لیست انجام نشد');
+      notify.error('حذف لیست کادو انجام نشد');
       return;
     }
     deletingWishlistTarget.value = null;
     await refreshNuxtData();
-    notify.success('ویش‌لیست پاک شد');
+    notify.success('لیست کادو پاک شد');
   } finally {
     deletingWishlistBusy.value = false;
   }
@@ -287,9 +287,9 @@ async function saveEditTitle(w: UserWishlistSummary) {
       w.title = updated.title;
     }
     editingVisibility.value = null;
-    notify.success('عنوان ویش‌لیست ذخیره شد');
+    notify.success('عنوان لیست کادو ذخیره شد');
   } catch {
-    notify.error('ویرایش عنوان ویش‌لیست انجام نشد');
+    notify.error('ویرایش عنوان لیست کادو انجام نشد');
   } finally {
     renamingBusy.value = false;
   }
@@ -508,7 +508,7 @@ const iconBtn =
             <button
               type="button"
               class="flex h-8 w-8 items-center justify-center rounded-full text-primary-500 transition hover:bg-box-secondary active:scale-95"
-              aria-label="گزینه‌های ویش‌لیست"
+              aria-label="گزینه‌های لیست کادو"
               aria-haspopup="menu"
               :aria-expanded="openMenuVisibility === w.visibility"
               @click.stop="toggleWishlistMenu(w.visibility)"
@@ -558,7 +558,7 @@ const iconBtn =
                   @click="handleOpenDeleteWishlist(w)"
                 >
                   <IconTrash class="h-4 w-4" />
-                  <span>حذف ویش‌لیست</span>
+                  <span>حذف لیست کادو</span>
                 </button>
               </div>
             </Transition>
@@ -620,7 +620,7 @@ const iconBtn =
           </button>
         </div>
 
-        <p v-else class="mt-6 text-center text-sm text-primary-350">هنوز کادویی به این ویش‌لیست اضافه نشده.</p>
+        <p v-else class="mt-6 text-center text-sm text-primary-350">هنوز کادویی به این لیست کادو اضافه نشده.</p>
       </section>
 
       <!-- Visitor without access to any wishlist -->
@@ -632,12 +632,12 @@ const iconBtn =
           <span class="flex h-11 w-11 items-center justify-center rounded-full bg-box-secondary text-primary-400">
             <IconLock class="h-5 w-5" />
           </span>
-          <p class="text-sm font-semibold text-primary-700">ویش‌لیست خصوصی است</p>
+          <p class="text-sm font-semibold text-primary-700">لیست کادو خصوصی است</p>
           <p class="text-xs leading-5 text-primary-400">
             {{
               effectiveFollowStatus === 'pending'
-                ? 'درخواست دنبال کردن شما در انتظار تایید است. پس از تایید می‌توانید ویش‌لیست را ببینید.'
-                : 'برای مشاهده ویش‌لیست این کاربر باید او را دنبال کنید.'
+                ? 'درخواست دنبال کردن شما در انتظار تایید است. پس از تایید می‌توانید لیست کادو را ببینید.'
+                : 'برای مشاهده لیست کادو این کاربر باید او را دنبال کنید.'
             }}
           </p>
         </div>
@@ -748,7 +748,7 @@ const iconBtn =
         aria-modal="true"
         class="w-full max-w-sm rounded-3xl border border-box-300 bg-box-primary p-6 shadow-2xl"
       >
-        <h3 class="text-base font-bold text-primary-700">حذف ویش‌لیست</h3>
+        <h3 class="text-base font-bold text-primary-700">حذف لیست کادو</h3>
         <p class="mt-2 text-xs leading-6 text-primary-400">
           تمام کادوهای داخل «{{ deletingWishlistTarget.title }}» حذف می‌شوند. مطمئن هستید؟
         </p>
