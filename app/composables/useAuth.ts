@@ -91,6 +91,7 @@ export function useAuth() {
   const checked = useState<boolean>('auth_checked', () => false);
   const lastAuthAt = useState<number>('auth_last_refreshed_at', () => 0);
   const isAuthenticated = computed(() => user.value !== null);
+  const isAdmin = computed(() => user.value?.role === 'Admin');
 
   // Capture SSR event & request-scoped fetcher synchronously before any await.
   const ssrEvent = import.meta.server ? useRequestEvent() : undefined;
@@ -395,6 +396,7 @@ export function useAuth() {
     user,
     checked,
     isAuthenticated,
+    isAdmin,
     fetchMe,
     refreshSession,
     hasSessionHint,

@@ -21,4 +21,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (auth.isAuthenticated.value && (to.path === '/login' || to.path === '/register')) {
     return navigateTo('/', { replace: true });
   }
+
+  if (to.path === '/admin' || to.path.startsWith('/admin/')) {
+    if (!auth.isAdmin.value) {
+      return navigateTo('/', { replace: true });
+    }
+  }
 });

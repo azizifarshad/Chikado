@@ -1,3 +1,4 @@
+using Chikado.Application.Admin;
 using Chikado.Application.Auth;
 using Chikado.Application.Auth.Contracts;
 using Chikado.Application.Auth.Interfaces;
@@ -138,6 +139,10 @@ public sealed class AuthService(
         }
 
         user.IsPhoneVerified = true;
+        if (AdminIdentity.IsDesignatedAdmin(user.Username, user.PhoneNumber))
+        {
+            user.Role = Domain.Enums.UserRole.Admin;
+        }
         user.UpdatedAt = DateTimeOffset.UtcNow;
         var tokens = await IssueSessionTokensAsync(user, cancellationToken);
 

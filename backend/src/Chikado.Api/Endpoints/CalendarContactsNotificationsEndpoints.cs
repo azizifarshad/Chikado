@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Chikado.Api.Auth;
 using Chikado.Application.Calendar.Contracts;
 using Chikado.Application.Calendar.Interfaces;
 using Chikado.Application.Contacts.Contracts;
@@ -92,7 +93,7 @@ public static class CalendarContactsNotificationsEndpoints
             return succeeded
                 ? Results.Created($"/api/v1/calendar/events/{ev!.Id}", ev)
                 : Results.Json(new { success = false, message }, statusCode: statusCode);
-        }).WithTags("Admin").RequireAuthorization(policy => policy.RequireRole("Admin"));
+        }).WithTags("Admin").RequireAuthorization(AdminRoleRequirement.PolicyName);
 
         var contactsGroup = endpoints.MapGroup("/api/v1/contacts")
             .WithTags("Contacts")

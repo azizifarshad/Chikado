@@ -739,18 +739,6 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                     b.Navigation("RecipientUser");
                 });
 
-            modelBuilder.Entity("Chikado.Domain.Entities.RefreshToken", b =>
-                {
-                    b.HasOne("Chikado.Domain.Entities.User", "User")
-                        .WithMany("RefreshTokens")
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_refresh_tokens_users_user_id");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Chikado.Domain.Entities.PushSubscription", b =>
                 {
                     b.HasOne("Chikado.Domain.Entities.User", "User")
@@ -759,6 +747,18 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_push_subscriptions_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Chikado.Domain.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("Chikado.Domain.Entities.User", "User")
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_tokens_users_user_id");
 
                     b.Navigation("User");
                 });

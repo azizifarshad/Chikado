@@ -1,3 +1,4 @@
+using Chikado.Application.Admin.Interfaces;
 using Chikado.Application.Auth.Interfaces;
 using Chikado.Application.Calendar.Interfaces;
 using Chikado.Application.Contacts.Interfaces;
@@ -6,6 +7,7 @@ using Chikado.Application.Realtime;
 using Chikado.Application.Storage;
 using Chikado.Application.Users.Interfaces;
 using Chikado.Application.Wishlists.Interfaces;
+using Chikado.Infrastructure.Admin;
 using Chikado.Infrastructure.Auth;
 using Chikado.Infrastructure.Auth.Options;
 using Chikado.Infrastructure.Calendar;
@@ -57,6 +59,7 @@ public static class DependencyInjection
         services.AddSingleton<SseRealtimeNotifier>();
         services.AddSingleton<IRealtimeNotifier>(sp => sp.GetRequiredService<SseRealtimeNotifier>());
         services.AddScoped<IUserProfileService, UserProfileService>();
+        services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<IWishlistService, WishlistService>();
         services.AddScoped<ICalendarService, CalendarService>();
         services.AddHttpClient<ICalendarOccasionSyncService, CalendarOccasionSyncService>(client =>

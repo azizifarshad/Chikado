@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Chikado.Api.Auth;
 using Chikado.Api.Endpoints;
 using Chikado.Api.Middleware;
 using Chikado.Infrastructure;
@@ -11,6 +12,7 @@ using Chikado.Infrastructure.Storage;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -68,7 +70,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddScoped<IAuthorizationHandler, AdminRoleHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AdminRoleRequirement.PolicyName, policy =>
+        policy.RequireAuthenticatedUser().AddRequirements(new AdminRoleRequirement()));
+});
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:3000"];
@@ -129,6 +136,7 @@ app.MapWishlistEndpoints();
 app.MapCalendarContactsNotificationsEndpoints();
 app.MapPushEndpoints();
 app.MapRealtimeEndpoints();
+app.MapAdminEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(postgresConnection))
 {
@@ -137,6 +145,7 @@ if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(post
         var dbContext = scope.ServiceProvider.GetRequiredService<ChikadoDbContext>();
         await dbContext.Database.MigrateAsync();
         await SystemCalendarSeeder.SeedAsync(dbContext);
+        await SystemAdminSeeder.SeedAsync(dbContext);
     }
 
     var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();

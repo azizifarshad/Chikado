@@ -112,3 +112,16 @@ export function formatPriceInPersianWords(tomans: number): string {
   const words = numberToPersianWords(tomans);
   return words ? `${words} تومان` : '';
 }
+
+/** Formats E.164 Iranian phone numbers cleanly for UI display ("+989123456789" -> "09123456789"). */
+export function formatIranPhoneForDisplay(phoneNumber: string | null | undefined): string {
+  if (!phoneNumber) return '';
+  const cleaned = toEnglishDigits(phoneNumber).trim();
+  if (/^\+989\d{9}$/.test(cleaned)) {
+    return `0${cleaned.slice(3)}`;
+  }
+  if (/^989\d{9}$/.test(cleaned)) {
+    return `0${cleaned.slice(2)}`;
+  }
+  return cleaned;
+}
