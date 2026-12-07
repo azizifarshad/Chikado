@@ -95,7 +95,7 @@ async function loadInitial() {
     }
     suggestions.value = Array.from(map.values());
   } catch {
-    notify.error('خطا در دریافت لیست کلوز فرند');
+    notify.error('خطا در دریافت لیست دوستای خاص');
   } finally {
     loading.value = false;
   }
@@ -128,17 +128,17 @@ async function toggleUser(user: CloseFriendUser) {
     if (isSelected) {
       await removeCloseFriend(user.id);
       selected.value = selected.value.filter((u) => u.id !== user.id);
-      notify.success(`${user.name} از کلوز فرند حذف شد`);
+      notify.success(`${user.name} از دوستای خاص حذف شد`);
     } else {
       const added = await addCloseFriend(user.id);
       if (!selectedIds.value.has(added.id)) {
         selected.value = [added, ...selected.value];
       }
-      notify.success(`${added.name} به کلوز فرند اضافه شد`);
+      notify.success(`${added.name} به دوستای خاص اضافه شد`);
     }
     emit('updated', selected.value.length);
   } catch {
-    notify.error('به‌روزرسانی لیست کلوز فرند انجام نشد');
+    notify.error('به‌روزرسانی لیست دوستای خاص انجام نشد');
   } finally {
     busyMap.value[user.id] = false;
   }
@@ -166,7 +166,7 @@ const candidateList = computed(() =>
           dir="rtl"
           role="dialog"
           aria-modal="true"
-          aria-label="مدیریت کلوز فرند"
+          aria-label="مدیریت دوستای خاص"
           class="flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-box-300 bg-box-primary shadow-2xl sm:max-w-md sm:rounded-3xl"
         >
           <div class="flex items-center justify-between border-b border-box-300/70 px-5 py-4">
@@ -175,7 +175,7 @@ const candidateList = computed(() =>
                 <IconStar class="h-4 w-4" />
               </span>
               <div>
-                <h2 class="text-sm font-bold text-primary-700">دوستان نزدیک (کلوز فرند)</h2>
+                <h2 class="text-sm font-bold text-primary-700">دوستای خاص</h2>
                 <p class="text-[11px] text-primary-400">
                   فقط افراد این لیست، لیست کادو دوم شما را می‌بینند
                 </p>

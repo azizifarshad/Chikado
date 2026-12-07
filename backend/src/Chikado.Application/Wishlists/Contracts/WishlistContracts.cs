@@ -38,7 +38,7 @@ public static class WishlistVisibilityMapper
 
     public static string DefaultTitle(WishlistVisibility visibility, bool isOwner = false) => visibility switch
     {
-        WishlistVisibility.CloseFriends => "لیست کادو کلوز فرند",
+        WishlistVisibility.CloseFriends => "لیست کادو دوستای خاص",
         _ => isOwner ? "لیست کادو من" : "لیست کادو"
     };
 
@@ -58,6 +58,8 @@ public static class WishlistVisibilityMapper
         if (visibility == WishlistVisibility.CloseFriends)
         {
             return string.Equals(trimmed, "دوستان نزدیک", StringComparison.Ordinal)
+                || string.Equals(trimmed, "دوستای خاص", StringComparison.Ordinal)
+                || string.Equals(trimmed, "لیست کادو دوستای خاص", StringComparison.Ordinal)
                 || string.Equals(trimmed, "ویش لیست کلوز فرند", StringComparison.Ordinal)
                 || string.Equals(trimmed, "ویش‌لیست کلوز فرند", StringComparison.Ordinal)
                 || string.Equals(trimmed, "لیست کادو کلوز فرند", StringComparison.Ordinal)

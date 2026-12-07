@@ -141,7 +141,7 @@ const topBtn =
                     {{
                       wishlistTitle ||
                       (visibility === 'close_friends'
-                        ? 'لیست کادو کلوز فرند'
+                        ? 'لیست کادو دوستای خاص'
                         : isOwner
                           ? 'لیست کادو من'
                           : 'لیست کادو')
@@ -158,7 +158,7 @@ const topBtn =
                     {{
                       otherVisibility === 'followers'
                         ? 'انتقال به لیست اصلی (دنبال‌کننده‌ها)'
-                        : 'انتقال به کلوز فرند'
+                        : 'انتقال به دوستای خاص'
                     }}
                   </button>
                 </div>

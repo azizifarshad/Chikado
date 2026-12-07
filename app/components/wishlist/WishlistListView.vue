@@ -192,7 +192,7 @@ const iconBtn =
           >
             <IconStar v-if="visibility === 'close_friends'" class="h-3 w-3" />
             <IconAccountGroup v-else class="h-3 w-3" />
-            {{ visibility === 'close_friends' ? 'کلوز فرند' : 'دنبال‌کننده‌ها' }}
+            {{ visibility === 'close_friends' ? 'دوستای خاص' : 'دنبال‌کننده‌ها' }}
           </span>
         </div>
 
@@ -203,7 +203,7 @@ const iconBtn =
             @click="closeFriendsOpen = true"
           >
             <IconStar class="h-3.5 w-3.5" />
-            مدیریت کلوز فرند
+            مدیریت دوستای خاص
           </button>
         </div>
       </header>

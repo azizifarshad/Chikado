@@ -387,7 +387,7 @@ public sealed class WishlistService(
     {
         if (ownerId == viewerUserId)
         {
-            return (false, 400, "نمی‌توانید خودتان را به دوستان نزدیک اضافه کنید.", null);
+            return (false, 400, "نمی‌توانید خودتان را به دوستای خاص اضافه کنید.", null);
         }
 
         var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);

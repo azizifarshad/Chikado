@@ -60,7 +60,7 @@ const note = ref('');
 const price = ref<string>('');
 const visibility = ref<WishlistVisibility>('followers');
 const followersTitle = ref('لیست کادو من');
-const closeFriendsTitle = ref('لیست کادو کلوز فرند');
+const closeFriendsTitle = ref('لیست کادو دوستای خاص');
 
 const imageFile = ref<File | null>(null);
 const imagePreview = ref('');
@@ -460,7 +460,7 @@ onBeforeUnmount(() => {
                 <span class="truncate w-full text-xs font-bold text-primary-700">
                   {{ closeFriendsTitle }}
                 </span>
-                <span class="text-[10px] text-emerald-600 dark:text-emerald-400">فقط کلوز فرند</span>
+                <span class="text-[10px] text-emerald-600 dark:text-emerald-400">فقط دوستای خاص</span>
               </button>
             </div>
           </div>

@@ -43,7 +43,7 @@ async function onMove(target: WishlistVisibility) {
     notify.success(
       target === 'followers'
         ? 'کادو به لیست اصلی (فالوئرها) منتقل شد'
-        : 'کادو به لیست کلوز فرند منتقل شد'
+        : 'کادو به لیست دوستای خاص منتقل شد'
     );
   } finally {
     busy.value = false;

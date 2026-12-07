@@ -547,7 +547,7 @@ const iconBtn =
                   @click="handleOpenCloseFriends"
                 >
                   <IconStar class="h-4 w-4" />
-                  <span>مدیریت کلوز فرند</span>
+                  <span>مدیریت دوستای خاص</span>
                 </button>
 
                 <button
