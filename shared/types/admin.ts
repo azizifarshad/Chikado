@@ -1,9 +1,13 @@
+import type { UserGender } from './user';
+
 export interface AdminUserSummary {
   id: string;
   username: string;
   name: string;
   phoneNumber: string;
   birthDate: string;
+  gender: UserGender;
+  bio: string | null;
   avatar: string;
   role: string;
   isPhoneVerified: boolean;
@@ -11,6 +15,18 @@ export interface AdminUserSummary {
   contactsCount: number;
   followersCount: number;
   followingCount: number;
+}
+
+export interface AdminUpdateUserPayload {
+  name?: string;
+  username?: string;
+  phoneNumber?: string;
+  birthDate?: string;
+  gender?: UserGender;
+  bio?: string;
+  role?: 'User' | 'Admin';
+  isPhoneVerified?: boolean;
+  newPassword?: string;
 }
 
 export interface AdminContactItem {

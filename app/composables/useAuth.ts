@@ -344,6 +344,23 @@ export function useAuth() {
     return res;
   }
 
+  async function loginAdminWithPassword(payload: {
+    identifier: string;
+    password: string;
+  }): Promise<AuthApiResponse> {
+    const res = await $fetch<AuthApiResponse>('/api/v1/admin/auth/login', {
+      method: 'POST',
+      body: payload,
+      credentials: 'include',
+    });
+    if (res.success && res.user) {
+      user.value = res.user;
+      checked.value = true;
+      markSessionAlive();
+    }
+    return res;
+  }
+
   async function loginWithOtp(payload: {
     phoneNumber: string;
     code: string;
@@ -405,6 +422,7 @@ export function useAuth() {
     verifyOtp,
     sendOtp,
     loginWithPassword,
+    loginAdminWithPassword,
     loginWithOtp,
     resetPassword,
     logout,

@@ -72,15 +72,37 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NUXT_APP_TARGET: web
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     environment:
+      NUXT_APP_TARGET: web
+      NUXT_PUBLIC_APP_TARGET: web
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8080}
       NUXT_API_INTERNAL_BASE: ${NUXT_API_INTERNAL_BASE:-http://backend:8080}
     ports:
       - "${NUXT_PORT:-3000}:3000"
+
+  admin-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NUXT_APP_TARGET: admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NUXT_APP_TARGET: admin
+      NUXT_PUBLIC_APP_TARGET: admin
+      NUXT_PUBLIC_API_BASE: ${NUXT_ADMIN_PUBLIC_API_BASE:-http://localhost:8080}
+      NUXT_API_INTERNAL_BASE: ${NUXT_API_INTERNAL_BASE:-http://backend:8080}
+    ports:
+      - "${ADMIN_PORT:-3001}:3000"
 
 volumes:
   postgres_data:

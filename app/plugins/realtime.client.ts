@@ -1,4 +1,8 @@
 export default defineNuxtPlugin(() => {
+  if (useRuntimeConfig().public.appTarget === 'admin') {
+    return;
+  }
+
   const auth = useAuth();
   const realtime = useRealtime();
   const notifications = useNotifications();

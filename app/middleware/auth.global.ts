@@ -1,9 +1,30 @@
 const PUBLIC_ROUTES = new Set(['/login', '/register', '/forget', '/about']);
 
 export default defineNuxtRouteMiddleware(async (to) => {
+  const isAdminApp = useRuntimeConfig().public.appTarget === 'admin';
   const auth = useAuth();
   if (!auth.user.value && !auth.checked.value) {
     await auth.fetchMe();
+  }
+
+  if (isAdminApp) {
+    if (auth.isAuthenticated.value && !auth.isAdmin.value) {
+      await auth.logout();
+      if (to.path !== '/login') {
+        return navigateTo('/login', { replace: true });
+      }
+      return;
+    }
+
+    if (!auth.isAuthenticated.value && to.path !== '/login') {
+      return navigateTo('/login', { replace: true });
+    }
+
+    if (auth.isAuthenticated.value && auth.isAdmin.value && to.path === '/login') {
+      return navigateTo('/', { replace: true });
+    }
+
+    return;
   }
 
   const isPublic = PUBLIC_ROUTES.has(to.path);
@@ -20,11 +41,5 @@ export default defineNuxtRouteMiddleware(async (to) => {
 
   if (auth.isAuthenticated.value && (to.path === '/login' || to.path === '/register')) {
     return navigateTo('/', { replace: true });
-  }
-
-  if (to.path === '/admin' || to.path.startsWith('/admin/')) {
-    if (!auth.isAdmin.value) {
-      return navigateTo('/', { replace: true });
-    }
   }
 });

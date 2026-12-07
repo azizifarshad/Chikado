@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { initTheme } = useTheme();
+const isAdminApp = useRuntimeConfig().public.appTarget === 'admin';
 
 onMounted(() => {
   initTheme();
@@ -10,6 +11,8 @@ onMounted(() => {
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
-  <PwaInstallBanner />
-  <PushPromptModal />
+  <template v-if="!isAdminApp">
+    <PwaInstallBanner />
+    <PushPromptModal />
+  </template>
 </template>

@@ -222,4 +222,124 @@ public sealed class AdminEndpointsTests : IAsyncLifetime
         var missingRes = await adminClient.GetAsync($"/api/v1/admin/users/{Guid.NewGuid()}/relations");
         Assert.Equal(HttpStatusCode.NotFound, missingRes.StatusCode);
     }
+
+    [Fact]
+    public async Task AdminAuthAndUserManagement_EnforcesGuards_UpdatesAllFields_AndDeletesUsers()
+    {
+        using var adminLoginClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var rejectedLoginClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var verifyClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        var nonAdminLoginRes = await rejectedLoginClient.PostAsJsonAsync(
+            "/api/v1/admin/auth/login",
+            new { identifier = "ali_user", password = "Pass123!" });
+        Assert.Equal(HttpStatusCode.Forbidden, nonAdminLoginRes.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await rejectedLoginClient.GetAsync("/api/v1/admin/users")).StatusCode);
+
+        var badPassRes = await rejectedLoginClient.PostAsJsonAsync(
+            "/api/v1/admin/auth/login",
+            new { identifier = "fishiaz", password = "WrongPassword!" });
+        Assert.Equal(HttpStatusCode.Unauthorized, badPassRes.StatusCode);
+
+        var okAdminLogin = await adminLoginClient.PostAsJsonAsync(
+            "/api/v1/admin/auth/login",
+            new { identifier = "fishiaz", password = "Pass123!" });
+        Assert.Equal(HttpStatusCode.OK, okAdminLogin.StatusCode);
+
+        var users = await adminLoginClient.GetFromJsonAsync<List<AdminUserSummaryDto>>("/api/v1/admin/users");
+        Assert.NotNull(users);
+        var fishiazId = Assert.Single(users, u => u.Username == "fishiaz").Id;
+        var mahtabId = Assert.Single(users, u => u.Username == "mahtab").Id;
+        var pendingId = Assert.Single(users, u => u.Username == "pending_u").Id;
+
+        // Duplicate username -> 409
+        var dupUsernameRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{_targetUserId}",
+            new { username = "sara_c" });
+        Assert.Equal(HttpStatusCode.Conflict, dupUsernameRes.StatusCode);
+
+        // Duplicate phone -> 409
+        var dupPhoneRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{_targetUserId}",
+            new { phoneNumber = "09121114455" });
+        Assert.Equal(HttpStatusCode.Conflict, dupPhoneRes.StatusCode);
+
+        // Self-demotion and self-unverify blocked -> 400
+        var selfDemoteRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{fishiazId}",
+            new { role = "User" });
+        Assert.Equal(HttpStatusCode.BadRequest, selfDemoteRes.StatusCode);
+
+        var selfUnverifyRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{fishiazId}",
+            new { isPhoneVerified = false });
+        Assert.Equal(HttpStatusCode.BadRequest, selfUnverifyRes.StatusCode);
+
+        // Designated admin role downgrade blocked -> 400
+        var designatedDemoteRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{mahtabId}",
+            new { role = "User" });
+        Assert.Equal(HttpStatusCode.BadRequest, designatedDemoteRes.StatusCode);
+
+        // Full user edit -> 200 and persisted
+        var patchRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{_targetUserId}",
+            new
+            {
+                name = "علی ویرایش‌شده",
+                username = "ali_edited",
+                phoneNumber = "09129998877",
+                birthDate = "1997-07-07",
+                gender = "male",
+                bio = "بیو جدید از پنل ادمین",
+                role = "Admin",
+                isPhoneVerified = true,
+                newPassword = "NewStrongPass99!"
+            });
+        Assert.Equal(HttpStatusCode.OK, patchRes.StatusCode);
+
+        var updated = await patchRes.Content.ReadFromJsonAsync<AdminUserSummaryDto>();
+        Assert.NotNull(updated);
+        Assert.Equal("علی ویرایش‌شده", updated.Name);
+        Assert.Equal("ali_edited", updated.Username);
+        Assert.Equal("+989129998877", updated.PhoneNumber);
+        Assert.Equal(new DateOnly(1997, 7, 7), updated.BirthDate);
+        Assert.Equal("male", updated.Gender);
+        Assert.Equal("بیو جدید از پنل ادمین", updated.Bio);
+        Assert.Equal("Admin", updated.Role);
+        Assert.True(updated.IsPhoneVerified);
+
+        // Verify edited credentials work for admin login now
+        var oldPassAttempt = await verifyClient.PostAsJsonAsync(
+            "/api/v1/admin/auth/login",
+            new { identifier = "ali_edited", password = "Pass123!" });
+        Assert.Equal(HttpStatusCode.Unauthorized, oldPassAttempt.StatusCode);
+
+        var newPassAttempt = await verifyClient.PostAsJsonAsync(
+            "/api/v1/admin/auth/login",
+            new { identifier = "ali_edited", password = "NewStrongPass99!" });
+        Assert.Equal(HttpStatusCode.OK, newPassAttempt.StatusCode);
+
+        // Demote ali_edited back to User and verify /api/v1/admin/users immediately returns 403
+        var demoteBackRes = await adminLoginClient.PatchAsJsonAsync(
+            $"/api/v1/admin/users/{_targetUserId}",
+            new { role = "User" });
+        Assert.Equal(HttpStatusCode.OK, demoteBackRes.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await verifyClient.GetAsync("/api/v1/admin/users")).StatusCode);
+
+        // Self-delete and designated-admin delete blocked
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminLoginClient.DeleteAsync($"/api/v1/admin/users/{fishiazId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminLoginClient.DeleteAsync($"/api/v1/admin/users/{mahtabId}")).StatusCode);
+
+        // Regular user cannot delete
+        Assert.Equal(HttpStatusCode.Forbidden, (await verifyClient.DeleteAsync($"/api/v1/admin/users/{pendingId}")).StatusCode);
+
+        // Admin deletes pending user cleanly
+        var deleteRes = await adminLoginClient.DeleteAsync($"/api/v1/admin/users/{pendingId}");
+        Assert.Equal(HttpStatusCode.OK, deleteRes.StatusCode);
+
+        var remainingUsers = await adminLoginClient.GetFromJsonAsync<List<AdminUserSummaryDto>>("/api/v1/admin/users");
+        Assert.NotNull(remainingUsers);
+        Assert.DoesNotContain(remainingUsers, u => u.Id == pendingId);
+    }
 }

@@ -1,6 +1,16 @@
 import type { BeforeInstallPromptEvent } from '~/composables/usePwaInstall';
 
 export default defineNuxtPlugin(() => {
+  if (useRuntimeConfig().public.appTarget === 'admin') {
+    if ('serviceWorker' in navigator) {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+    }
+    return;
+  }
+
   const { initPwaState, setDeferredPrompt, markInstalled } = usePwaInstall();
 
   initPwaState();

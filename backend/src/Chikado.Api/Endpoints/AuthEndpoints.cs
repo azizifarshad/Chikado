@@ -147,7 +147,7 @@ public static class AuthEndpoints
         return endpoints;
     }
 
-    private static IResult ToActionResult(AuthOperationResult result)
+    internal static IResult ToActionResult(AuthOperationResult result)
     {
         var payload = new
         {
@@ -170,7 +170,7 @@ public static class AuthEndpoints
         };
     }
 
-    private static void SetAuthCookies(HttpContext context, SessionTokens tokens, IHostEnvironment environment)
+    internal static void SetAuthCookies(HttpContext context, SessionTokens tokens, IHostEnvironment environment)
     {
         var isSecure = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
 

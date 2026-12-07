@@ -20,3 +20,23 @@ www.{$DOMAIN:chikado.fun} {
 
   reverse_proxy frontend:3000
 }
+
+admin.{$DOMAIN:chikado.fun} {
+  @compressible {
+    not path /api/v1/realtime/*
+  }
+  encode @compressible zstd gzip
+
+  @pwa_files path /sw.js /manifest.webmanifest
+  respond @pwa_files 404
+
+  header {
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    X-Robots-Tag "noindex, nofollow, noarchive"
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  }
+
+  reverse_proxy admin-frontend:3000
+}

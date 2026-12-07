@@ -78,7 +78,7 @@ builder.Services.AddAuthorization(options =>
 });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-    ?? ["http://localhost:3000"];
+    ?? ["http://localhost:3000", "http://localhost:3001", "http://admin.localhost:3001"];
 
 builder.Services.AddCors(options =>
 {

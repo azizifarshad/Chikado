@@ -4,6 +4,14 @@ export function toEnglishDigits(input: string): string {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
 }
 
+export function sanitizeLoginIdentifierInput(input: string): string {
+  const normalized = toEnglishDigits(input);
+  if (/^\s*\d/.test(normalized)) {
+    return normalized.replace(/\D+/g, '').slice(0, 11);
+  }
+  return normalized;
+}
+
 export function normalizeUsername(input: string): string {
   return input.trim().toLowerCase();
 }

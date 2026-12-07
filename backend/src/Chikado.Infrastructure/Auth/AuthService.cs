@@ -197,9 +197,40 @@ public sealed class AuthService(
 
     public async Task<AuthOperationResult> LoginWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken = default)
     {
+        var (user, errorResult) = await ValidatePasswordCredentialsAsync(request, cancellationToken);
+        if (errorResult is not null)
+        {
+            return errorResult;
+        }
+
+        var tokens = await IssueSessionTokensAsync(user!, cancellationToken);
+        return new AuthOperationResult(true, 200, "ورود با موفقیت انجام شد.", MapUser(user!), tokens);
+    }
+
+    public async Task<AuthOperationResult> LoginAdminWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        var (user, errorResult) = await ValidatePasswordCredentialsAsync(request, cancellationToken);
+        if (errorResult is not null)
+        {
+            return errorResult;
+        }
+
+        if (user!.Role != Domain.Enums.UserRole.Admin)
+        {
+            return new AuthOperationResult(false, 403, "فقط مدیران سیستم مجاز به ورود به پنل مدیریت هستند.");
+        }
+
+        var tokens = await IssueSessionTokensAsync(user, cancellationToken);
+        return new AuthOperationResult(true, 200, "ورود با موفقیت انجام شد.", MapUser(user), tokens);
+    }
+
+    private async Task<(User? User, AuthOperationResult? Error)> ValidatePasswordCredentialsAsync(
+        LoginWithPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
         if (string.IsNullOrWhiteSpace(request.Identifier) || string.IsNullOrWhiteSpace(request.Password))
         {
-            return new AuthOperationResult(false, 400, "وارد کردن نام کاربری/شماره موبایل و گذرواژه الزامی است.");
+            return (null, new AuthOperationResult(false, 400, "وارد کردن نام کاربری/شماره موبایل و گذرواژه الزامی است."));
         }
 
         var normalizedPhone = PhoneNormalizer.NormalizeIranPhone(request.Identifier);
@@ -211,16 +242,15 @@ public sealed class AuthService(
 
         if (user is null || !PasswordHashHelper.Verify(request.Password, user.PasswordHash))
         {
-            return new AuthOperationResult(false, 401, "نام کاربری، شماره موبایل یا گذرواژه اشتباه است.");
+            return (null, new AuthOperationResult(false, 401, "نام کاربری، شماره موبایل یا گذرواژه اشتباه است."));
         }
 
         if (!user.IsPhoneVerified)
         {
-            return new AuthOperationResult(false, 403, "شماره موبایل شما هنوز تایید نشده است.");
+            return (null, new AuthOperationResult(false, 403, "شماره موبایل شما هنوز تایید نشده است."));
         }
 
-        var tokens = await IssueSessionTokensAsync(user, cancellationToken);
-        return new AuthOperationResult(true, 200, "ورود با موفقیت انجام شد.", MapUser(user), tokens);
+        return (user, null);
     }
 
     public async Task<AuthOperationResult> LoginWithOtpAsync(LoginWithOtpRequest request, CancellationToken cancellationToken = default)

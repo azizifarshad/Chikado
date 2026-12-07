@@ -93,14 +93,6 @@ async function handleLogout() {
             <span class="hidden sm:inline text-xs font-medium text-primary-500">
               {{ auth.user.value?.name }}
             </span>
-            <NuxtLink
-              v-if="auth.isAdmin.value"
-              to="/admin"
-              class="rounded-xl border border-box-300 bg-box-secondary px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"
-              active-class="!border-accent-500 !bg-accent-500/10 !text-accent-500"
-            >
-              مدیریت
-            </NuxtLink>
             <button
               type="button"
               class="rounded-xl border border-box-300 bg-box-secondary px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"

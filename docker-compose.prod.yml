@@ -44,6 +44,7 @@ services:
       Jwt__Audience: ${Jwt__Audience:-Chikado.Web}
       Jwt__SigningKey: ${Jwt__SigningKey:?Jwt__SigningKey is required}
       Cors__AllowedOrigins__0: https://${DOMAIN:-chikado.fun}
+      Cors__AllowedOrigins__1: https://admin.${DOMAIN:-chikado.fun}
       Sms__Provider: ${Sms__Provider:-Melipayamak}
       Sms__MockBypassCode: ${Sms__MockBypassCode:-1111}
       Sms__MelipayamakApiKey: ${Sms__MelipayamakApiKey:-}
@@ -67,12 +68,32 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        NUXT_APP_TARGET: web
     restart: unless-stopped
     depends_on:
       backend:
         condition: service_healthy
     environment:
+      NUXT_APP_TARGET: web
+      NUXT_PUBLIC_APP_TARGET: web
       NUXT_PUBLIC_API_BASE: https://${DOMAIN:-chikado.fun}
+      NUXT_API_INTERNAL_BASE: http://backend:8080
+
+  admin-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NUXT_APP_TARGET: admin
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NUXT_APP_TARGET: admin
+      NUXT_PUBLIC_APP_TARGET: admin
+      NUXT_PUBLIC_API_BASE: https://admin.${DOMAIN:-chikado.fun}
       NUXT_API_INTERNAL_BASE: http://backend:8080
 
   caddy:
@@ -80,6 +101,7 @@ services:
     restart: unless-stopped
     depends_on:
       - frontend
+      - admin-frontend
     environment:
       DOMAIN: ${DOMAIN:-chikado.fun}
     ports:

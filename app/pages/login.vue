@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { OTP_RESEND_COOLDOWN_SECONDS, useOtpCooldown } from '~/composables/useOtpCooldown';
-import { analyzeLoginIdentifier, toEnglishDigits } from '~/utils/username';
+import { analyzeLoginIdentifier, sanitizeLoginIdentifierInput, toEnglishDigits } from '~/utils/username';
 
 const mode = ref<'password' | 'otp'>('password');
 const identifier = ref('');
@@ -42,10 +42,7 @@ const identifierError = computed(() =>
 function handleIdentifierInput(event: Event) {
   errorMessage.value = '';
   const el = event.target as HTMLInputElement;
-  let val = toEnglishDigits(el.value);
-  if (/^\s*\d/.test(val)) {
-    val = val.replace(/\D+/g, '').slice(0, 11);
-  }
+  const val = sanitizeLoginIdentifierInput(el.value);
   if (el.value !== val) {
     el.value = val;
   }
