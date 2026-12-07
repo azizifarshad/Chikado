@@ -42,6 +42,35 @@ public sealed class GlobalExceptionHandlerTests
         Assert.DoesNotContain("StackTrace", body, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task TryHandleAsync_ReturnsFriendlyPersianJson_ForOversizedRequestBody()
+    {
+        var handler = new GlobalExceptionHandler(
+            NullLogger<GlobalExceptionHandler>.Instance,
+            new StubHostEnvironment { EnvironmentName = Environments.Production });
+
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = "/api/v1/wishlist/upload-image";
+        using var responseStream = new MemoryStream();
+        context.Response.Body = responseStream;
+
+        var handled = await handler.TryHandleAsync(
+            context,
+            new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge),
+            CancellationToken.None);
+
+        Assert.True(handled);
+        Assert.Equal((int)HttpStatusCode.RequestEntityTooLarge, context.Response.StatusCode);
+
+        responseStream.Position = 0;
+        var body = await new StreamReader(responseStream).ReadToEndAsync();
+        using var doc = JsonDocument.Parse(body);
+
+        Assert.False(doc.RootElement.GetProperty("success").GetBoolean());
+        Assert.Contains("حجم فایل ارسالی", doc.RootElement.GetProperty("message").GetString());
+    }
+
     private sealed class StubHostEnvironment : IHostEnvironment
     {
         public string EnvironmentName { get; set; } = Environments.Production;

@@ -8,6 +8,7 @@ import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
 import {
   extractApiErrorMessage,
   IMAGE_FILE_ACCEPT,
+  IMAGE_UPLOAD_TIMEOUT_MS,
   MAX_UPLOAD_IMAGE_BYTES,
   prepareImageFileForEditor,
   revokeObjectUrlSafely,
@@ -32,6 +33,7 @@ const cropPreparing = ref<'avatar' | 'cover' | null>(null);
 const cropSession = ref<(PreparedEditorImage & { mode: 'avatar' | 'cover' }) | null>(null);
 const isSaving = ref(false);
 const errorMessage = ref('');
+const mediaError = ref('');
 const submitAttempted = ref(false);
 
 const hasCustomAvatar = computed(() => avatarPreview.value.startsWith('/uploads/'));
@@ -93,6 +95,7 @@ async function handleFileSelect(type: 'avatar' | 'cover', event: Event) {
   if (!file || mediaBusy.value || cropPreparing.value) return;
 
   cropPreparing.value = type;
+  mediaError.value = '';
   try {
     const prepared = await prepareImageFileForEditor(file);
     closeCropSession();
@@ -101,7 +104,9 @@ async function handleFileSelect(type: 'avatar' | 'cover', event: Event) {
       mode: type,
     };
   } catch (err: unknown) {
-    notify.error(extractApiErrorMessage(err, 'فایل انتخاب‌شده معتبر نیست.'));
+    const msg = extractApiErrorMessage(err, 'فایل انتخاب‌شده معتبر نیست.');
+    mediaError.value = msg;
+    notify.error(msg);
   } finally {
     cropPreparing.value = null;
   }
@@ -110,26 +115,41 @@ async function handleFileSelect(type: 'avatar' | 'cover', event: Event) {
 async function uploadMediaFile(type: 'avatar' | 'cover', file: File) {
   if (mediaBusy.value) return;
   if (file.size <= 0 || file.size > MAX_UPLOAD_IMAGE_BYTES) {
-    notify.error('حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.');
+    const sizeMsg = 'حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.';
+    mediaError.value = sizeMsg;
+    notify.error(sizeMsg);
     return;
   }
 
   const formData = new FormData();
   formData.append('file', file);
   mediaBusy.value = type;
+  mediaError.value = '';
 
   try {
     const res = await apiFetch<{ url: string }>(`/api/v1/profile/${type}`, {
       method: 'POST',
       body: formData,
+      timeout: IMAGE_UPLOAD_TIMEOUT_MS,
     });
-    if (type === 'avatar') avatarPreview.value = res.url;
-    else coverPreview.value = res.url;
-    await useAuth().fetchMe();
-    await refreshNuxtData();
+    if (type === 'avatar') {
+      avatarPreview.value = res.url;
+      const auth = useAuth();
+      if (auth.user.value) {
+        auth.user.value = { ...auth.user.value, avatar: res.url };
+      }
+    } else {
+      coverPreview.value = res.url;
+    }
+    void refreshNuxtData();
     notify.success(type === 'avatar' ? 'تصویر پروفایل تغییر یافت' : 'تصویر کاور تغییر یافت');
   } catch (err: unknown) {
-    notify.error(extractApiErrorMessage(err, 'آپلود تصویر ناموفق بود'));
+    const msg = extractApiErrorMessage(
+      err,
+      'آپلود تصویر انجام نشد؛ لطفاً اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'
+    );
+    mediaError.value = msg;
+    notify.error(msg);
   } finally {
     mediaBusy.value = null;
   }
@@ -167,10 +187,16 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
     const res = await apiFetch<{ url: string }>(`/api/v1/profile/${type}`, {
       method: 'DELETE',
     });
-    if (type === 'avatar') avatarPreview.value = res.url;
-    else coverPreview.value = res.url;
-    await useAuth().fetchMe();
-    await refreshNuxtData();
+    if (type === 'avatar') {
+      avatarPreview.value = res.url;
+      const auth = useAuth();
+      if (auth.user.value) {
+        auth.user.value = { ...auth.user.value, avatar: res.url };
+      }
+    } else {
+      coverPreview.value = res.url;
+    }
+    void refreshNuxtData();
     notify.success(
       type === 'avatar'
         ? 'تصویر پروفایل حذف و به حالت پیش‌فرض برگشت'
@@ -291,6 +317,13 @@ onBeforeUnmount(() => {
               </button>
             </div>
           </div>
+
+          <p
+            v-if="mediaError"
+            class="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs leading-5 text-red-500"
+          >
+            {{ mediaError }}
+          </p>
         </div>
 
         <form class="flex flex-col gap-4" novalidate @submit.prevent="handleSave">

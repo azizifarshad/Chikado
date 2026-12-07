@@ -34,7 +34,7 @@ const emit = defineEmits<{
   saved: [item: WishlistEntry];
 }>();
 
-const { addItem, updateItem, uploadImage, lastUploadError } = useWishlist();
+const { addItem, updateItem, uploadImage, lastUploadError, lastActionError } = useWishlist();
 const { currentUserId } = useUsers();
 const notify = useNotify();
 
@@ -203,10 +203,7 @@ async function handleImageChange(event: Event) {
       ownsBlobUrl: prepared.ownsBlobUrl,
     };
   } catch (err: unknown) {
-    const msg = extractApiErrorMessage(
-      err instanceof Error ? { data: { message: err.message } } : err,
-      'فایل انتخاب‌شده معتبر نیست.'
-    );
+    const msg = extractApiErrorMessage(err, 'فایل انتخاب‌شده معتبر نیست.');
     errorMessage.value = msg;
     notify.error(msg);
   } finally {
@@ -318,11 +315,12 @@ async function handleAddItem() {
       });
 
       if (!updated) {
-        errorMessage.value = 'ویرایش کادو با خطا مواجه شد.';
+        errorMessage.value = lastActionError.value || 'ویرایش کادو با خطا مواجه شد.';
+        notify.error(errorMessage.value);
         return;
       }
 
-      await refreshNuxtData();
+      void refreshNuxtData();
       notify.success('تغییرات کادو ذخیره شد');
       emit('saved', updated);
       emit('close');
@@ -345,16 +343,21 @@ async function handleAddItem() {
     });
 
     if (!created) {
-      errorMessage.value = 'ثبت کادو با خطا مواجه شد.';
+      errorMessage.value = lastActionError.value || 'ثبت کادو با خطا مواجه شد.';
+      notify.error(errorMessage.value);
       return;
     }
 
-    await refreshNuxtData();
+    void refreshNuxtData();
     notify.success('کادو با موفقیت به لیست کادو اضافه شد');
     emit('saved', created);
     emit('close');
-  } catch {
-    errorMessage.value = 'خطایی در ثبت کادو رخ داد. لطفاً مجدداً تلاش کنید.';
+  } catch (err: unknown) {
+    errorMessage.value = extractApiErrorMessage(
+      err,
+      'خطایی در ثبت کادو رخ داد. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.'
+    );
+    notify.error(errorMessage.value);
   } finally {
     isSubmitting.value = false;
   }

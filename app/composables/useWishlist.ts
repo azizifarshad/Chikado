@@ -8,10 +8,11 @@ import type {
   WishlistItemDetailResponse,
   WishlistVisibility,
 } from '~~/shared/types';
-import { extractApiErrorMessage } from '~/utils/imageEditor';
+import { extractApiErrorMessage, IMAGE_UPLOAD_TIMEOUT_MS } from '~/utils/imageEditor';
 
 export function useWishlist() {
   const lastUploadError = ref<string | null>(null);
+  const lastActionError = ref<string | null>(null);
 
   async function uploadImage(file: File): Promise<string | null> {
     lastUploadError.value = null;
@@ -21,10 +22,14 @@ export function useWishlist() {
       const res = await apiFetch<{ url: string }>('/api/v1/wishlist/upload-image', {
         method: 'POST',
         body: formData,
+        timeout: IMAGE_UPLOAD_TIMEOUT_MS,
       });
       return res.url;
     } catch (err: unknown) {
-      lastUploadError.value = extractApiErrorMessage(err, 'آپلود تصویر با خطا مواجه شد.');
+      lastUploadError.value = extractApiErrorMessage(
+        err,
+        'آپلود عکس انجام نشد؛ لطفاً اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'
+      );
       return null;
     }
   }
@@ -59,12 +64,17 @@ export function useWishlist() {
     userId: string,
     item: CreateWishlistItemInput
   ): Promise<WishlistEntry | null> {
+    lastActionError.value = null;
     try {
       return await apiFetch<WishlistEntry>(`/api/v1/users/${userId}/wishlist`, {
         method: 'POST',
         body: item,
       });
-    } catch {
+    } catch (err: unknown) {
+      lastActionError.value = extractApiErrorMessage(
+        err,
+        'ثبت کادو انجام نشد؛ لطفاً اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.'
+      );
       return null;
     }
   }
@@ -73,12 +83,17 @@ export function useWishlist() {
     itemId: string,
     item: UpdateWishlistItemInput
   ): Promise<WishlistEntry | null> {
+    lastActionError.value = null;
     try {
       return await apiFetch<WishlistEntry>(`/api/v1/wishlist/items/${itemId}`, {
         method: 'PATCH',
         body: item,
       });
-    } catch {
+    } catch (err: unknown) {
+      lastActionError.value = extractApiErrorMessage(
+        err,
+        'ذخیره تغییرات کادو انجام نشد؛ لطفاً دوباره تلاش کنید.'
+      );
       return null;
     }
   }
@@ -168,6 +183,7 @@ export function useWishlist() {
 
   return {
     lastUploadError,
+    lastActionError,
     uploadImage,
     getWishlist,
     getItem,

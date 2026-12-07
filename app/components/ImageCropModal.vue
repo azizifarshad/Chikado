@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { CircleStencil, Cropper, RectangleStencil } from 'vue-advanced-cropper';
 import 'vue-advanced-cropper/dist/style.css';
 import 'vue-advanced-cropper/dist/theme.compact.css';
@@ -44,19 +44,19 @@ const MODE_CONFIG: Record<
   avatar: {
     title: 'برش تصویر پروفایل',
     aspectRatio: 1,
-    maxWidth: 1024,
-    maxHeight: 1024,
+    maxWidth: 720,
+    maxHeight: 720,
   },
   cover: {
     title: 'برش تصویر کاور',
     aspectRatio: 16 / 9,
-    maxWidth: 1920,
-    maxHeight: 1080,
+    maxWidth: 1440,
+    maxHeight: 810,
   },
   wishlist: {
     title: 'ویرایش و برش تصویر کادو',
-    maxWidth: 1600,
-    maxHeight: 1600,
+    maxWidth: 1200,
+    maxHeight: 1200,
   },
 };
 
@@ -82,6 +82,29 @@ const isLoadingImage = ref(true);
 const isExporting = ref(false);
 const loadError = ref('');
 const exportError = ref('');
+let loadTimeoutId: ReturnType<typeof setTimeout> | null = null;
+
+const CROP_IMAGE_LOAD_TIMEOUT_MS = 15_000;
+
+function clearLoadTimer() {
+  if (loadTimeoutId !== null) {
+    clearTimeout(loadTimeoutId);
+    loadTimeoutId = null;
+  }
+}
+
+function startLoadTimer() {
+  clearLoadTimer();
+  if (!import.meta.client) return;
+  loadTimeoutId = setTimeout(() => {
+    if (!isLoadingImage.value) return;
+    isLoadingImage.value = false;
+    loadError.value =
+      typeof navigator !== 'undefined' && navigator.onLine === false
+        ? 'اتصال اینترنت شما قطع است و تصویر بارگذاری نشد.'
+        : 'بارگذاری تصویر بیش از حد طول کشید. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.';
+  }, CROP_IMAGE_LOAD_TIMEOUT_MS);
+}
 
 const modalTitle = computed(() => MODE_CONFIG[props.mode].title);
 
@@ -110,31 +133,85 @@ const canvasConstraints = computed(() => ({
 watch(
   () => [props.open, props.src, props.mode] as const,
   ([isOpen]) => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      clearLoadTimer();
+      return;
+    }
     selectedPreset.value = 'free';
     isLoadingImage.value = true;
     isExporting.value = false;
     loadError.value = '';
     exportError.value = '';
     cropperKey.value += 1;
-  }
+    startLoadTimer();
+  },
+  { immediate: true }
 );
+
+onBeforeUnmount(() => {
+  clearLoadTimer();
+});
 
 async function selectWishlistPreset(key: AspectPresetKey) {
   if (selectedPreset.value === key) return;
   selectedPreset.value = key;
+  const ratio = WISHLIST_ASPECT_PRESETS.find((p) => p.key === key)?.ratio;
   await nextTick();
-  cropperRef.value?.reset();
+  cropperRef.value?.setCoordinates(({ coordinates, imageSize }) => {
+    if (!ratio) {
+      return {
+        width: imageSize.width * 0.88,
+        height: imageSize.height * 0.88,
+        left: imageSize.width * 0.06,
+        top: imageSize.height * 0.06,
+      };
+    }
+
+    const centerX = coordinates.left + coordinates.width / 2;
+    const centerY = coordinates.top + coordinates.height / 2;
+    const baseSide = Math.min(imageSize.width, imageSize.height) * 0.85;
+    let width = ratio >= 1 ? baseSide : baseSide * ratio;
+    let height = ratio >= 1 ? baseSide / ratio : baseSide;
+
+    if (width > imageSize.width) {
+      width = imageSize.width;
+      height = width / ratio;
+    }
+    if (height > imageSize.height) {
+      height = imageSize.height;
+      width = height * ratio;
+    }
+
+    return {
+      width,
+      height,
+      left: Math.max(0, Math.min(imageSize.width - width, centerX - width / 2)),
+      top: Math.max(0, Math.min(imageSize.height - height, centerY - height / 2)),
+    };
+  });
 }
 
 function handleReady() {
+  clearLoadTimer();
   isLoadingImage.value = false;
   loadError.value = '';
 }
 
 function handleImageError() {
+  clearLoadTimer();
   isLoadingImage.value = false;
-  loadError.value = 'بارگذاری تصویر در ادیتور ناموفق بود.';
+  loadError.value =
+    import.meta.client && typeof navigator !== 'undefined' && navigator.onLine === false
+      ? 'اتصال اینترنت قطع است و تصویر باز نشد. لطفاً اینترنت را بررسی کنید.'
+      : 'امکان بارگذاری این تصویر در ویرایشگر وجود نداشت. لطفاً اینترنت را بررسی کنید یا تصویر دیگری انتخاب نمایید.';
+}
+
+function retryLoad() {
+  exportError.value = '';
+  loadError.value = '';
+  isLoadingImage.value = true;
+  cropperKey.value += 1;
+  startLoadTimer();
 }
 
 function zoomBy(factor: number) {
@@ -153,13 +230,17 @@ function flipImage(horizontal: boolean, vertical: boolean) {
 }
 
 function resetEdits() {
-  if (loadError.value) return;
-  isLoadingImage.value = true;
   exportError.value = '';
   if (props.mode === 'wishlist') {
     selectedPreset.value = 'free';
   }
-  cropperKey.value += 1;
+  if (loadError.value) {
+    isLoadingImage.value = true;
+    loadError.value = '';
+    cropperKey.value += 1;
+    return;
+  }
+  cropperRef.value?.reset();
 }
 
 async function handleConfirm() {
@@ -201,7 +282,7 @@ async function handleConfirm() {
           role="dialog"
           aria-modal="true"
           :aria-label="modalTitle"
-          class="flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-[28px] border border-box-300 bg-background-secondary shadow-2xl sm:max-w-xl sm:rounded-[28px]"
+          class="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-box-300 bg-background-secondary shadow-2xl sm:max-w-xl sm:rounded-[28px]"
         >
           <!-- Header -->
           <header class="flex shrink-0 items-center justify-between gap-2 border-b border-box-300 bg-box-primary px-4 py-3.5">
@@ -255,7 +336,7 @@ async function handleConfirm() {
           <!-- Cropper Canvas -->
           <div
             dir="ltr"
-            class="relative flex h-[46vh] min-h-[260px] max-h-[430px] w-full items-center justify-center overflow-hidden bg-[#0b0b0d]"
+            class="relative flex h-[42dvh] min-h-[240px] max-h-[430px] w-full items-center justify-center overflow-hidden bg-[#0b0b0d]"
           >
             <Cropper
               v-if="src"
@@ -266,9 +347,12 @@ async function handleConfirm() {
               :stencil-component="activeStencilComponent"
               :stencil-props="stencilProps"
               :canvas="canvasConstraints"
-              image-restriction="fill-area"
+              image-restriction="fit-area"
+              :check-orientation="false"
               :auto-zoom="true"
               :transitions="false"
+              :transition-time="0"
+              :debounce="150"
               @ready="handleReady"
               @error="handleImageError"
             />
@@ -285,9 +369,16 @@ async function handleConfirm() {
             <div
               v-if="loadError"
               dir="rtl"
-              class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 p-4 text-center text-white"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 p-5 text-center text-white"
             >
-              <p class="text-sm font-medium text-red-400">{{ loadError }}</p>
+              <p class="max-w-xs text-sm leading-6 font-medium text-red-400">{{ loadError }}</p>
+              <button
+                type="button"
+                class="cursor-pointer rounded-full bg-accent-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-accent-600 active:scale-95"
+                @click="retryLoad"
+              >
+                تلاش مجدد
+              </button>
             </div>
           </div>
 
