@@ -67,6 +67,17 @@ public sealed class AdminEndpointsTests : IAsyncLifetime
             Role = UserRole.User
         };
 
+        var mahtab = new User
+        {
+            Username = "mahtab",
+            PhoneNumber = "+989129384246",
+            Name = "مهتاب",
+            PasswordHash = PasswordHashHelper.Hash("Pass123!"),
+            BirthDate = new DateOnly(1996, 4, 15),
+            IsPhoneVerified = true,
+            Role = UserRole.User
+        };
+
         var targetUser = new User
         {
             Username = "ali_user",
@@ -122,7 +133,7 @@ public sealed class AdminEndpointsTests : IAsyncLifetime
             Role = UserRole.User
         };
 
-        db.Users.AddRange(fishiaz, targetUser, contactUser, followerUser, followingUser, pendingUser);
+        db.Users.AddRange(fishiaz, mahtab, targetUser, contactUser, followerUser, followingUser, pendingUser);
         await db.SaveChangesAsync();
 
         await SystemAdminSeeder.SeedAsync(db);
@@ -188,6 +199,9 @@ public sealed class AdminEndpointsTests : IAsyncLifetime
 
         var admin = Assert.Single(users, u => u.Username == "fishiaz");
         Assert.Equal("Admin", admin.Role);
+
+        var secondAdmin = Assert.Single(users, u => u.Username == "mahtab");
+        Assert.Equal("Admin", secondAdmin.Role);
 
         var relRes = await adminClient.GetAsync($"/api/v1/admin/users/{_targetUserId}/relations");
         Assert.Equal(HttpStatusCode.OK, relRes.StatusCode);

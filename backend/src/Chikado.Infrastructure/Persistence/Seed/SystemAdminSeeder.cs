@@ -8,10 +8,13 @@ public static class SystemAdminSeeder
 {
     public static async Task SeedAsync(ChikadoDbContext dbContext, CancellationToken cancellationToken = default)
     {
+        var usernames = AdminIdentity.AdminUsernames;
+        var phones = AdminIdentity.AdminPhoneNumbers;
+
         var candidates = await dbContext.Users
             .Where(u => u.Role != UserRole.Admin
-                && (u.Username.ToLower() == AdminIdentity.AdminUsername
-                    || u.PhoneNumber == AdminIdentity.AdminPhoneNumber))
+                && (usernames.Contains(u.Username.ToLower())
+                    || phones.Contains(u.PhoneNumber)))
             .ToListAsync(cancellationToken);
 
         if (candidates.Count == 0)
