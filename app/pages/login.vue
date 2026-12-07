@@ -43,8 +43,10 @@ function handleIdentifierInput(event: Event) {
   errorMessage.value = '';
   const el = event.target as HTMLInputElement;
   let val = toEnglishDigits(el.value);
-  if (/^\d+$/.test(val) && val.length > 11) {
-    val = val.slice(0, 11);
+  if (/^\s*\d/.test(val)) {
+    val = val.replace(/\D+/g, '').slice(0, 11);
+  }
+  if (el.value !== val) {
     el.value = val;
   }
   identifier.value = val;
@@ -223,7 +225,7 @@ async function handleOtpLogin() {
             :value="identifier"
             name="identifier"
             type="text"
-            :inputmode="identifierInfo.mode === 'phone' ? 'tel' : 'text'"
+            inputmode="text"
             :dir="identifier ? 'ltr' : 'rtl'"
             :maxlength="identifierInfo.mode === 'phone' ? 11 : undefined"
             autocapitalize="none"
