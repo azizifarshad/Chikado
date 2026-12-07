@@ -4,6 +4,7 @@ import { useNotifications } from '~/composables/useNotifications'
 
 const { unreadCount } = useNotifications()
 const auth = useAuth()
+const adminUrl = useRuntimeConfig().public.adminUrl
 
 async function handleLogout() {
   await auth.logout()
@@ -93,6 +94,15 @@ async function handleLogout() {
             <span class="hidden sm:inline text-xs font-medium text-primary-500">
               {{ auth.user.value?.name }}
             </span>
+            <a
+              v-if="auth.isAdmin.value"
+              :href="adminUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="rounded-xl border border-accent-500/40 bg-accent-500/10 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-accent-500 shadow-sm transition-all duration-200 hover:bg-accent-500/20 active:scale-95"
+            >
+              مدیریت
+            </a>
             <button
               type="button"
               class="rounded-xl border border-box-300 bg-box-secondary px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"

@@ -82,6 +82,7 @@ services:
       NUXT_APP_TARGET: web
       NUXT_PUBLIC_APP_TARGET: web
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8080}
+      NUXT_PUBLIC_ADMIN_URL: ${NUXT_PUBLIC_ADMIN_URL:-http://127.0.0.1:3001}
       NUXT_API_INTERNAL_BASE: ${NUXT_API_INTERNAL_BASE:-http://backend:8080}
     ports:
       - "${NUXT_PORT:-3000}:3000"

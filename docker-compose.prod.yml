@@ -78,6 +78,7 @@ services:
       NUXT_APP_TARGET: web
       NUXT_PUBLIC_APP_TARGET: web
       NUXT_PUBLIC_API_BASE: https://${DOMAIN:-chikado.fun}
+      NUXT_PUBLIC_ADMIN_URL: https://admin.${DOMAIN:-chikado.fun}
       NUXT_API_INTERNAL_BASE: http://backend:8080
 
   admin-frontend:

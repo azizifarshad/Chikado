@@ -69,6 +69,7 @@ export default defineNuxtConfig({
     apiInternalBase: process.env.NUXT_API_INTERNAL_BASE || 'http://localhost:8080',
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:8080',
+      adminUrl: process.env.NUXT_PUBLIC_ADMIN_URL || 'http://127.0.0.1:3001',
       appTarget: isAdminApp ? 'admin' : 'web',
     },
   },
