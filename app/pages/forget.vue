@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { ref, watch } from 'vue';
+import { buildAuthRoute } from '~/utils/authRedirect';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
 
 const phoneNumber = ref('');
@@ -11,8 +12,10 @@ const resetSubmitted = ref(false);
 const message = ref('');
 const errorMessage = ref('');
 
+const route = useRoute();
 const notify = useNotify();
 const auth = useAuth();
+const loginLink = computed(() => buildAuthRoute('/login', route.query.redirect));
 
 watch([phoneNumber, code, newPassword], () => {
   if (errorMessage.value) errorMessage.value = '';
@@ -66,7 +69,7 @@ async function handleResetPassword() {
       newPassword: newPassword.value,
     });
     notify.success('گذرواژه با موفقیت تغییر یافت');
-    await navigateTo('/login', { replace: true });
+    await navigateTo(loginLink.value, { replace: true });
   } catch (err: unknown) {
     const fetchErr = err as { data?: { message?: string } };
     errorMessage.value = fetchErr?.data?.message || 'خطایی در تغییر گذرواژه رخ داد.';
@@ -175,7 +178,7 @@ async function handleResetPassword() {
 
       <p class="text-center text-sm text-primary-400">
         بازگشت به
-        <NuxtLink to="/login" class="font-semibold text-accent-500 hover:underline">
+        <NuxtLink :to="loginLink" class="font-semibold text-accent-500 hover:underline">
           صفحه ورود
         </NuxtLink>
       </p>

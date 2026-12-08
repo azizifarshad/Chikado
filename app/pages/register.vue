@@ -2,6 +2,11 @@
 import { computed, ref, watch } from 'vue';
 import type { UserGender } from '~~/shared/types';
 import { OTP_RESEND_COOLDOWN_SECONDS, useOtpCooldown } from '~/composables/useOtpCooldown';
+import {
+  buildAuthRoute,
+  isProfileInviteRedirect,
+  resolvePostAuthRedirect,
+} from '~/utils/authRedirect';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
 import { normalizeUsername, toEnglishDigits, validateInstagramUsername } from '~/utils/username';
 
@@ -13,6 +18,9 @@ function sanitizePhone(value: unknown): string {
 }
 
 const isNotRegisteredRedirect = computed(() => route.query.reason === 'not_registered');
+const postAuthRedirect = computed(() => resolvePostAuthRedirect(route.query.redirect));
+const loginLink = computed(() => buildAuthRoute('/login', route.query.redirect));
+const isInviteRedirect = computed(() => isProfileInviteRedirect(route.query.redirect));
 
 const name = ref('');
 const username = ref('');
@@ -120,7 +128,7 @@ async function handleVerifyOtp() {
 
     if (res.success) {
       notify.success('حساب شما با موفقیت تایید شد');
-      await navigateTo('/', { replace: true });
+      await navigateTo(postAuthRedirect.value, { replace: true });
     }
   } catch (err: unknown) {
     const fetchErr = err as { data?: { message?: string } };
@@ -181,6 +189,14 @@ function handleEditPhone() {
         حساب تاییدشده‌ای با این شماره یافت نشد.
         <br />
         اگر ثبت نام نکردید حالا ثبت نام کنید.
+      </div>
+
+      <div
+        v-else-if="step === 'register' && isInviteRedirect"
+        role="status"
+        class="rounded-2xl border border-accent-300/60 bg-accent-100/80 px-4 py-3 text-center text-xs font-medium leading-6 text-accent-700 dark:border-accent-400/40 dark:bg-accent-950/60"
+      >
+        پس از ثبت‌نام و تایید شماره موبایل، مستقیم به پروفایل دوستت هدایت می‌شوی.
       </div>
 
       <form
@@ -321,7 +337,7 @@ function handleEditPhone() {
 
       <p class="text-center text-sm text-primary-400">
         حساب کاربری دارید؟
-        <NuxtLink to="/login" class="font-semibold text-accent-500 hover:underline">
+        <NuxtLink :to="loginLink" class="font-semibold text-accent-500 hover:underline">
           ورود
         </NuxtLink>
       </p>

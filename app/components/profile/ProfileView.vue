@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import IconCog from '~icons/mdi/cog-outline';
+import IconShare from '~icons/mdi/share-variant-outline';
 import IconDots from '~icons/mdi/dots-horizontal';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconChevronLeft from '~icons/mdi/chevron-left';
@@ -9,6 +10,7 @@ import IconStar from '~icons/mdi/star';
 import IconLock from '~icons/mdi/lock-outline';
 import IconTrash from '~icons/mdi/delete-outline';
 import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
+import InviteProfileModal from '~/components/profile/InviteProfileModal.vue';
 import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
 import type { HeaderUser, ReservedItem, UserWishlistSummary, WishlistItem, WishlistVisibility } from '~~/shared/types';
 
@@ -75,6 +77,7 @@ watch(
 const followModalOpen = ref(false);
 const followModalTab = ref<FollowListTab>('followers');
 const privateFollowPopupOpen = ref(false);
+const inviteModalOpen = ref(false);
 
 function openFollowModal(tab: FollowListTab) {
   if (!props.isOwner) {
@@ -346,8 +349,15 @@ const iconBtn =
             <IconChevronRight class="h-5 w-5" />
           </button>
 
-          <button v-if="!isOwner" type="button" :class="iconBtn" aria-label="بیشتر">
-            <IconDots class="h-5 w-5" />
+          <button
+            v-if="isOwner"
+            type="button"
+            :class="iconBtn"
+            aria-label="دعوت دوستان و اشتراک‌گذاری پروفایل"
+            title="دعوت دوستان"
+            @click="inviteModalOpen = true"
+          >
+            <IconShare class="h-5 w-5" />
           </button>
         </div>
       </div>
@@ -780,6 +790,15 @@ const iconBtn =
       :busy="followBusy"
       @confirm="confirmUnfollow"
       @cancel="confirmUnfollowOpen = false"
+    />
+
+    <InviteProfileModal
+      v-if="isOwner"
+      :open="inviteModalOpen"
+      :user-id="user.id"
+      :user-name="user.name"
+      :username="user.username"
+      @close="inviteModalOpen = false"
     />
 
     <BottomNav />

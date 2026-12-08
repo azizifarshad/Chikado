@@ -1,3 +1,5 @@
+import { buildAuthRoute, resolvePostAuthRedirect } from '~/utils/authRedirect';
+
 const PUBLIC_ROUTES = new Set(['/login', '/register', '/forget', '/about']);
 
 export default defineNuxtRouteMiddleware(async (to) => {
@@ -36,10 +38,10 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (to.path === '/' && (import.meta.server || (nuxtApp.isHydrating && nuxtApp.payload.serverRendered))) {
       return;
     }
-    return navigateTo('/login', { replace: true });
+    return navigateTo(buildAuthRoute('/login', to.fullPath), { replace: true });
   }
 
   if (auth.isAuthenticated.value && (to.path === '/login' || to.path === '/register')) {
-    return navigateTo('/', { replace: true });
+    return navigateTo(resolvePostAuthRedirect(to.query.redirect), { replace: true });
   }
 });

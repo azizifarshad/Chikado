@@ -1,6 +1,11 @@
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { OTP_RESEND_COOLDOWN_SECONDS, useOtpCooldown } from '~/composables/useOtpCooldown';
+import {
+  buildAuthRoute,
+  isProfileInviteRedirect,
+  resolvePostAuthRedirect,
+} from '~/utils/authRedirect';
 import { analyzeLoginIdentifier, sanitizeLoginIdentifierInput, toEnglishDigits } from '~/utils/username';
 
 const mode = ref<'password' | 'otp'>('password');
@@ -15,8 +20,13 @@ const errorMessage = ref('');
 const identifierSubmitted = ref(false);
 const otpPhoneInput = ref<HTMLInputElement | null>(null);
 
+const route = useRoute();
 const notify = useNotify();
 const auth = useAuth();
+const postAuthRedirect = computed(() => resolvePostAuthRedirect(route.query.redirect));
+const registerLink = computed(() => buildAuthRoute('/register', route.query.redirect));
+const forgetLink = computed(() => buildAuthRoute('/forget', route.query.redirect));
+const isInviteRedirect = computed(() => isProfileInviteRedirect(route.query.redirect));
 const {
   remainingSeconds: otpCooldownSeconds,
   start: startOtpCooldown,
@@ -27,7 +37,7 @@ onMounted(async () => {
   if (!auth.isAuthenticated.value && auth.hasSessionHint()) {
     const recovered = await auth.refreshSession();
     if (recovered) {
-      await navigateTo('/', { replace: true });
+      await navigateTo(postAuthRedirect.value, { replace: true });
     }
   }
 });
@@ -72,7 +82,7 @@ async function handlePasswordLogin() {
 
     if (res.success) {
       notify.success('خوش آمدید!');
-      await navigateTo('/', { replace: true });
+      await navigateTo(postAuthRedirect.value, { replace: true });
     }
   } catch (err: unknown) {
     const fetchErr = err as { data?: { message?: string } };
@@ -104,13 +114,12 @@ async function handleSendOtp() {
     };
     const status = fetchErr?.statusCode ?? fetchErr?.status ?? fetchErr?.response?.status;
     if (status === 404) {
-      await navigateTo({
-        path: '/register',
-        query: {
+      await navigateTo(
+        buildAuthRoute('/register', route.query.redirect, {
           phone: phoneNumber.value,
           reason: 'not_registered',
-        },
-      });
+        })
+      );
       return;
     }
     errorMessage.value = fetchErr?.data?.message || 'خطا در ارسال کد یک‌بارمصرف';
@@ -163,7 +172,7 @@ async function handleOtpLogin() {
 
     if (res.success) {
       notify.success('خوش آمدید!');
-      await navigateTo('/', { replace: true });
+      await navigateTo(postAuthRedirect.value, { replace: true });
     }
   } catch (err: unknown) {
     const fetchErr = err as { data?: { message?: string } };
@@ -184,6 +193,20 @@ async function handleOtpLogin() {
     >
       <div class="flex flex-col items-center text-center">
         <BrandLogo variant="stacked" />
+      </div>
+
+      <div
+        v-if="isInviteRedirect"
+        role="status"
+        class="rounded-2xl border border-accent-300/60 bg-accent-100/80 px-4 py-3 text-center text-xs font-medium leading-6 text-accent-700 dark:border-accent-400/40 dark:bg-accent-950/60"
+      >
+        برای مشاهده پروفایل دوستت وارد شو.
+        <br />
+        اگر هنوز حساب نداری،
+        <NuxtLink :to="registerLink" class="font-bold underline">
+          ثبت‌نام کن
+        </NuxtLink>
+        تا بعد از تایید مستقیم به پروفایلش هدایت شوی.
       </div>
 
       <!-- Login Mode Switcher -->
@@ -262,7 +285,7 @@ async function handleOtpLogin() {
         </p>
 
         <div class="text-left">
-          <NuxtLink to="/forget" class="text-xs text-accent-500 hover:underline">
+          <NuxtLink :to="forgetLink" class="text-xs text-accent-500 hover:underline">
             گذرواژه را فراموش کرده‌اید؟
           </NuxtLink>
         </div>
@@ -339,7 +362,7 @@ async function handleOtpLogin() {
 
       <p class="text-center text-sm text-primary-400">
         حساب کاربری ندارید؟
-        <NuxtLink to="/register" class="font-semibold text-accent-500 hover:underline">
+        <NuxtLink :to="registerLink" class="font-semibold text-accent-500 hover:underline">
           ثبت‌نام کنید
         </NuxtLink>
       </p>
