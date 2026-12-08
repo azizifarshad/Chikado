@@ -23,10 +23,6 @@ export default defineNuxtConfig({
               content: 'width=device-width, initial-scale=1, viewport-fit=cover',
             },
             {
-              name: 'theme-color',
-              content: '#ffffff',
-            },
-            {
               name: 'robots',
               content: 'noindex, nofollow',
             },
@@ -36,15 +32,18 @@ export default defineNuxtConfig({
               name: 'viewport',
               content: 'width=device-width, initial-scale=1, viewport-fit=cover',
             },
-            {
-              name: 'theme-color',
-              content: '#ffffff',
-            },
             { name: 'apple-mobile-web-app-capable', content: 'yes' },
             { name: 'mobile-web-app-capable', content: 'yes' },
             { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
             { name: 'apple-mobile-web-app-title', content: 'Chikado' },
           ],
+      script: [
+        {
+          // Apply saved theme synchronously before first paint (covers legacy localStorage-only sessions too).
+          innerHTML:
+            "(function(){try{var k='chikado-theme';var m=document.cookie.match(/(?:^|;\\s*)chikado-theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem(k);}catch(e){}var t=c==='dark'||c==='light'?c:(s==='dark'||s==='light'?s:'light');var r=document.documentElement;if(t==='dark'){r.classList.add('dark');}else{r.classList.remove('dark');}var tm=document.querySelector('meta[name=\"theme-color\"]');if(tm){tm.setAttribute('content',t==='dark'?'#050506':'#ffffff');}if(c!==t){document.cookie=k+'='+t+'; path=/; max-age=31536000; samesite=lax';}}catch(e){}})();",
+        },
+      ],
       link: isAdminApp
         ? [
             { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },

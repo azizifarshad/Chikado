@@ -1,6 +1,19 @@
 <script setup lang="ts">
-const { initTheme } = useTheme();
+const { theme, initTheme } = useTheme();
 const isAdminApp = useRuntimeConfig().public.appTarget === 'admin';
+
+useServerHead({
+  htmlAttrs: {
+    class: () => (theme.value === 'dark' ? 'dark' : undefined),
+  },
+  meta: [
+    {
+      key: 'theme-color',
+      name: 'theme-color',
+      content: () => (theme.value === 'dark' ? '#050506' : '#ffffff'),
+    },
+  ],
+});
 
 onMounted(() => {
   initTheme();
