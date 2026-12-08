@@ -266,6 +266,46 @@ body {
   color: rgba(255, 255, 255, 0.6);
 }
 
+html.theme-transitioning,
+html.theme-transitioning * {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: theme-circular-reveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes theme-circular-reveal {
+  from {
+    clip-path: circle(0px at var(--x, 0px) var(--y, 0px));
+  }
+  to {
+    clip-path: circle(var(--r, 150vmax) at var(--x, 0px) var(--y, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
 .Vue-Toastification__container .Vue-Toastification__toast,
 .Vue-Toastification__container .Vue-Toastification__toast-body {
   font-family: "Vazir", sans-serif !important;

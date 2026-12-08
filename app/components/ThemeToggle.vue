@@ -1,9 +1,15 @@
 <script lang="ts" setup>
 const { isDark, toggleTheme } = useTheme();
+const toggleButton = ref<HTMLButtonElement | null>(null);
+
+function handleToggle() {
+  toggleTheme(toggleButton.value);
+}
 </script>
 
 <template>
   <button
+    ref="toggleButton"
     type="button"
     dir="ltr"
     role="switch"
@@ -12,7 +18,7 @@ const { isDark, toggleTheme } = useTheme();
     :title="isDark ? 'تغییر به تم روشن' : 'تغییر به تم تیره'"
     class="relative isolate h-9 w-[4.5rem] flex-shrink-0 cursor-pointer overflow-hidden rounded-full ring-1 ring-inset ring-black/10 transition-[transform,background-color] duration-500 hover:scale-105 active:scale-95 dark:ring-white/15"
     :class="isDark ? 'bg-[#1e1d2a]' : 'bg-[#5e9ae3]'"
-    @click="toggleTheme"
+    @click="handleToggle"
   >
     <span
       class="pointer-events-none absolute top-0 left-0 block h-[400px] w-[800px] origin-top-left scale-[0.09]"

@@ -39,9 +39,9 @@ export default defineNuxtConfig({
           ],
       script: [
         {
-          // Apply saved theme synchronously before first paint (covers legacy localStorage-only sessions too).
+          // Apply saved theme synchronously before first paint, falling back to OS preference without writing storage.
           innerHTML:
-            "(function(){try{var k='chikado-theme';var m=document.cookie.match(/(?:^|;\\s*)chikado-theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem(k);}catch(e){}var t=c==='dark'||c==='light'?c:(s==='dark'||s==='light'?s:'light');var r=document.documentElement;if(t==='dark'){r.classList.add('dark');}else{r.classList.remove('dark');}var tm=document.querySelector('meta[name=\"theme-color\"]');if(tm){tm.setAttribute('content',t==='dark'?'#050506':'#ffffff');}if(c!==t){document.cookie=k+'='+t+'; path=/; max-age=31536000; samesite=lax';}}catch(e){}})();",
+            "(function(){try{var k='chikado-theme';var m=document.cookie.match(/(?:^|;\\s*)chikado-theme=([^;]+)/);var c=m?decodeURIComponent(m[1]):null;var s=null;try{s=localStorage.getItem(k);}catch(e){}var os=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';var t=(c==='dark'||c==='light')?c:((s==='dark'||s==='light')?s:os);var r=document.documentElement;if(t==='dark'){r.classList.add('dark');}else{r.classList.remove('dark');}var tm=document.querySelector('meta[name=\"theme-color\"]');if(tm){tm.setAttribute('content',t==='dark'?'#050506':'#ffffff');}if((c==='dark'||c==='light')&&c!==s){try{localStorage.setItem(k,c);}catch(e){}}else if((s==='dark'||s==='light')&&c!==s){document.cookie=k+'='+s+'; path=/; max-age=31536000; samesite=lax';}}catch(e){}})();",
         },
       ],
       link: isAdminApp
