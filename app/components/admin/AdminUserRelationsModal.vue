@@ -27,6 +27,7 @@ const emit = defineEmits<{
 }>();
 
 const { getUserRelations } = useAdmin();
+const webBaseUrl = (useRuntimeConfig().public.webUrl || 'http://127.0.0.1:3000').replace(/\/$/, '');
 
 const activeTab = ref<RelationTab>('contacts');
 const searchQuery = ref('');
@@ -310,13 +311,14 @@ onBeforeUnmount(() => {
                   </div>
                 </div>
 
-                <NuxtLink
-                  :to="`/users/${row.userId}`"
+                <a
+                  :href="`${webBaseUrl}/users/${row.userId}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   class="flex-shrink-0 rounded-full border border-box-300 bg-box-secondary px-3 py-1.5 text-[11px] font-semibold text-primary-600 transition hover:bg-box-tertiary active:scale-95"
-                  @click="emit('close')"
                 >
                   پروفایل
-                </NuxtLink>
+                </a>
               </div>
             </div>
           </div>
