@@ -101,7 +101,7 @@ const topBtn =
           />
 
           <span
-            v-if="item.isReserved || item.reservedBy?.length"
+            v-if="!isOwner && (item.isReserved || item.reservedBy?.length)"
             class="absolute right-4 top-4 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white backdrop-blur-md shadow-sm"
           >
             {{ item.reservedByMe ? 'رزرو شده توسط شما' : 'رزرو شده' }}
@@ -164,17 +164,9 @@ const topBtn =
                 </div>
               </div>
 
-              <!-- وضعیت رزرو برای صاحب ویش‌لیست (بدون نمایش هویت رزروکننده) -->
-              <span
-                v-if="isOwner && (item.isReserved || item.reservedBy?.length)"
-                class="mt-1 flex-shrink-0 rounded-full border border-box-300 bg-box-secondary px-4 py-2 text-xs font-medium text-primary-500"
-              >
-                رزرو شده
-              </span>
-
-              <!-- رزرو: فقط بازدیدکننده -->
+              <!-- رزرو: فقط بازدیدکننده (صاحب لیست وضعیت رزرو را نمی‌بیند) -->
               <button
-                v-else-if="!isOwner"
+                v-if="!isOwner"
                 type="button"
                 class="mt-1 flex-shrink-0 rounded-full px-6 py-2.5 text-sm font-medium transition active:scale-95 disabled:opacity-50"
                 :class="

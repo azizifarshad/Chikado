@@ -592,7 +592,7 @@ const iconBtn =
               <div class="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-box-secondary shadow-sm transition group-hover:scale-[1.02]">
                 <img :src="item.image" :alt="item.alt" class="h-full w-full object-cover" />
                 <span
-                  v-if="item.isReserved"
+                  v-if="!isOwner && item.isReserved"
                   class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-md shadow-sm"
                 >
                   رزرو شده

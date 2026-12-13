@@ -915,7 +915,7 @@ public sealed class UserProfileService(
 
         if (isOwner || isFollowing)
         {
-            var items = BuildWishlistPreviewItems(followersWishlist);
+            var items = BuildWishlistPreviewItems(followersWishlist, isOwner);
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 followersWishlist?.Id ?? Guid.Empty,
@@ -932,7 +932,7 @@ public sealed class UserProfileService(
 
         if (isOwner || canViewCloseFriends)
         {
-            var items = BuildWishlistPreviewItems(closeFriendsWishlist);
+            var items = BuildWishlistPreviewItems(closeFriendsWishlist, isOwner);
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 closeFriendsWishlist?.Id ?? Guid.Empty,
@@ -972,14 +972,14 @@ public sealed class UserProfileService(
             sentFollowRequestsCount);
     }
 
-    private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist) =>
+    private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist, bool isOwner) =>
         wishlist?.Items
             .OrderByDescending(wi => wi.CreatedAt)
             .Select(wi => new WishlistPreviewDto(
                 wi.Id,
                 WishlistImages.Resolve(wi.ImageUrl),
                 wi.Title,
-                wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
+                !isOwner && wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
             .ToList() ?? [];
 
     private static string MapStatus(FollowStatus? status) => FollowStatusMapper.ToApiString(status);

@@ -682,9 +682,10 @@ public sealed class WishlistService(
     private static WishlistEntryDto MapItem(WishlistItem item, bool isOwner, Guid? requesterId)
     {
         var activeReservation = item.Reservations.FirstOrDefault(r => r.Status == ReservationStatus.Active);
-        var isReserved = activeReservation is not null;
 
-        // Server-side privacy enforcement: never expose reserver identity to the owner or any third-party visitor
+        // Server-side privacy enforcement: hide both reservation status and reserver identity from the owner,
+        // and always omit reserver identity for third-party visitors.
+        var isReserved = !isOwner && activeReservation is not null;
         IReadOnlyList<WishlistReserverDto>? reservedBy = null;
         var reservedByMe = !isOwner
             && activeReservation is not null

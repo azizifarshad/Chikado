@@ -177,18 +177,33 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var g2Reserve = await guest2Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
         Assert.Equal(HttpStatusCode.Conflict, g2Reserve.StatusCode);
 
-        // 8. Owner sees isReserved=true, reservedByMe=false, and reservedBy=null (no reserver identity)
+        // 8. Owner sees isReserved=false, reservedByMe=false, and reservedBy=null across item, wishlist, and profile endpoints
         var ownerView = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}");
         Assert.Equal(HttpStatusCode.OK, ownerView.StatusCode);
         var ownerItem = JsonDocument.Parse(await ownerView.Content.ReadAsStringAsync()).RootElement.GetProperty("item");
-        Assert.True(ownerItem.GetProperty("isReserved").GetBoolean());
+        Assert.False(ownerItem.GetProperty("isReserved").GetBoolean());
         Assert.False(ownerItem.GetProperty("reservedByMe").GetBoolean());
         Assert.Equal(JsonValueKind.Null, ownerItem.GetProperty("reservedBy").ValueKind);
 
+        var ownerListView = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist");
+        Assert.Equal(HttpStatusCode.OK, ownerListView.StatusCode);
+        var ownerListItem = JsonDocument.Parse(await ownerListView.Content.ReadAsStringAsync()).RootElement.GetProperty("items")[0];
+        Assert.False(ownerListItem.GetProperty("isReserved").GetBoolean());
+        Assert.False(ownerListItem.GetProperty("reservedByMe").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, ownerListItem.GetProperty("reservedBy").ValueKind);
+
         var ownerProfile = await ownerClient.GetAsync("/api/v1/profile");
         Assert.Equal(HttpStatusCode.OK, ownerProfile.StatusCode);
-        var ownerPreview = JsonDocument.Parse(await ownerProfile.Content.ReadAsStringAsync()).RootElement.GetProperty("wishlist")[0];
-        Assert.True(ownerPreview.GetProperty("isReserved").GetBoolean());
+        var ownerProfileJson = JsonDocument.Parse(await ownerProfile.Content.ReadAsStringAsync()).RootElement;
+        var ownerPreview = ownerProfileJson.GetProperty("wishlist")[0];
+        Assert.False(ownerPreview.GetProperty("isReserved").GetBoolean());
+        var ownerSummaryPreview = ownerProfileJson.GetProperty("user").GetProperty("wishlists")[0].GetProperty("items")[0];
+        Assert.False(ownerSummaryPreview.GetProperty("isReserved").GetBoolean());
+
+        var ownerPublicProfile = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, ownerPublicProfile.StatusCode);
+        var ownerPublicPreview = JsonDocument.Parse(await ownerPublicProfile.Content.ReadAsStringAsync()).RootElement.GetProperty("wishlist")[0];
+        Assert.False(ownerPublicPreview.GetProperty("isReserved").GetBoolean());
 
         // 8b. Third-party visitor (Guest2) sees isReserved=true, reservedByMe=false, and reservedBy=null (anonymous reserver!)
         var g2ItemView = await guest2Client.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}");

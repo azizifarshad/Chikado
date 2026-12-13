@@ -222,9 +222,9 @@ const iconBtn =
                 :alt="item.title"
                 class="h-full w-full object-cover"
               />
-              <!-- وضعیت رزرو بدون نمایش هویت رزروکننده -->
+              <!-- وضعیت رزرو فقط برای بازدیدکنندگان (صاحب لیست هرگز نباید بفهمد کدام کادویش رزرو شده) -->
               <span
-                v-if="item.isReserved || item.reservedBy?.length"
+                v-if="!isOwner && (item.isReserved || item.reservedBy?.length)"
                 class="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md shadow-sm"
               >
                 رزرو شده
