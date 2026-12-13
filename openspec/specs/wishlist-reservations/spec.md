@@ -7,11 +7,15 @@
 ## Requirements
 
 ### Requirement: Server-Side Reserver Identity Privacy
-سرور MUST هنگام بازگرداندن لیست یا جزئیات ویش‌لیست به صاحب لیست، هویت رزروکننده (`reservedBy` و `reservedByMe`) را حذف کند و تنها وضعیت کلی رزروشدن (`isReserved`) را نشان دهد.
+سرور MUST هنگام بازگرداندن لیست یا جزئیات ویش‌لیست (لیست کادو) هم به صاحب لیست و هم به سایر بازدیدکنندگان، هویت رزروکننده (`reservedBy`) را به‌صورت کامل حذف (`null`) نگه دارد و تنها وضعیت کلی رزروشدن (`isReserved`) و در صورت غیرمالک بودن، پرچم اختصاصی کاربر جاری (`reservedByMe`) را برگرداند.
 
 #### Scenario: Wishlist owner fetches their own wishlist
 - **WHEN** صاحب ویش‌لیست درخواست `GET /api/v1/users/{ownerId}/wishlist` یا جزئیات یک آیتم رزروشده را ارسال می‌کند
-- **THEN** پاسخ سرور `isReserved = true` را برمی‌گرداند اما `reservedBy` خالی/حذف‌شده است
+- **THEN** پاسخ سرور `isReserved = true` را برمی‌گرداند اما `reservedBy` برابر `null` و `reservedByMe` برابر `false` است
+
+#### Scenario: Third-party visitor views another user's reserved item
+- **WHEN** کاربر سوم (غیر از مالک و غیر از رزروکننده) لیست یا جزئیات یک آیتم رزروشده را مشاهده می‌کند
+- **THEN** پاسخ سرور `isReserved = true` را نشان می‌دهد اما `reservedBy` برابر `null` و `reservedByMe` برابر `false` است
 
 ### Requirement: Single-Reserver Atomic Gift Reservation
 سیستم MUST اجازه دهد هر آیتم ویش‌لیست در یک زمان تنها توسط یک کاربر دیگر رزرو شود و رزرو توسط صاحب آیتم یا رزرو هم‌زمان توسط نفر دوم را رد کند.
@@ -25,8 +29,30 @@
 - **THEN** سیستم درخواست را با کد `409 Conflict` رد می‌کند
 
 ### Requirement: Wishlist Item CRUD and Image Upload
-کاربر احرازشده SHALL بتواند آیتم جدید با تصویر واقعی به ویش‌لیست خود اضافه کند و آیتم‌های خود را ویرایش یا حذف نماید.
+کاربر احرازشده SHALL بتواند آیتم جدید با تصویر واقعی (کراپ‌شده و پشتیبانی‌شده برای HEIC یا تصویر پیش‌فرض WebP چیکادو) به یکی از لیست‌های خود اضافه کند، قیمت را به‌صورت تقریبی و گروه‌بندی‌شده (هزار تومان) وارد نماید، آیتم‌های خود را ویرایش کند، بین لیست‌ها جابه‌جا کند یا حذف نماید، و سرور MUST هنگام تغییر تصویر یا حذف آیتم یا کل لیست، فایل‌های آپلودی بدون ارجاع را از دیسک پاک کند.
 
 #### Scenario: Unauthorized user attempts to modify another user's wishlist item
 - **WHEN** کاربری تلاش می‌کند آیتم متعلق به کاربر دیگر را ویرایش یا حذف کند
 - **THEN** سیستم درخواست را با کد `403 Forbidden` رد می‌کند
+
+#### Scenario: Deleting or replacing an item image cleans up orphaned files
+- **WHEN** مالک یک آیتم تصویر آن را تغییر می‌دهد یا آیتم/لیست را حذف می‌کند و تصویر قبلی دیگر توسط هیچ آیتمی استفاده نمی‌شود
+- **THEN** فایل تصویر بلااستفاده از مسیر ذخیره‌سازی محلی حذف می‌شود
+
+### Requirement: Dual Wishlists and Special Friends Access Control
+هر کاربر SHALL حداکثر دو لیست کادو با سطوح دسترسی `followers` (لیست کادوی عمومی دنبال‌کنندگان) و `close_friends` (دوستان ویژه) داشته باشد، بتواند عنوان هر لیست را ویرایش کند یا کل لیست را حذف نماید و فهرست کاربران مجاز برای مشاهده لیست `close_friends` را مدیریت کند.
+
+#### Scenario: Visitor without access tries to view close friends wishlist
+- **WHEN** کاربری که در فهرست `WishlistAllowedViewer` لیست `close_friends` مالک قرار ندارد درخواست مشاهده آن لیست یا آیتم‌هایش را ارسال می‌کند
+- **THEN** سیستم دسترسی را مسدود کرده و کد وضعیت `403 Forbidden` برمی‌گرداند
+
+#### Scenario: Owner manages special friends list and wishlist titles
+- **WHEN** مالک با اندپوینت‌های `/api/v1/profile/wishlists/{visibility}` عنوان لیست را تغییر می‌دهد یا با `/api/v1/profile/wishlists/close-friends/{viewerId}` کاربر تاییدشده‌ای را اضافه یا حذف می‌کند
+- **THEN** تغییرات دسترسی و عنوان در پایگاه داده ذخیره شده و در مشاهده لیست اعمال می‌شود
+
+### Requirement: My Reserved Gifts List Navigation
+کاربر احرازشده SHALL بتواند فهرست کادوهایی را که خودش برای دیگران رزرو کرده است از مسیر `GET /api/v1/profile/reserved` دریافت کرده و از روی پیش‌نمایش هر کادو به صفحه جزئیات همان کادو در لیست کادوی دوستش هدایت شود.
+
+#### Scenario: User views reserved gifts summary
+- **WHEN** کاربر درخواست `GET /api/v1/profile/reserved` را ارسال می‌کند
+- **THEN** فهرست رزروهای فعال او همراه با `ownerId` و `ownerName` برای لینک مستقیم به جزئیات آیتم برگردانده می‌شود

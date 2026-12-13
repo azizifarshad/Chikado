@@ -1,219 +1,158 @@
-# معماری جدید پروژه چیکادو (Nuxt 4 Architecture & Migration Guide)
+# معماری پروژه چیکادو (Chikado Architecture)
 
-این مستند معماری، ساختار پوشه‌بندی، مدل داده، سیستم Mock Data و فرآیند افزودن صفحات و اندپوینت‌های جدید را در چارچوب رسمی **Nuxt 4** شرح می‌دهد.
+این مستند معماری فعلی پروژه **چیکادو (Chikado)** را در قالب یک **Monorepo** شامل فرانت‌اند **Nuxt 4** (با دو تارگت `web` و `admin`)، پروکسی سبک **Nitro**، بک‌اند **ASP.NET Core (.NET 10)** با معماری **Clean Architecture / Modular Monolith**، پایگاه داده **PostgreSQL**، کش **Redis**، پردازش پس‌زمینه **Hangfire**، استقرار کانتینری **Docker + Caddy** و مدیریت تغییرات **OpenSpec** شرح می‌دهد.
 
 ---
 
-## ۱. ساختار پوشه‌بندی Nuxt 4 (Directory Structure)
-
-پروژه به صورت کامل به ساختار استاندارد و رسمی Nuxt 4 مهاجرت کرده است:
+## ۱. ساختار کلی مخزن (Monorepo Structure)
 
 ```text
-chikado-fun/
-├── app/                        # کد کلاینت و برنامه (Nuxt 4 Application Root)
-│   ├── app.vue                 # کامپوننت ریشه برنامه (شامل تم و لایه‌ها)
-│   ├── assets/                 # دارایی‌های استاتیک فرانت‌اند (CSS, Tailwind)
-│   │   └── css/style.css
-│   ├── components/             # کامپوننت‌های رابط کاربری (Auto-imported)
-│   │   ├── AddWishlistItemModal.vue
-│   │   ├── BottomNav.vue
-│   │   ├── JalaliDatePicker.vue
-│   │   ├── contacts/
-│   │   │   └── ContactSheet.vue
-│   │   ├── profile/
-│   │   │   └── ProfileView.vue
-│   │   └── wishlist/
-│   │       ├── WishlistItemView.vue
-│   │       └── WishlistListView.vue
-│   ├── composables/            # Composableهای سمت کاربر (Auto-imported)
+Chikado/
+├── app/                                # فرانت‌اند Nuxt 4 (Application Root)
+│   ├── app.vue                         # کامپوننت ریشه برنامه
+│   ├── admin/pages/                    # صفحات اختصاصی پنل مدیریت (target=admin)
+│   │   ├── index.vue                   # داشبورد مدیریت کاربران و روابط
+│   │   └── login.vue                   # ورود اختصاصی مدیران
+│   ├── assets/css/style.css            # استایل‌های پایه و توکن‌های تم روشن/تیره Tailwind v4
+│   ├── components/                     # کامپوننت‌های رابط کاربری (Auto-imported)
+│   │   ├── admin/                      # مودال‌های ویرایش و روابط کاربر در پنل ادمین
+│   │   ├── contacts/                   # مدیریت مخاطبین و تطبیق دفترچه تلفن
+│   │   ├── profile/                    # پروفایل، لیست دنبال‌کنندگان و مودال دعوت
+│   │   └── wishlist/                   # لیست‌های کادو، دوستان ویژه و جزئیات آیتم
+│   ├── composables/                    # منطق واکنش‌گرا سمت کلاینت و SSR
+│   │   ├── useAdmin.ts
+│   │   ├── useApiFetch.ts              # کلاینت API با رفرش خودکار نشست روی 401
+│   │   ├── useAuth.ts                  # مدیریت نشست HttpOnly Cookie در SSR و کلاینت
 │   │   ├── useContacts.ts
 │   │   ├── useGoBack.ts
 │   │   ├── useNotifications.ts
 │   │   ├── useNotify.ts
-│   │   ├── useTheme.ts
+│   │   ├── useOtpCooldown.ts
+│   │   ├── usePushNotifications.ts     # ثبت اشتراک Web Push (VAPID)
+│   │   ├── usePwaInstall.ts
+│   │   ├── useRealtime.ts              # کلاینت SSE برای رویدادهای بلادرنگ
+│   │   ├── useTheme.ts                 # همگام‌سازی تم با کوکی SSR و View Transition
 │   │   ├── useUsers.ts
 │   │   └── useWishlist.ts
-│   ├── layouts/                # لایه‌های صفحه
-│   │   └── default.vue         # لایه پیش‌فرض استاندارد
-│   ├── pages/                  # مسیرهای صفحات (File-based Routing)
-│   │   ├── index.vue           # پروفایل شخصی صاحب حساب
-│   │   ├── about.vue           # درباره ما و ویژگی‌های پلتفرم
-│   │   ├── calendar.vue        # تقویم شمسی و مناسبت‌ها
-│   │   ├── login.vue           # فرم ورود
-│   │   ├── register.vue        # فرم ثبت‌نام
-│   │   ├── forget.vue          # فراموشی گذرواژه
-│   │   ├── contacts/
-│   │   │   └── index.vue       # مدیریت مخاطبین و جستجوی کاربران
-│   │   ├── notifications/
-│   │   │   └── index.vue       # مرکز اعلان‌ها با فیلتر تب‌ها
-│   │   ├── profile/
-│   │   │   ├── index.vue       # ریدایرکت به /
-│   │   │   ├── reserved.vue    # کادوهای رزرو شده توسط من
-│   │   │   └── wishlist/
-│   │   │       ├── index.vue   # ویش‌لیست شخصی کامل
-│   │   │       └── [itemId].vue# جزئیات کادوی شخصی
-│   │   └── users/
-│   │       └── [id]/
-│   │           ├── index.vue   # پروفایل کاربر دیگر (با دکمه فالو)
-│   │           └── wishlist/
-│   │               ├── index.vue   # ویش‌لیست کاربر دیگر
-│   │               └── [itemId].vue# جزئیات کادو و دکمه رزرو
-│   └── utils/                  # ابزارهای کلاینت
-│       ├── format.ts           # فرمت اعداد و قیمت به فارسی
-│       └── jalali.ts           # ابزارهای محاسباتی تقویم جلالی
+│   ├── layouts/
+│   │   ├── default.vue                 # لایه اصلی اپلیکیشن وب
+│   │   └── admin.vue                   # لایه اختصاصی پنل مدیریت
+│   ├── middleware/
+│   │   └── auth.global.ts              # محافظت مسیرها برای web و admin + رفتار start_url PWA
+│   ├── pages/                          # مسیرهای صفحات اپلیکیشن وب
+│   ├── plugins/                        # پلاگین‌های کلاینت (auth-session, pwa, realtime, toast)
+│   └── utils/                          # ابزارهای فرمت، تاریخ جلالی، کراپ/HEIC، اعتبارسنجی
 │
-├── server/                     # سمت سرور (Nitro Server Engine)
-│   ├── api/                    # اندپوینت‌های RESTful
-│   │   ├── about/
-│   │   │   └── index.get.ts    # GET /api/about
-│   │   ├── auth/
-│   │   │   ├── login.post.ts   # POST /api/auth/login
-│   │   │   ├── register.post.ts# POST /api/auth/register
-│   │   │   └── forget-password.post.ts # POST /api/auth/forget-password
-│   │   ├── calendar/
-│   │   │   └── events/
-│   │   │       ├── index.get.ts    # GET /api/calendar/events
-│   │   │       ├── index.post.ts   # POST /api/calendar/events
-│   │   │       ├── [id].put.ts     # PUT /api/calendar/events/:id
-│   │   │       └── [id].delete.ts  # DELETE /api/calendar/events/:id
-│   │   ├── contacts/
-│   │   │   ├── index.get.ts    # GET /api/contacts
-│   │   │   ├── index.post.ts   # POST /api/contacts
-│   │   │   ├── [id].patch.ts   # PATCH /api/contacts/:id
-│   │   │   └── [id].delete.ts  # DELETE /api/contacts/:id
-│   │   ├── notifications/
-│   │   │   ├── index.get.ts    # GET /api/notifications
-│   │   │   ├── index.delete.ts # DELETE /api/notifications
-│   │   │   ├── mark-all-read.post.ts # POST /api/notifications/mark-all-read
-│   │   │   ├── [id].delete.ts  # DELETE /api/notifications/:id
-│   │   │   └── [id]/read.patch.ts # PATCH /api/notifications/:id/read
-│   │   ├── profile/
-│   │   │   ├── index.get.ts    # GET /api/profile
-│   │   │   └── reserved.get.ts # GET /api/profile/reserved
-│   │   └── users/
-│   │       ├── search.get.ts   # GET /api/users/search?q=
-│   │       └── [id]/
-│   │           ├── index.get.ts    # GET /api/users/:id
-│   │           ├── follow.post.ts  # POST /api/users/:id/follow
-│   │           └── wishlist/
-│   │               ├── index.get.ts    # GET /api/users/:id/wishlist
-│   │               ├── index.post.ts   # POST /api/users/:id/wishlist
-│   │               └── [itemId]/
-│   │                   ├── index.get.ts    # GET /api/users/:id/wishlist/:itemId
-│   │                   ├── reserve.post.ts # POST /api/users/:id/wishlist/:itemId/reserve
-│   │                   └── favorite.post.ts# POST /api/users/:id/wishlist/:itemId/favorite
-│   ├── data/                   # ماک دیتای اولیه سرور (Centralized Seed Data)
-│   │   ├── about.ts
-│   │   ├── calendarEvents.ts
-│   │   ├── contacts.ts
-│   │   ├── notifications.ts
-│   │   ├── reserved.ts
-│   │   ├── users.ts
-│   │   └── wishlists.ts
-│   └── utils/
-│       └── storage.ts          # مدیریت حافظه و State داخلی سمت سرور
+├── server/                             # لایه Nitro BFF / Proxy
+│   ├── api/about/index.get.ts          # داده ایستا برای صفحه درباره ما
+│   └── routes/
+│       ├── api/v1/[...path].ts         # پروکسی درخواست‌های API به بک‌اند .NET
+│       ├── api/v1/realtime/events.get.ts # استریم SSE از بک‌اند به کلاینت
+│       └── uploads/[...path].get.ts    # پروکسی فایل‌های آپلودشده
 │
-├── shared/                     # پوشه اشتراکی Nuxt 4 (Shared Client & Server)
-│   └── types/                  # تایپ‌ها و اینترفیس‌های مشترک و بدون any
-│       ├── about.ts
-│       ├── auth.ts
-│       ├── calendar.ts
-│       ├── contact.ts
-│       ├── index.ts
-│       ├── notification.ts
-│       ├── user.ts
-│       └── wishlist.ts
+├── shared/types/                       # قراردادهای TypeScript مشترک کلاینت و سرور
+│   ├── about.ts
+│   ├── admin.ts
+│   ├── auth.ts
+│   ├── calendar.ts
+│   ├── contact.ts
+│   ├── index.ts
+│   ├── notification.ts
+│   ├── user.ts
+│   └── wishlist.ts
 │
-├── public/                     # فایل‌های استاتیک عمومی (تصاویر، فونت‌ها، آیکون‌ها)
-├── nuxt.config.ts              # پیکربندی رسمی با future.compatibilityVersion: 4
-└── tsconfig.json
+├── backend/                            # بک‌اند ASP.NET Core (.NET 10)
+│   ├── Chikado.sln
+│   ├── src/
+│   │   ├── Chikado.Domain/             # موجودیت‌ها (Entities) و Enumها
+│   │   ├── Chikado.Application/        # قراردادها (Contracts)، اینترفیس‌ها و قوانین دامنه
+│   │   ├── Chikado.Infrastructure/     # EF Core (Npgsql)، Redis، Hangfire، Melipayamak، WebPush، SSE، Storage
+│   │   └── Chikado.Api/                # Minimal API Endpoints، احراز هویت JWT، Serilog و /health
+│   └── tests/
+│       ├── Chikado.UnitTests/          # تست‌های واحد
+│       └── Chikado.IntegrationTests/   # تست‌های یکپارچه اندپوینت‌ها و دیتابیس
+│
+├── openspec/                           # مشخصات سیستم و چرخه تغییرات OpenSpec
+│   ├── config.yaml                     # پیکربندی schema: spec-driven
+│   ├── adrs/                           # تصمیمات معماری (ADR-001 تا ADR-006)
+│   ├── specs/                          # مشخصات مرجع قابلیت‌های سیستم
+│   └── changes/                        # تغییرات فعال و آرشیوشده (archive/)
+│
+├── public/                             # فایل‌های استاتیک، آیکون‌های PWA، sw.js، manifest.webmanifest و فونت‌ها
+├── nuxt.config.ts                      # پیکربندی Nuxt 4 و جداسازی تارگت web / admin
+├── docker-compose.yml                  # استک توسعه محلی
+├── docker-compose.prod.yml             # استک تولید همراه با Caddy
+└── Caddyfile                           # مسیریابی chikado.fun و admin.chikado.fun
 ```
 
 ---
 
-## ۲. تایپ‌های مشترک (Strict TypeScript Contracts)
+## ۲. لایه‌های بک‌اند (.NET 10) و داده‌ها
 
-تمام تایپ‌ها به صورت مشترک در `shared/types/` قرار دارند:
+### مدل‌های دامنه (`Chikado.Domain/Entities`)
+- **`User`**: هویت یکتا (`Username`, `PhoneNumber`)، `PasswordHash`، `BirthDate`، `Gender`، `Role` (`User`/`Admin`)، `IsPhoneVerified`، آواتار و کاور.
+- **`UserFollow`**: روابط دنبال‌کردن با وضعیت `Pending` / `Accepted` برای محاسبه دنبال‌شدگان متقابل (Mutual Follow).
+- **`RefreshToken`**: توکن‌های نشست برای چرخش امن (Token Rotation) و ثبت `ReplacedAt` / `RevokedAt`.
+- **`Wishlist` / `WishlistAllowedViewer` / `WishlistItem` / `GiftReservation` / `WishlistFavorite`**: لیست‌های کادوی دوگانه (`Followers` و `CloseFriends`)، کاربران مجاز لیست دوستان ویژه، آیتم‌ها، علاقه‌مندی‌ها و رزرو تک‌نفره با قید یکتایی فعال روی `WishlistItemId`.
+- **`Contact`**: مخاطبین ذخیره‌شده کاربر با نام نمایشی سفارشی.
+- **`CalendarEvent`**: مناسبت‌های تقویم شمسی از منابع `System`، `Admin` و `User` با تکرار سالانه و `ExcludedYears`.
+- **`Notification` / `PushSubscription` / `SentReminder`**: اعلان‌های سیستم، اشتراک‌های Web Push مرورگر و رکوردهای جلوگیری از ارسال مجدد یادآوری همراه با پشتیبانی از `ReminderGroupKey` و `IsReminderMuted`.
 
-| نام تایپ | توضیحات |
-| :--- | :--- |
-| `ProfileUser` | اطلاعات کامل کاربر همراه با آواتار، کاور، دنبال‌کننده‌ها و وضعیت فالو |
-| `HeaderUser` | داده‌های نمایش هدر پروفایل (من یا کاربر دیگر) |
-| `ProfileResponse` | خروجی `GET /api/profile` شامل اطلاعات کاربر، پیش‌نمایش ویش‌لیست و رزروها |
-| `WishlistEntry` | آیتم ویش‌لیست شامل عنوان، قیمت (تومان)، برند، رنگ‌ها، سایز و اطلاعات رزرو |
-| `WishlistData` | پکیج کامل ویش‌لیست شامل مشخصات صاحب لیست و آیتم‌ها |
-| `CalendarEvent` | مناسبت تقویم با تاریخ شمسی (`jy`, `jm`, `jd`)، تکرار سالانه، سال‌های مستثنی و منبع (`admin` / `user`) |
-| `Contact` | مشخصات مخاطب در دفترچه مخاطبین همراه نام قابل ویرایش |
-| `NotificationItem` | اعلان سیستم با نوع‌های `event`, `gift`, `follow`, `system` |
-| `AboutPageData` | محتوای صفحه درباره ما شامل ویژگی‌ها و چشم‌انداز پلتفرم |
-| `AuthResponse` | پاسخ استاندارد عملیات احراز هویت |
-
----
-
-## ۳. اندپوینت‌های API سرور (Server API Endpoints)
-
-| متد | مسیر اندپوینت | خروجی تایپ‌شده | عملکرد |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/profile` | `ProfileResponse` | دریافت اطلاعات پروفایل جاری کاربر لاگین‌شده |
-| `GET` | `/api/profile/reserved` | `ReservedItem[]` | کادوهایی که کاربر لاگین‌شده برای دیگران رزرو کرده است |
-| `GET` | `/api/users/:id` | `ProfileUser` | دریافت پروفایل عمومی کاربر با شناسه `:id` |
-| `GET` | `/api/users/search?q=` | `ProfileUser[]` | جستجوی کاربران بر اساس نام یا نام کاربری |
-| `POST` | `/api/users/:id/follow` | `{ isFollowing: boolean; followers: number }` | تغییر وضعیت دنبال کردن کاربر |
-| `GET` | `/api/users/:id/wishlist` | `WishlistData` | دریافت ویش‌لیست یک کاربر |
-| `POST` | `/api/users/:id/wishlist` | `WishlistEntry` | افزودن کادوی جدید به ویش‌لیست |
-| `GET` | `/api/users/:id/wishlist/:itemId` | `WishlistItemDetailResponse` | دریافت جزئیات یک کادو |
-| `POST` | `/api/users/:id/wishlist/:itemId/reserve` | `{ reservedByMe: boolean }` | تغییر وضعیت رزرو مخفیانه کادو |
-| `POST` | `/api/users/:id/wishlist/:itemId/favorite`| `{ isFavorite: boolean }` | افزودن/حذف از علاقه‌مندی‌ها |
-| `GET` | `/api/contacts` | `Contact[]` | دریافت فهرست مخاطبین |
-| `POST` | `/api/contacts` | `Contact` | افزودن کاربر به مخاطبین |
-| `PATCH`| `/api/contacts/:id` | `Contact` | ویرایش نام نمایشی مخاطب |
-| `DELETE`| `/api/contacts/:id` | `{ success: boolean }` | حذف مخاطب |
-| `GET` | `/api/calendar/events` | `CalendarEvent[]` | دریافت مناسبت‌های تقویم |
-| `POST` | `/api/calendar/events` | `CalendarEvent` | ایجاد مناسبت شخصی جدید |
-| `PUT` | `/api/calendar/events/:id` | `CalendarEvent` | ویرایش مناسبت |
-| `DELETE`| `/api/calendar/events/:id` | `{ success: boolean }` | حذف مناسبت (یا حذف یک سال خاص) |
-| `GET` | `/api/notifications` | `NotificationItem[]` | دریافت لیست اعلان‌ها |
-| `PATCH`| `/api/notifications/:id/read` | `{ success: boolean }` | خوانده شدن یک اعلان |
-| `POST` | `/api/notifications/mark-all-read` | `{ success: boolean }` | خوانده شدن همه اعلان‌ها |
-| `DELETE`| `/api/notifications/:id` | `{ success: boolean }` | حذف یک اعلان |
-| `DELETE`| `/api/notifications` | `{ success: boolean }` | پاک کردن همه اعلان‌ها |
-| `GET` | `/api/about` | `AboutPageData` | دریافت اطلاعات صفحه درباره ما |
-| `POST` | `/api/auth/login` | `AuthResponse` | ورود به حساب کاربری |
-| `POST` | `/api/auth/register` | `AuthResponse` | ثبت‌نام کاربر جدید |
-| `POST` | `/api/auth/forget-password` | `AuthResponse` | ارسال کد بازیابی رمز عبور |
+### پردازش پس‌زمینه و ارتباطات
+- **Hangfire (با ذخیره‌سازی PostgreSQL):**
+  - `BirthdayReminderJob`: ارسال یادآوری‌های ۱۰، ۷، ۱ و ۰ روز مانده به تولد دوستان و مناسبت‌های شخصی در بازه‌های مجاز وقت تهران (`12:30-14:30`, `18:00-19:00`, `20:00-21:00`).
+  - `CalendarOccasionSyncJob`: همگام‌سازی دوره‌ای مناسبت‌های قمری با کش ۳۰ روزه در Redis.
+- **Realtime و Push:** جریان SSE در `SseRealtimeNotifier` و ارسال رمزنگاری‌شده `aes128gcm` با کلیدهای VAPID در `WebPushService`.
+- **Startup Bootstrap (`Chikado.Api/Program.cs`):** خارج از محیط `Testing`، Migrationهای EF Core، `SystemCalendarSeeder` و `SystemAdminSeeder` به‌صورت خودکار و Idempotent در startup اجرا می‌شوند.
 
 ---
 
-## ۴. نحوه افزودن داده ماک جدید (How to Add Mock Data)
+## ۳. اندپوینت‌های API بک‌اند (`Chikado.Api/Endpoints`)
 
-داده‌های ماک سرور در مسیر `server/data/` تفکیک شده‌اند. برای مثال، برای افزودن یک کاربر یا کادوی جدید:
+### احراز هویت (`/api/v1/auth` و `/api/v1/admin/auth`)
+- `POST /api/v1/auth/register` — ثبت‌نام با نام کاربری، موبایل ایران، رمز عبور، تاریخ تولد و جنسیت + ارسال OTP
+- `POST /api/v1/auth/verify-otp` — تایید شماره موبایل و صدور کوکی‌های `HttpOnly`
+- `POST /api/v1/auth/send-otp` — ارسال کد یک‌بارمصرف (ثبت‌نام، ورود، بازیابی رمز) با Rate Limit در Redis
+- `POST /api/v1/auth/login` — ورود با نام کاربری یا شماره موبایل + رمز عبور
+- `POST /api/v1/auth/login-otp` — ورود با شماره موبایل + OTP
+- `POST /api/v1/auth/refresh` — چرخش Refresh Token و تمدید نشست
+- `POST /api/v1/auth/logout` — ابطال توکن و پاک‌سازی کوکی‌ها
+- `POST /api/v1/auth/reset-password` — بازنشانی رمز عبور با OTP
+- `GET /api/v1/auth/me` — دریافت اطلاعات کاربر جاری احرازشده
+- `POST /api/v1/admin/auth/login` — ورود اختصاصی مدیران (`Admin`)
 
-1. به فایل مربوطه در `server/data/users.ts` یا `server/data/wishlists.ts` بروید.
-2. آبجکت جدید را مطابق اینترفیس TypeScript مربوطه در `shared/types/` اضافه کنید.
-3. کلاس `DataStore` در `server/utils/storage.ts` به طور خودکار داده‌ها را بارگذاری کرده و عملیات خواندن/نوشتن موقت را در حافظه مدیریت می‌کند.
+### پروفایل و روابط کاربران (`/api/v1/profile` و `/api/v1/users`)
+- `GET /api/v1/profile` و `PATCH /api/v1/profile` — دریافت و ویرایش پروفایل شخصی
+- `POST` / `DELETE /api/v1/profile/avatar` و `/api/v1/profile/cover` — آپلود یا بازگردانی آواتار و کاور پیش‌فرض
+- `GET /api/v1/profile/follow-requests` و `/api/v1/profile/follow-requests/sent` — درخواست‌های دنبال‌کردن دریافتی و ارسالی
+- `POST /api/v1/profile/follow-requests/{followerId}/accept|reject` و `DELETE /api/v1/profile/followers/{followerId}`
+- `GET /api/v1/users/search?q=` — جستجو با تطابق دقیق نام کاربری نرمال‌سازی‌شده
+- `GET /api/v1/users/{id}`، `POST /api/v1/users/{id}/follow`، `GET /api/v1/users/{id}/followers` و `/following` (محدود به مالک)
+
+### لیست کادو و رزرو (`/api/v1/users/{id}/wishlist`, `/api/v1/wishlist`, `/api/v1/profile/wishlists`)
+- `GET` / `POST /api/v1/users/{id}/wishlist` و `GET /api/v1/users/{id}/wishlist/{itemId}` — مشاهده (با حذف هویت رزروکننده از سرور) و افزودن آیتم
+- `PATCH` / `DELETE /api/v1/wishlist/items/{itemId}` — ویرایش، تغییر لیست و حذف آیتم با پاک‌سازی تصاویر بلااستفاده
+- `POST /api/v1/wishlist/upload-image` — آپلود تصویر هدیه
+- `POST /api/v1/users/{id}/wishlist/{itemId}/reserve` و `.../favorite` — رزرو تک‌نفره و علاقه‌مندی
+- `GET /api/v1/profile/reserved` — کادوهای رزروشده توسط کاربر جاری
+- `PATCH` / `DELETE /api/v1/profile/wishlists/{visibility}` و `GET`/`POST`/`DELETE /api/v1/profile/wishlists/close-friends`
+
+### تقویم، مخاطبین، اعلان‌ها، Push، Realtime و سلامت
+- `GET` / `POST` `/api/v1/calendar/events`، `PUT` / `DELETE /api/v1/calendar/events/{id}` و `POST /api/v1/admin/calendar/events`
+- `GET` / `POST` `/api/v1/contacts`، `PATCH` / `DELETE /api/v1/contacts/{id}` و `POST /api/v1/contacts/match-phones`
+- `GET` / `DELETE /api/v1/notifications`، `PATCH /api/v1/notifications/{id}/read`، `POST /api/v1/notifications/{id}/mute-reminder`، `POST /api/v1/notifications/mark-all-read`، `DELETE /api/v1/notifications/{id}`
+- `GET /api/v1/push/vapid-public-key`، `POST /api/v1/push/subscribe`، `POST /api/v1/push/unsubscribe`
+- `GET /api/v1/realtime/events` (SSE) و `GET /health`
+
+### پنل مدیریت (`/api/v1/admin`)
+- `GET /api/v1/admin/users` — فهرست کاربران و آمار روابط
+- `GET /api/v1/admin/users/{id}/relations` — مشاهده مخاطبین، دنبال‌کنندگان و دنبال‌شوندگان کاربر
+- `PATCH` / `DELETE /api/v1/admin/users/{id}` — ویرایش یا حذف کاربر با حفاظت از مدیر جاری، مدیران اصلی (`AdminIdentity`) و آخرین مدیر سیستم
 
 ---
 
-## ۵. نحوه ایجاد صفحه جدید و اتصال به API (How to Create a Page)
+## ۴. استقرار و جریان توسعه OpenSpec
 
-برای افزودن یک صفحه جدید به پروژه:
-
-1. فایل صفحه را در `app/pages/` بسازید (برای مثال: `app/pages/orders/index.vue`).
-2. تایپ پاسخ را در `shared/types/` تعریف کنید.
-3. اندپوینت سرور را در `server/api/` پیاده‌سازی کنید (مثلاً `server/api/orders/index.get.ts`).
-4. داده‌ها را در صفحه با متد استاندارد `useFetch` دریافت کنید:
-   ```vue
-   <script setup lang="ts">
-   import type { OrderItem } from '~~/shared/types';
-
-   const { data: orders, status, error, refresh } = await useFetch<OrderItem[]>('/api/orders');
-   </script>
-
-   <template>
-     <div v-if="status === 'pending'">در حال بارگذاری...</div>
-     <div v-else-if="error">خطا در دریافت سفارش‌ها</div>
-     <div v-else-if="orders">
-       <!-- رندر لیست سفارش‌ها -->
-     </div>
-   </template>
-   ```
+- **محیط توسعه:** اجرای سرویس‌های `postgres`، `redis`، `backend`، `frontend` (`NUXT_APP_TARGET=web`) و `admin-frontend` (`NUXT_APP_TARGET=admin`) از طریق `docker-compose.yml` یا اجرای محلی Nuxt (`npm run dev`) و `.NET`.
+- **محیط تولید:** سرویس `caddy` در `docker-compose.prod.yml` دامنه اصلی را به `frontend` و ساب‌دامین `admin.*` را به `admin-frontend` مسیریابی می‌کند و فشرده‌سازی را برای مسیر `/api/v1/realtime/*` غیرفعال نگه می‌دارد.
+- **توسعه مبتنی بر مشخصات (OpenSpec):** تمام تغییرات جدید ابتدا در `openspec/changes/<change-name>/` (`proposal.md`, `specs/`, `design.md`, `tasks.md`) تعریف و پس از پیاده‌سازی و اعتبارسنجی با `openspec/specs/` همگام و آرشیو می‌شوند.

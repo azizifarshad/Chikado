@@ -1,0 +1,52 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Authenticated User Profile Retrieval and Editing
+کاربر احرازشده SHALL بتواند اطلاعات پروفایل خود را دریافت کرده، فیلدهای مجاز (`Name`, `Username`, `Bio`, `BirthDate`, `Gender`) را ویرایش کند، آواتار یا کاور جدید (با پشتیبانی از برش تصویر و تبدیل HEIC در کلاینت) آپلود نماید و آواتار یا کاور سفارشی خود را حذف کرده تا تصویر پیش‌فرض متناسب با جنسیت (`MALE.webp`, `FEMALE.webp`, `NOT-TO-SAY.webp` یا کاور پیش‌فرض) بازگردانی شود.
+
+#### Scenario: Updating profile details
+- **WHEN** کاربر احرازشده درخواست `PATCH /api/v1/profile` با فیلدهای معتبر (`name`, `username`, `bio`, `birthDate`, `gender`) ارسال می‌کند
+- **THEN** اطلاعات کاربر در پایگاه داده به‌روزرسانی شده و پروفایل جدید برگردانده می‌شود
+
+#### Scenario: Uploading invalid file type or oversized image
+- **WHEN** کاربر فایلی غیرتصویری یا بزرگ‌تر از ۱۰ مگابایت برای آواتار یا کاور ارسال می‌کند
+- **THEN** سیستم درخواست را با کد `400 Bad Request` رد کرده و فایلی روی دیسک ذخیره نمی‌کند
+
+#### Scenario: Deleting custom avatar restores gender-based default
+- **WHEN** کاربر درخواست `DELETE /api/v1/profile/avatar` یا `DELETE /api/v1/profile/cover` را ارسال می‌کند
+- **THEN** فایل آپلودی قبلی از دیسک حذف شده و نشانی آواتار پیش‌فرض متناسب با جنسیت یا کاور پیش‌فرض بازگردانده می‌شود
+
+### Requirement: User Search and Mutual Follow Tracking
+سیستم MUST امکان جستجوی کاربران تاییدشده بر اساس تطابق دقیق نام کاربری نرمال‌سازی‌شده، چرخه کامل درخواست دنبال کردن (`Pending`/`Accept`/`Reject`) با اعلان داخلی و بلادرنگ، حذف دنبال‌کننده، محدودیت مشاهده لیست دنبال‌کنندگان و دنبال‌شوندگان به مالک حساب، و تشخیص دنبال‌شدن متقابل (`isMutualFollow`) پس از تایید دوطرفه را فراهم کند.
+
+#### Scenario: Follow request requires acceptance before becoming mutual
+- **WHEN** کاربر A درخواست دنبال کردن کاربر B را ارسال می‌کند
+- **THEN** وضعیت `followStatus` برابر `"pending"` و `isFollowing` برابر `false` برگردانده می‌شود و اعلان `follow` برای کاربر B ثبت می‌گردد
+- **AND WHEN** کاربر B درخواست کاربر A را تایید (`accept`) می‌کند و متقابلاً دنبال کردن دوطرفه تایید می‌شود
+- **THEN** وضعیت `isFollowing` و `isMutualFollow` هر دو `true` می‌شوند
+
+#### Scenario: Self-follow is rejected
+- **WHEN** کاربر تلاش می‌کند خودش را دنبال کند
+- **THEN** سیستم درخواست را با کد `400 Bad Request` رد می‌کند
+
+#### Scenario: Exact username search matches verified accounts
+- **WHEN** کاربر عبارتی را با یا بدون `@` در جستجوی کاربران ارسال می‌کند
+- **THEN** سیستم فقط کاربر تاییدشده‌ای را برمی‌گرداند که `username` نرمال‌سازی‌شده او دقیقاً برابر عبارت جستجو باشد
+
+#### Scenario: Non-owner requests another user's followers or following list
+- **WHEN** کاربری به `GET /api/v1/users/{id}/followers` یا `GET /api/v1/users/{id}/following` برای کاربر دیگری درخواست می‌فرستد
+- **THEN** سیستم دسترسی را مسدود کرده و پاسخ `403 Forbidden` برمی‌گرداند
+
+#### Scenario: Owner removes a follower or responds to incoming follow requests
+- **WHEN** کاربر درخواست‌های دریافتی (`/api/v1/profile/follow-requests`) و ارسالی (`/api/v1/profile/follow-requests/sent`) را مدیریت کرده یا با `DELETE /api/v1/profile/followers/{followerId}` یک دنبال‌کننده را حذف می‌کند
+- **THEN** رابطه دنبال‌کردن در پایگاه داده به‌روزرسانی یا حذف شده و اعلان/رویداد متناظر همگام می‌شود
+
+## ADDED Requirements
+
+### Requirement: Profile Invite Link Sharing and Post-Auth Redirect Preservation
+اپلیکیشن وب SHALL مودال دعوت و اشتراک‌گذاری لینک پروفایل کاربر را فراهم کند و هنگام هدایت کاربر مهمان از مسیر یک پروفایل یا صفحه محافظت‌شده به `/login` یا `/register`، مسیر مقصد را در پارامتر `redirect` حفظ کرده و پس از ورود به همان مسیر بازگرداند.
+
+#### Scenario: Unauthenticated visitor opens a shared profile link
+- **WHEN** کاربر مهمان وارد لینک اشتراک‌گذاری‌شده یک پروفایل می‌شود و سپس لاگین یا ثبت‌نام می‌کند
+- **THEN** سیستم پس از اتمام احراز هویت، کاربر را به مسیر پروفایل اولیه برمی‌گرداند

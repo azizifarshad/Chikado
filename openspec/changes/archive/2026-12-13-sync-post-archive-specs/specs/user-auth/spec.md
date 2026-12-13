@@ -1,0 +1,53 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: User Registration Requires Mandatory Fields and Phone OTP Verification
+سیستم SHALL هنگام ثبت‌نام، `Username`، `PhoneNumber`، `Password` (حداقل ۶ کاراکتر) و `BirthDate` را به‌صورت اجباری و `Name` و `Gender` را به‌صورت اختیاری دریافت کند؛ شماره موبایل ایران را به `+989XXXXXXXXX` نرمال‌سازی و نام کاربری را طبق قواعد استاندارد اعتبارسنجی نماید، رمز عبور را هش کند و حساب را پس از تایید OTP پیامکی فعال (`IsPhoneVerified = true`) کند.
+
+#### Scenario: Successful registration and OTP verification
+- **WHEN** کاربر اطلاعات معتبر (`username`, `phoneNumber`, `password`, `birthDate`, و در صورت ارسال `name` و `gender`) را ارسال و سپس کد OTP دریافتی را تایید می‌کند
+- **THEN** حساب کاربری با `IsPhoneVerified = true` فعال شده و کوکی‌های `HttpOnly` نشست برای او صادر می‌شوند
+
+#### Scenario: Duplicate username or phone number on registration
+- **WHEN** کاربر با `username` یا `phoneNumber` تکراری و تاییدشده ثبت‌نام می‌کند
+- **THEN** سیستم درخواست را با کد وضعیت `409 Conflict` رد می‌کند
+
+#### Scenario: Invalid username format or Iran phone number
+- **WHEN** کاربر نام کاربری که با عدد شروع شود، فاقد حرف انگلیسی باشد یا کاراکتر غیرمجاز داشته باشد، یا شماره موبایلی غیرمعتبر ارسال کند
+- **THEN** سیستم درخواست را با کد وضعیت `400 Bad Request` و پیام خطای فارسی رد می‌کند
+
+### Requirement: Dual-Mode Login (Password or SMS OTP)
+سیستم MUST از دو روش ورود پشتیبانی کند: ورود با `(Username یا PhoneNumber) + Password` و ورود با `PhoneNumber + OTP`؛ همچنین در فرانت‌اند ورود، نوع ورودی (متن برای نام کاربری یا ارقام برای موبایل) را تشخیص دهد و در صورت درخواست OTP ورود برای شماره ثبت‌نام‌نشده، کاربر را به صفحه ثبت‌نام با شماره پیش‌پر هدایت کند.
+
+#### Scenario: Login with username or phone and password
+- **WHEN** کاربر تاییدشده، `username` یا `phoneNumber` را به همراه `password` صحیح ارسال می‌کند
+- **THEN** سیستم بدون ارسال پیامک، JWT Access Token و Refresh Token را در کوکی‌های `HttpOnly` تنظیم می‌کند
+
+#### Scenario: Login with phone number and valid OTP
+- **WHEN** کاربر درخواست OTP داده و کد معتبر را پیش از انقضا ارسال می‌کند
+- **THEN** سیستم کد را مصرف (Invalidate) کرده و کوکی‌های نشست را صادر می‌کند
+
+#### Scenario: Login fails with invalid credentials
+- **WHEN** کاربر رمز عبور نادرست یا کد OTP منقضی/نامعتبر ارسال می‌کند
+- **THEN** سیستم پاسخ `401 Unauthorized` برمی‌گرداند و نشستی صادر نمی‌کند
+
+#### Scenario: Unregistered phone requests login OTP
+- **WHEN** کاربری با شماره موبایل تاییدنشده یا ثبت‌نام‌نشده درخواست OTP ورود (`purpose = Login`) می‌دهد
+- **THEN** سیستم پاسخ `404 Not Found` برمی‌گرداند و کلاینت کاربر را به صفحه ثبت‌نام با شماره موبایل پیش‌پر هدایت می‌کند
+
+### Requirement: Secure Session Refresh and Logout
+سیستم SHALL امکان تمدید نشست لغزنده تا ۳۶۵ روز را با چرخش Refresh Token (Token Rotation) و کوکی‌های `HttpOnly` با مسیر `/` (همراه با پاک‌سازی کوکی‌های قدیمی مسیر `/api/v1/auth`)، تمدید خودکار و همگام‌شده هنگام خطای `401` در SSR و کلاینت، و ابطال نشست هنگام خروج (`logout`) فراهم کند.
+
+#### Scenario: Refreshing an active session
+- **WHEN** کلاینت یا لایه SSR با داشتن Refresh Token معتبر درخواست `/api/v1/auth/refresh` ارسال می‌کند
+- **THEN** توکن قبلی با ثبت `ReplacedAt` چرخش داده شده و Access Token و Refresh Token جدید در کوکی‌های `HttpOnly` با مسیر `/` تنظیم می‌شوند
+
+## ADDED Requirements
+
+### Requirement: SMS Delivery Providers (Melipayamak Pattern and Mock)
+سرویس ارسال پیامک MUST هم از ارسال واقعی با الگوی ملی‌پیامک (`BaseServiceNumber` / کنسول اشتراکی) و هم از حالت آزمایشی (`Mock`) پشتیبانی کند و در محیط‌های بدون درگاه واقعی، کد یک‌بارمصرف را طبق پیکربندی آزمایشی بررسی نماید.
+
+#### Scenario: Melipayamak pattern SMS delivery fails upstream
+- **WHEN** سرویس پیامک در زمان ارسال کد تایید با خطای ارتباطی یا سرویس مواجه شود
+- **THEN** سیستم درخواست OTP را با کد وضعیت `502 Bad Gateway` و پیام فارسی مناسب رد می‌کند
