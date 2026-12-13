@@ -6,7 +6,12 @@ import {
   isProfileInviteRedirect,
   resolvePostAuthRedirect,
 } from '~/utils/authRedirect';
-import { analyzeLoginIdentifier, sanitizeLoginIdentifierInput, toEnglishDigits } from '~/utils/username';
+import {
+  analyzeLoginIdentifier,
+  createSanitizedInputHandlers,
+  sanitizeIranPhoneInput,
+  sanitizeLoginIdentifierInput,
+} from '~/utils/username';
 
 const mode = ref<'password' | 'otp'>('password');
 const identifier = ref('');
@@ -49,23 +54,15 @@ const identifierError = computed(() =>
     : identifierInfo.value.liveError
 );
 
-function handleIdentifierInput(event: Event) {
+const clearErrorMessage = () => {
   errorMessage.value = '';
-  const el = event.target as HTMLInputElement;
-  const val = sanitizeLoginIdentifierInput(el.value);
-  if (el.value !== val) {
-    el.value = val;
-  }
-  identifier.value = val;
-}
+};
 
-function handleOtpPhoneInput(event: Event) {
-  errorMessage.value = '';
-  const el = event.target as HTMLInputElement;
-  const digits = toEnglishDigits(el.value).replace(/\D+/g, '').slice(0, 11);
-  if (el.value !== digits) el.value = digits;
-  phoneNumber.value = digits;
-}
+const { onInput: handleIdentifierInput, onPaste: handleIdentifierPaste } =
+  createSanitizedInputHandlers(identifier, sanitizeLoginIdentifierInput, clearErrorMessage);
+
+const { onInput: handleOtpPhoneInput, onPaste: handleOtpPhonePaste } =
+  createSanitizedInputHandlers(phoneNumber, sanitizeIranPhoneInput, clearErrorMessage);
 
 async function handlePasswordLogin() {
   identifierSubmitted.value = true;
@@ -261,6 +258,7 @@ async function handleOtpLogin() {
                 : 'border-box-300 focus:border-accent-500 focus:ring-accent-500',
             ]"
             @input="handleIdentifierInput"
+            @paste="handleIdentifierPaste"
           />
           <p v-if="identifierError" class="text-[11px] leading-4 text-red-500">
             {{ identifierError }}
@@ -324,6 +322,7 @@ async function handleOtpLogin() {
               required
               class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
               @input="handleOtpPhoneInput"
+              @paste="handleOtpPhonePaste"
             />
           </div>
 

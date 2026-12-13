@@ -5,7 +5,13 @@ import IconLock from '~icons/mdi/lock-reset';
 import type { AdminUpdateUserPayload, AdminUserSummary, UserGender } from '~~/shared/types';
 import { formatIranPhoneForDisplay } from '~/utils/format';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
-import { normalizeUsername, toEnglishDigits, validateInstagramUsername } from '~/utils/username';
+import {
+  createSanitizedInputHandlers,
+  normalizeUsername,
+  sanitizeIranPhoneInput,
+  toEnglishDigits,
+  validateInstagramUsername,
+} from '~/utils/username';
 
 const props = defineProps<{
   open: boolean;
@@ -64,19 +70,10 @@ watch(
   { immediate: true }
 );
 
-function handlePhoneInput(event: Event) {
-  errorMessage.value = '';
-  const el = event.target as HTMLInputElement;
-  let digits = toEnglishDigits(el.value).replace(/\D+/g, '');
-  if (digits.startsWith('989') && digits.length >= 12) {
-    digits = `0${digits.slice(2)}`;
-  }
-  digits = digits.slice(0, 11);
-  if (el.value !== digits) {
-    el.value = digits;
-  }
-  phoneNumber.value = digits;
-}
+const { onInput: handlePhoneInput, onPaste: handlePhonePaste } =
+  createSanitizedInputHandlers(phoneNumber, sanitizeIranPhoneInput, () => {
+    errorMessage.value = '';
+  });
 
 const passwordError = computed(() => {
   if (!newPassword.value) return null;
@@ -252,6 +249,7 @@ onBeforeUnmount(() => {
                   placeholder="09123456789"
                   class="w-full rounded-xl border border-box-300 bg-box-secondary px-3.5 py-2.5 text-left font-mono text-sm text-primary-700 outline-none transition focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
                   @input="handlePhoneInput"
+                  @paste="handlePhonePaste"
                 />
               </div>
 

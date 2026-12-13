@@ -1,6 +1,10 @@
 <script lang="ts" setup>
 import IconShield from '~icons/mdi/shield-account-outline';
-import { analyzeLoginIdentifier, sanitizeLoginIdentifierInput } from '~/utils/username';
+import {
+  analyzeLoginIdentifier,
+  createSanitizedInputHandlers,
+  sanitizeLoginIdentifierInput,
+} from '~/utils/username';
 
 definePageMeta({
   layout: 'admin',
@@ -29,15 +33,10 @@ const identifierError = computed(() =>
   identifierSubmitted.value ? identifierInfo.value.submitError : identifierInfo.value.liveError
 );
 
-function handleIdentifierInput(event: Event) {
-  errorMessage.value = '';
-  const el = event.target as HTMLInputElement;
-  const val = sanitizeLoginIdentifierInput(el.value);
-  if (el.value !== val) {
-    el.value = val;
-  }
-  identifier.value = val;
-}
+const { onInput: handleIdentifierInput, onPaste: handleIdentifierPaste } =
+  createSanitizedInputHandlers(identifier, sanitizeLoginIdentifierInput, () => {
+    errorMessage.value = '';
+  });
 
 async function handleAdminLogin() {
   identifierSubmitted.value = true;
@@ -110,6 +109,7 @@ async function handleAdminLogin() {
                 : 'border-box-300 focus:border-accent-500 focus:ring-accent-500',
             ]"
             @input="handleIdentifierInput"
+            @paste="handleIdentifierPaste"
           />
           <p v-if="identifierError" class="text-[11px] leading-4 text-red-500">
             {{ identifierError }}

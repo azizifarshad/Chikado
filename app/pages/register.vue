@@ -8,14 +8,14 @@ import {
   resolvePostAuthRedirect,
 } from '~/utils/authRedirect';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
-import { normalizeUsername, toEnglishDigits, validateInstagramUsername } from '~/utils/username';
+import {
+  createSanitizedInputHandlers,
+  normalizeUsername,
+  sanitizeIranPhoneInput,
+  validateInstagramUsername,
+} from '~/utils/username';
 
 const route = useRoute();
-
-function sanitizePhone(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return toEnglishDigits(value).replace(/\D+/g, '').slice(0, 11);
-}
 
 const isNotRegisteredRedirect = computed(() => route.query.reason === 'not_registered');
 const postAuthRedirect = computed(() => resolvePostAuthRedirect(route.query.redirect));
@@ -24,7 +24,9 @@ const isInviteRedirect = computed(() => isProfileInviteRedirect(route.query.redi
 
 const name = ref('');
 const username = ref('');
-const phoneNumber = ref(sanitizePhone(route.query.phone));
+const phoneNumber = ref(
+  typeof route.query.phone === 'string' ? sanitizeIranPhoneInput(route.query.phone) : ''
+);
 const birthDate = ref('');
 const gender = ref<UserGender | ''>('');
 const password = ref('');
@@ -165,6 +167,9 @@ function handleEditPhone() {
   errorMessage.value = '';
   resetOtpCooldown();
 }
+
+const { onInput: handlePhoneInput, onPaste: handlePhonePaste } =
+  createSanitizedInputHandlers(phoneNumber, sanitizeIranPhoneInput);
 </script>
 
 <template>
@@ -247,7 +252,8 @@ function handleEditPhone() {
             autocomplete="tel"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
-            @input="phoneNumber = sanitizePhone(($event.target as HTMLInputElement).value); ($event.target as HTMLInputElement).value = phoneNumber"
+            @input="handlePhoneInput"
+            @paste="handlePhonePaste"
           />
         </div>
 

@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue';
 import { buildAuthRoute } from '~/utils/authRedirect';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '~/utils/password';
+import { createSanitizedInputHandlers, sanitizeIranPhoneInput } from '~/utils/username';
 
 const phoneNumber = ref('');
 const code = ref('');
@@ -20,6 +21,9 @@ const loginLink = computed(() => buildAuthRoute('/login', route.query.redirect))
 watch([phoneNumber, code, newPassword], () => {
   if (errorMessage.value) errorMessage.value = '';
 });
+
+const { onInput: handlePhoneInput, onPaste: handlePhonePaste } =
+  createSanitizedInputHandlers(phoneNumber, sanitizeIranPhoneInput);
 
 async function handleSendCode() {
   if (!phoneNumber.value || isLoading.value) return;
@@ -104,13 +108,17 @@ async function handleResetPassword() {
           </label>
           <input
             id="phoneNumber"
-            v-model="phoneNumber"
+            :value="phoneNumber"
             name="phoneNumber"
             type="tel"
+            inputmode="numeric"
             dir="ltr"
+            maxlength="11"
             autocomplete="tel"
             required
             class="w-full rounded-xl border border-box-300 bg-box-secondary px-4 py-3 text-sm text-primary-500 outline-none transition-all duration-200 focus:border-accent-500 focus:ring-1 focus:ring-accent-500"
+            @input="handlePhoneInput"
+            @paste="handlePhonePaste"
           />
         </div>
 
