@@ -26,6 +26,7 @@ export interface ReservedItem {
   reserverAvatar: string;
   ownerId?: string;
   ownerName?: string;
+  targetDate?: string | null;
 }
 
 export interface FollowUserItem {

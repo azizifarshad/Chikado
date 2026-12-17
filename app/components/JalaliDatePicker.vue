@@ -7,10 +7,12 @@ import IconChevronDown from '~icons/mdi/chevron-down'
 import {
   JALALI_MONTHS,
   WEEKDAYS_SHORT,
+  compareJDate,
   dateToJ,
   firstWeekdayOffset,
   monthLength,
   sameDay,
+  tehranTodayJ,
   toFa,
   type JDate,
 } from '~/utils/jalali'
@@ -41,12 +43,21 @@ const props = withDefaults(
     hasEvent?: (day: JDate) => boolean
     /** Show the "today" quick-select button in the footer. */
     showToday?: boolean
+    /** Optional inclusive minimum selectable date. */
+    minDate?: JDate | null
+    /** Optional inclusive maximum selectable date. */
+    maxDate?: JDate | null
+    /** Optional caption/hint rendered above the calendar header. */
+    subtitle?: string
   }>(),
   {
     selected: null,
     focus: undefined,
     hasEvent: undefined,
     showToday: true,
+    minDate: null,
+    maxDate: null,
+    subtitle: undefined,
   },
 )
 
@@ -55,7 +66,7 @@ const emit = defineEmits<{
   select: [day: JDate]
 }>()
 
-const today = dateToJ(new Date())
+const today = tehranTodayJ()
 
 const view = ref<View>('day')
 const viewYear = ref(props.selected?.jy ?? props.focus?.jy ?? today.jy)
@@ -64,14 +75,49 @@ const yearPageStart = ref(MIN_YEAR)
 
 const clampYear = (y: number) => Math.min(MAX_YEAR, Math.max(MIN_YEAR, y))
 
+function isDateDisabled(day: JDate): boolean {
+  if (props.minDate && compareJDate(day, props.minDate) < 0) return true
+  if (props.maxDate && compareJDate(day, props.maxDate) > 0) return true
+  return false
+}
+
+function isMonthDisabled(jy: number, jm: number): boolean {
+  const first = { jy, jm, jd: 1 }
+  const last = { jy, jm, jd: monthLength(jy, jm) }
+  if (props.minDate && compareJDate(last, props.minDate) < 0) return true
+  if (props.maxDate && compareJDate(first, props.maxDate) > 0) return true
+  return false
+}
+
+function isYearDisabled(jy: number): boolean {
+  if (props.minDate && jy < props.minDate.jy) return true
+  if (props.maxDate && jy > props.maxDate.jy) return true
+  return false
+}
+
+function clampToAllowedMonth(jy: number, jm: number): { jy: number; jm: number } {
+  let y = clampYear(jy)
+  let m = jm
+  if (props.minDate && (y < props.minDate.jy || (y === props.minDate.jy && m < props.minDate.jm))) {
+    y = props.minDate.jy
+    m = props.minDate.jm
+  }
+  if (props.maxDate && (y > props.maxDate.jy || (y === props.maxDate.jy && m > props.maxDate.jm))) {
+    y = props.maxDate.jy
+    m = props.maxDate.jm
+  }
+  return { jy: y, jm: m }
+}
+
 // Every time the sheet opens, start from the requested month at the day level.
 watch(
   () => props.open,
   (open) => {
     if (!open) return
-    const base = props.focus ?? props.selected ?? today
-    viewYear.value = clampYear(base.jy)
-    viewMonth.value = base.jm
+    const base = props.selected ?? props.focus ?? today
+    const clamped = clampToAllowedMonth(base.jy, base.jm)
+    viewYear.value = clamped.jy
+    viewMonth.value = clamped.jm
     view.value = 'day'
   },
 )
@@ -95,13 +141,15 @@ function stepped(delta: 1 | -1): { y: number; m: number; page: number } | null {
       m = 12
       y--
     }
-    if (y < MIN_YEAR || y > MAX_YEAR) return null
+    if (y < MIN_YEAR || y > MAX_YEAR || isMonthDisabled(y, m)) return null
   } else if (view.value === 'month') {
     y += delta
-    if (y < MIN_YEAR || y > MAX_YEAR) return null
+    if (y < MIN_YEAR || y > MAX_YEAR || isYearDisabled(y)) return null
   } else {
     page += delta * YEARS_PER_PAGE
     if (page + YEARS_PER_PAGE - 1 < MIN_YEAR || page > MAX_YEAR) return null
+    if (props.minDate && page + YEARS_PER_PAGE - 1 < props.minDate.jy) return null
+    if (props.maxDate && page > props.maxDate.jy) return null
   }
   return { y, m, page }
 }
@@ -128,20 +176,27 @@ function openYearView() {
 }
 
 function pickYear(y: number) {
+  if (isYearDisabled(y)) return
   viewYear.value = y
   view.value = 'month'
 }
 
 function pickMonth(m: number) {
+  if (isMonthDisabled(viewYear.value, m)) return
   viewMonth.value = m
   view.value = 'day'
 }
 
 function pickDay(jd: number) {
-  emit('select', { jy: viewYear.value, jm: viewMonth.value, jd })
+  const day = { jy: viewYear.value, jm: viewMonth.value, jd }
+  if (isDateDisabled(day)) return
+  emit('select', day)
 }
 
+const canPickToday = computed(() => !isDateDisabled(today))
+
 function pickToday() {
+  if (!canPickToday.value) return
   emit('select', { ...today })
 }
 
@@ -186,6 +241,9 @@ const title = computed(() => {
 
 function dayClass(jd: number) {
   const day = { jy: viewYear.value, jm: viewMonth.value, jd }
+  if (isDateDisabled(day)) {
+    return 'cursor-not-allowed border border-transparent text-primary-300/40 opacity-40'
+  }
   const isSel = props.selected ? sameDay(day, props.selected) : false
   const isTod = sameDay(day, today)
   const hasEv = markedDays.value.has(jd)
@@ -197,6 +255,9 @@ function dayClass(jd: number) {
 }
 
 function monthClass(m: number) {
+  if (isMonthDisabled(viewYear.value, m)) {
+    return 'cursor-not-allowed border border-transparent text-primary-300/40 opacity-40'
+  }
   if (props.selected && props.selected.jy === viewYear.value && props.selected.jm === m) {
     return 'bg-accent-500 font-bold text-white shadow-sm'
   }
@@ -207,6 +268,9 @@ function monthClass(m: number) {
 }
 
 function yearClass(y: number) {
+  if (isYearDisabled(y)) {
+    return 'cursor-not-allowed border border-transparent text-primary-300/40 opacity-40'
+  }
   if (props.selected && props.selected.jy === y) return 'bg-accent-500 font-bold text-white shadow-sm'
   if (today.jy === y) return 'bg-box-secondary font-semibold text-primary-700 ring-1 ring-primary-400'
   return 'border border-box-300/60 bg-box-secondary/30 text-primary-500 hover:bg-box-secondary'
@@ -238,6 +302,13 @@ function yearClass(y: number) {
         aria-label="انتخاب تاریخ"
       >
         <div class="mx-auto h-1 w-10 rounded-full bg-box-300 sm:hidden"></div>
+
+        <p
+          v-if="subtitle"
+          class="mt-3 rounded-2xl border border-box-300/60 bg-box-secondary/50 px-3.5 py-2.5 text-center text-xs leading-5 text-primary-500"
+        >
+          {{ subtitle }}
+        </p>
 
         <!-- Header: prev / title / next -->
         <div class="mt-4 flex items-center justify-between">
@@ -296,6 +367,7 @@ function yearClass(y: number) {
                 v-for="jd in days"
                 :key="jd"
                 type="button"
+                :disabled="isDateDisabled({ jy: viewYear, jm: viewMonth, jd })"
                 class="flex flex-col items-center justify-center h-10 w-full rounded-xl transition-all"
                 :class="dayClass(jd)"
                 @click="pickDay(jd)"
@@ -317,7 +389,8 @@ function yearClass(y: number) {
               v-for="(name, i) in JALALI_MONTHS"
               :key="name"
               type="button"
-              class="rounded-2xl py-3.5 text-sm font-medium transition active:scale-95"
+              :disabled="isMonthDisabled(viewYear, i + 1)"
+              class="rounded-2xl py-3.5 text-sm font-medium transition active:scale-95 disabled:active:scale-100"
               :class="monthClass(i + 1)"
               @click="pickMonth(i + 1)"
             >
@@ -331,7 +404,8 @@ function yearClass(y: number) {
               v-for="y in yearList"
               :key="y"
               type="button"
-              class="rounded-2xl py-3.5 text-sm font-medium transition active:scale-95"
+              :disabled="isYearDisabled(y)"
+              class="rounded-2xl py-3.5 text-sm font-medium transition active:scale-95 disabled:active:scale-100"
               :class="yearClass(y)"
               @click="pickYear(y)"
             >
@@ -345,7 +419,8 @@ function yearClass(y: number) {
           <button
             v-if="showToday"
             type="button"
-            class="flex-1 rounded-full bg-accent-500 py-2.5 text-sm font-semibold text-white transition active:scale-95 hover:bg-accent-600 shadow-sm"
+            :disabled="!canPickToday"
+            class="flex-1 rounded-full bg-accent-500 py-2.5 text-sm font-semibold text-white transition active:scale-95 hover:bg-accent-600 shadow-sm disabled:opacity-40"
             @click="pickToday"
           >
             امروز

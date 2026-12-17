@@ -19,6 +19,7 @@ export interface WishlistEntry {
   reservedBy?: WishlistReserver[];
   reservedByMe?: boolean;
   isFavorite?: boolean;
+  reservationDate?: string | null;
 }
 
 export interface WishlistOwner {

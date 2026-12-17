@@ -144,6 +144,22 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("FollowUpSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("follow_up_sent_at");
+
+                    b.Property<bool?>("OwnerConfirmedReceipt")
+                        .HasColumnType("boolean")
+                        .HasColumnName("owner_confirmed_receipt");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("owner_id");
+
+                    b.Property<bool?>("ReserverConfirmedPurchase")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reserver_confirmed_purchase");
+
                     b.Property<Guid>("ReserverId")
                         .HasColumnType("uuid")
                         .HasColumnName("reserver_id");
@@ -153,6 +169,10 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("status");
+
+                    b.Property<DateOnly>("TargetDate")
+                        .HasColumnType("date")
+                        .HasColumnName("target_date");
 
                     b.Property<Guid>("WishlistItemId")
                         .HasColumnType("uuid")
@@ -169,6 +189,14 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_gift_reservations_wishlist_item_id")
                         .HasFilter("status = 'Active'");
 
+                    b.HasIndex("OwnerId", "ReserverId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gift_reservations_owner_id_reserver_id")
+                        .HasFilter("status = 'Active'");
+
+                    b.HasIndex("Status", "TargetDate")
+                        .HasDatabaseName("ix_gift_reservations_status_target_date");
+
                     b.ToTable("gift_reservations", (string)null);
                 });
 
@@ -178,6 +206,16 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("ActionKind")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("action_kind");
+
+                    b.Property<string>("ActionResponse")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("action_response");
 
                     b.Property<Guid?>("ActorUserId")
                         .HasColumnType("uuid")
@@ -214,6 +252,10 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("reminder_group_key");
 
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reservation_id");
+
                     b.Property<string>("TargetUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -239,6 +281,9 @@ namespace Chikado.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("GiftItemId")
                         .HasDatabaseName("ix_notifications_gift_item_id");
+
+                    b.HasIndex("ReservationId")
+                        .HasDatabaseName("ix_notifications_reservation_id");
 
                     b.HasIndex("RecipientUserId", "IsRead", "CreatedAt")
                         .HasDatabaseName("ix_notifications_recipient_user_id_is_read_created_at");
@@ -692,6 +737,13 @@ namespace Chikado.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Chikado.Domain.Entities.GiftReservation", b =>
                 {
+                    b.HasOne("Chikado.Domain.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gift_reservations_users_owner_id");
+
                     b.HasOne("Chikado.Domain.Entities.User", "Reserver")
                         .WithMany()
                         .HasForeignKey("ReserverId")
@@ -705,6 +757,8 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_gift_reservations_wishlist_items_wishlist_item_id");
+
+                    b.Navigation("Owner");
 
                     b.Navigation("Reserver");
 
@@ -732,11 +786,19 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_notifications_users_recipient_user_id");
 
+                    b.HasOne("Chikado.Domain.Entities.GiftReservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_notifications_gift_reservations_reservation_id");
+
                     b.Navigation("ActorUser");
 
                     b.Navigation("GiftItem");
 
                     b.Navigation("RecipientUser");
+
+                    b.Navigation("Reservation");
                 });
 
             modelBuilder.Entity("Chikado.Domain.Entities.PushSubscription", b =>

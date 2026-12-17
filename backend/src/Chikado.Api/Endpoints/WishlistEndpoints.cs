@@ -222,6 +222,7 @@ public static class WishlistEndpoints
                 id,
                 itemId,
                 request?.Reserve,
+                request?.TargetDate,
                 ct);
 
             return succeeded

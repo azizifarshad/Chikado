@@ -22,6 +22,11 @@ public sealed class GiftReservationConfiguration : IEntityTypeConfiguration<Gift
             .HasForeignKey(r => r.WishlistItemId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(r => r.Owner)
+            .WithMany()
+            .HasForeignKey(r => r.OwnerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.HasOne(r => r.Reserver)
             .WithMany()
             .HasForeignKey(r => r.ReserverId)
@@ -32,6 +37,12 @@ public sealed class GiftReservationConfiguration : IEntityTypeConfiguration<Gift
             .IsUnique()
             .HasFilter($"status = '{nameof(ReservationStatus.Active)}'");
 
+        // Enforce single active reservation per reserver per profile owner
+        builder.HasIndex(r => new { r.OwnerId, r.ReserverId })
+            .IsUnique()
+            .HasFilter($"status = '{nameof(ReservationStatus.Active)}'");
+
+        builder.HasIndex(r => new { r.Status, r.TargetDate });
         builder.HasIndex(r => r.ReserverId);
     }
 }

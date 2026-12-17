@@ -83,6 +83,53 @@ export function formatJFull(j: JDate): string {
   return `${formatJ(j)} ${toFa(j.jy)}`;
 }
 
+export function compareJDate(a: JDate, b: JDate): number {
+  if (a.jy !== b.jy) return a.jy - b.jy;
+  if (a.jm !== b.jm) return a.jm - b.jm;
+  return a.jd - b.jd;
+}
+
+/** Current Gregorian calendar date (YYYY-MM-DD) in Asia/Tehran. */
+export function tehranTodayIso(): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback to local date below
+  }
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+export function tehranTodayJ(): JDate {
+  return isoToJ(tehranTodayIso()) ?? dateToJ(new Date());
+}
+
+/** Mirrors .NET DateOnly.AddYears for Gregorian ISO dates (clamps Feb 29 to Feb 28). */
+export function addYearsIso(iso: string, years: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return iso;
+  const targetYear = Number(match[1]) + years;
+  const gm = Number(match[2]);
+  const gd = Number(match[3]);
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, gm, 0)).getUTCDate();
+  const clampedDay = Math.min(gd, daysInTargetMonth);
+  return `${String(targetYear).padStart(4, '0')}-${String(gm).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+export function formatIsoToJFull(iso: string | null | undefined): string {
+  const j = isoToJ(iso);
+  return j ? formatJFull(j) : '';
+}
+
 /** How many empty cells precede day 1 in a Saturday-first grid (Saturday = 0 … Friday = 6). */
 export function firstWeekdayOffset(jy: number, jm: number): number {
   return (jToDate({ jy, jm, jd: 1 }).getDay() + 1) % 7;

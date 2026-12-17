@@ -1,3 +1,4 @@
+import { extractApiErrorMessage } from '~/utils/imageEditor';
 import type { FollowRelationStatus, NotificationItem, NotificationType } from '~~/shared/types';
 import type { FollowActionResult, FollowMutationResult } from './useUsers';
 
@@ -240,6 +241,42 @@ export function useNotifications() {
     }
   }
 
+  async function respondToReservationFollowUp(
+    id: string,
+    answer: 'yes' | 'no'
+  ): Promise<{ ok: boolean; message?: string; notification?: NotificationItem }> {
+    try {
+      const res = await apiFetch<{
+        success: boolean;
+        message: string;
+        notification?: NotificationItem;
+      }>(`/api/v1/notifications/${id}/reservation-response`, {
+        method: 'POST',
+        body: { answer },
+      });
+
+      if (res.notification) {
+        const idx = notifications.value.findIndex((n) => n.id === id);
+        if (idx !== -1) {
+          notifications.value[idx] = res.notification;
+        }
+      } else {
+        const item = notifications.value.find((n) => n.id === id);
+        if (item) {
+          item.actionResponse = answer;
+          item.isRead = true;
+        }
+      }
+
+      return { ok: true, message: res.message, notification: res.notification };
+    } catch (err: unknown) {
+      return {
+        ok: false,
+        message: extractApiErrorMessage(err, 'ثبت پاسخ انجام نشد'),
+      };
+    }
+  }
+
   return {
     notifications,
     isLoaded,
@@ -253,5 +290,6 @@ export function useNotifications() {
     clearAll,
     toggleFollow,
     respondToFollowRequest,
+    respondToReservationFollowUp,
   };
 }

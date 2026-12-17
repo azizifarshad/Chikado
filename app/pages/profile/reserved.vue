@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import IconChevronRight from '~icons/mdi/chevron-right';
+import { formatIsoToJFull } from '~/utils/jalali';
 import type { ReservedItem } from '~~/shared/types';
 
 const goBack = useGoBack('/');
@@ -80,9 +81,15 @@ const { data: reserved, status, error, refresh } = await useApiFetch<ReservedIte
                 برای {{ r.ownerName }}
               </p>
             </div>
-            <div class="mt-2 flex items-center justify-between">
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-1">
               <span class="rounded-full bg-box-secondary px-2.5 py-0.5 text-[11px] font-medium text-accent-500">
                 {{ r.status }}
+              </span>
+              <span
+                v-if="r.targetDate"
+                class="rounded-full bg-box-secondary px-2 py-0.5 text-[10px] font-medium text-primary-500"
+              >
+                {{ formatIsoToJFull(r.targetDate) }}
               </span>
             </div>
           </div>

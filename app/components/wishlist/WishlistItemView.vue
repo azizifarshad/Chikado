@@ -7,6 +7,8 @@ import IconTrash from '~icons/mdi/delete-outline';
 import IconSwapHorizontal from '~icons/mdi/swap-horizontal';
 import IconStar from '~icons/mdi/star';
 import IconAccountGroup from '~icons/mdi/account-group-outline';
+import IconCalendar from '~icons/mdi/calendar-month-outline';
+import { addYearsIso, formatIsoToJFull, isoToJ, jToIso, tehranTodayIso, tehranTodayJ, type JDate } from '~/utils/jalali';
 import type { WishlistEntry, WishlistVisibility } from '~~/shared/types';
 
 const props = defineProps<{
@@ -19,11 +21,29 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   (e: 'back'): void;
-  (e: 'toggle-reserve'): void;
+  (e: 'reserve', targetDate: string): void;
+  (e: 'cancel-reserve'): void;
   (e: 'edit'): void;
   (e: 'delete'): void;
   (e: 'move', target: WishlistVisibility): void;
 }>();
+
+const datePickerOpen = ref(false);
+const minTargetDate = computed<JDate>(() => tehranTodayJ());
+const maxTargetDate = computed<JDate>(
+  () => isoToJ(addYearsIso(tehranTodayIso(), 1)) ?? tehranTodayJ()
+);
+const selectedTargetDate = computed<JDate | null>(
+  () => isoToJ(props.item.reservationDate) ?? minTargetDate.value
+);
+const formattedReservationDate = computed(() =>
+  formatIsoToJFull(props.item.reservationDate)
+);
+
+function onPickReserveDate(day: JDate) {
+  datePickerOpen.value = false;
+  emit('reserve', jToIso(day));
+}
 
 const confirmDelete = ref(false);
 const otherVisibility = computed<WishlistVisibility>(() =>
@@ -165,26 +185,44 @@ const topBtn =
               </div>
 
               <!-- رزرو: فقط بازدیدکننده (صاحب لیست وضعیت رزرو را نمی‌بیند) -->
-              <button
-                v-if="!isOwner"
-                type="button"
-                class="mt-1 flex-shrink-0 rounded-full px-6 py-2.5 text-sm font-medium transition active:scale-95 disabled:opacity-50"
-                :class="
-                  item.reservedByMe
-                    ? 'border border-[#8b6b45] text-[#8b6b45] hover:bg-[#8b6b45]/10'
-                    : 'bg-[#8b6b45] text-white hover:bg-[#785b39]'
-                "
-                :disabled="reservedByOther"
-                @click="emit('toggle-reserve')"
-              >
-                {{
-                  item.reservedByMe
-                    ? 'لغو رزرو'
-                    : reservedByOther
-                      ? 'رزرو شده'
-                      : 'رزرو'
-                }}
-              </button>
+              <div v-if="!isOwner" class="mt-1 flex flex-shrink-0 flex-col items-end gap-2">
+                <div v-if="item.reservedByMe" class="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    class="rounded-full border border-box-300 bg-box-secondary px-4 py-2 text-xs font-medium text-primary-600 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                    @click="datePickerOpen = true"
+                  >
+                    ویرایش تاریخ
+                  </button>
+                  <button
+                    type="button"
+                    :disabled="busy"
+                    class="rounded-full border border-[#8b6b45] px-5 py-2 text-sm font-medium text-[#8b6b45] transition hover:bg-[#8b6b45]/10 active:scale-95 disabled:opacity-50"
+                    @click="emit('cancel-reserve')"
+                  >
+                    لغو رزرو
+                  </button>
+                </div>
+
+                <button
+                  v-else
+                  type="button"
+                  class="rounded-full px-6 py-2.5 text-sm font-medium transition active:scale-95 disabled:opacity-50 bg-[#8b6b45] text-white hover:bg-[#785b39]"
+                  :disabled="reservedByOther || busy"
+                  @click="datePickerOpen = true"
+                >
+                  {{ reservedByOther ? 'رزرو شده' : 'رزرو' }}
+                </button>
+
+                <span
+                  v-if="item.reservedByMe && formattedReservationDate"
+                  class="inline-flex items-center gap-1 rounded-full bg-box-secondary px-3 py-1 text-[11px] font-medium text-primary-500"
+                >
+                  <IconCalendar class="h-3.5 w-3.5 text-[#8b6b45]" />
+                  تاریخ اهدای کادو: {{ formattedReservationDate }}
+                </span>
+              </div>
             </div>
 
             <!-- سایز و رنگ (فقط نمایشی) -->
@@ -242,6 +280,17 @@ const topBtn =
         </div>
       </div>
     </div>
+
+    <JalaliDatePicker
+      v-if="!isOwner"
+      v-model:open="datePickerOpen"
+      :selected="selectedTargetDate"
+      :min-date="minTargetDate"
+      :max-date="maxTargetDate"
+      :show-today="true"
+      subtitle="تاریخ اهدای کادو را انتخاب کنید. بعد از این تاریخ رزرو شما حذف می‌شود."
+      @select="onPickReserveDate"
+    />
 
     <!-- Delete confirmation -->
     <div

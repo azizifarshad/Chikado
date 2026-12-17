@@ -16,6 +16,8 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.Property(n => n.Message).HasMaxLength(1000).IsRequired();
         builder.Property(n => n.TargetUrl).HasMaxLength(500);
         builder.Property(n => n.ReminderGroupKey).HasMaxLength(160);
+        builder.Property(n => n.ActionKind).HasMaxLength(64);
+        builder.Property(n => n.ActionResponse).HasMaxLength(16);
 
         builder.HasOne(n => n.RecipientUser)
             .WithMany(u => u.Notifications)
@@ -30,6 +32,11 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
         builder.HasOne(n => n.GiftItem)
             .WithMany()
             .HasForeignKey(n => n.GiftItemId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(n => n.Reservation)
+            .WithMany()
+            .HasForeignKey(n => n.ReservationId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(n => new { n.RecipientUserId, n.IsRead, n.CreatedAt });

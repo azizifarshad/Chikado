@@ -25,6 +25,7 @@ const {
   clearAll,
   toggleFollow,
   respondToFollowRequest,
+  respondToReservationFollowUp,
 } = useNotifications();
 
 // Hydrate from server API and always keep list fresh
@@ -69,6 +70,10 @@ const pendingUnfollow = ref<{ userId: string; name: string; status: 'accepted' |
 
 function handleNotificationClick(item: NotificationItem) {
   void markAsRead(item.id);
+  // If the gift was already deleted after owner confirmation, avoid navigating to a deleted item URL.
+  if (item.actionKind === 'reservation_owner_followup' && !item.gift) {
+    return;
+  }
   if (item.targetUrl) {
     navigateTo(item.targetUrl);
   }
@@ -166,6 +171,57 @@ function getFollowButtonClass(item: NotificationItem) {
   return item.user
     ? getFollowStateClass(item.user, 'dark')
     : 'bg-black text-white hover:bg-neutral-800';
+}
+
+interface FollowUpConfig {
+  yesLabel: string;
+  noLabel: string;
+  answeredYesLabel: string;
+  answeredNoLabel: string;
+}
+
+function getReservationFollowUpConfig(item: NotificationItem): FollowUpConfig | null {
+  if (item.actionKind === 'reservation_reserver_followup') {
+    return {
+      yesLabel: 'بله، خریدم',
+      noLabel: 'نه، نخریدم',
+      answeredYesLabel: 'پاسخ ثبت شد: بله، خریدم',
+      answeredNoLabel: 'پاسخ ثبت شد: نه، نخریدم',
+    };
+  }
+  if (item.actionKind === 'reservation_owner_followup') {
+    return {
+      yesLabel: 'بله، گرفتم',
+      noLabel: 'نه، نگرفتم',
+      answeredYesLabel: 'پاسخ ثبت شد: بله، گرفتم (هدیه از لیست کادو حذف شد)',
+      answeredNoLabel: 'پاسخ ثبت شد: نه، نگرفتم',
+    };
+  }
+  return null;
+}
+
+async function handleRespondReservationFollowUp(
+  e: Event,
+  item: NotificationItem,
+  answer: 'yes' | 'no'
+) {
+  e.stopPropagation();
+  if (busyMap.value[item.id]) return;
+  busyMap.value[item.id] = true;
+  try {
+    const res = await respondToReservationFollowUp(item.id, answer);
+    if (!res.ok) {
+      notify.error(res.message ?? 'ثبت پاسخ انجام نشد');
+      return;
+    }
+    if (answer === 'yes' && item.actionKind === 'reservation_owner_followup') {
+      notify.success('پاسخ شما ثبت شد و کادو از لیست شما حذف گردید');
+    } else {
+      notify.success('پاسخ شما با موفقیت ثبت شد');
+    }
+  } finally {
+    busyMap.value[item.id] = false;
+  }
 }
 </script>
 
@@ -272,13 +328,19 @@ function getFollowButtonClass(item: NotificationItem) {
               class="group relative flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-accent-300/40 bg-box-primary p-3.5 shadow-sm transition-all hover:bg-box-secondary/80 hover:shadow-md"
               @click="handleNotificationClick(item)"
             >
-              <!-- آیکون نوع اعلان یا آواتار کاربر -->
+              <!-- آیکون نوع اعلان یا آواتار کاربر / تصویر هدیه -->
               <div class="relative flex-shrink-0">
                 <img
                   v-if="item.user?.avatar"
                   :src="item.user.avatar"
                   alt=""
                   class="h-12 w-12 rounded-full border border-box-300 bg-box-secondary object-cover"
+                />
+                <img
+                  v-else-if="item.gift?.image"
+                  :src="item.gift.image"
+                  :alt="item.gift.title"
+                  class="h-12 w-12 rounded-2xl border border-box-300 bg-box-secondary object-cover"
                 />
                 <div
                   v-else
@@ -314,7 +376,10 @@ function getFollowButtonClass(item: NotificationItem) {
                   </p>
                   <span class="h-2 w-2 flex-shrink-0 rounded-full bg-accent-500"></span>
                 </div>
-                <p class="mt-1 line-clamp-2 text-xs sm:text-sm text-primary-500 leading-5">
+                <p
+                  class="mt-1 text-xs sm:text-sm text-primary-500 leading-5"
+                  :class="getReservationFollowUpConfig(item) ? '' : 'line-clamp-2'"
+                >
                   {{ item.message }}
                 </p>
                 <div class="mt-1.5 flex items-center gap-2 text-[11px] text-primary-350">
@@ -352,6 +417,41 @@ function getFollowButtonClass(item: NotificationItem) {
                     class="inline-flex items-center rounded-full bg-box-secondary px-2.5 py-1 text-[11px] font-medium text-primary-400"
                   >
                     یادآوری‌های بعدی این مناسبت متوقف شد
+                  </span>
+                </div>
+
+                <!-- گزینه‌های پیگیری کادوی رزروشده -->
+                <div
+                  v-if="getReservationFollowUpConfig(item)"
+                  class="mt-2.5 flex flex-wrap items-center gap-2"
+                >
+                  <template v-if="!item.actionResponse">
+                    <button
+                      type="button"
+                      :disabled="busyMap[item.id]"
+                      class="rounded-full bg-accent-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                      @click="handleRespondReservationFollowUp($event, item, 'yes')"
+                    >
+                      {{ getReservationFollowUpConfig(item)!.yesLabel }}
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="busyMap[item.id]"
+                      class="rounded-full border border-box-300 bg-box-secondary px-3.5 py-1.5 text-xs font-medium text-primary-600 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                      @click="handleRespondReservationFollowUp($event, item, 'no')"
+                    >
+                      {{ getReservationFollowUpConfig(item)!.noLabel }}
+                    </button>
+                  </template>
+                  <span
+                    v-else
+                    class="inline-flex items-center rounded-full bg-box-secondary px-2.5 py-1 text-[11px] font-medium text-primary-500"
+                  >
+                    {{
+                      item.actionResponse === 'yes'
+                        ? getReservationFollowUpConfig(item)!.answeredYesLabel
+                        : getReservationFollowUpConfig(item)!.answeredNoLabel
+                    }}
                   </span>
                 </div>
               </div>
@@ -430,13 +530,19 @@ function getFollowButtonClass(item: NotificationItem) {
               class="group relative flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-box-300/60 bg-box-primary/70 p-3.5 transition-all hover:bg-box-primary hover:shadow-sm"
               @click="handleNotificationClick(item)"
             >
-              <!-- آیکون یا آواتار -->
+              <!-- آیکون یا آواتار / تصویر هدیه -->
               <div class="relative flex-shrink-0">
                 <img
                   v-if="item.user?.avatar"
                   :src="item.user.avatar"
                   alt=""
                   class="h-11 w-11 rounded-full border border-box-300 bg-box-secondary object-cover opacity-90"
+                />
+                <img
+                  v-else-if="item.gift?.image"
+                  :src="item.gift.image"
+                  :alt="item.gift.title"
+                  class="h-11 w-11 rounded-2xl border border-box-300 bg-box-secondary object-cover opacity-90"
                 />
                 <div
                   v-else
@@ -453,7 +559,10 @@ function getFollowButtonClass(item: NotificationItem) {
                 <p class="truncate text-sm font-semibold text-primary-600">
                   {{ item.title }}
                 </p>
-                <p class="mt-0.5 line-clamp-2 text-xs text-primary-400 leading-5">
+                <p
+                  class="mt-0.5 text-xs text-primary-400 leading-5"
+                  :class="getReservationFollowUpConfig(item) ? '' : 'line-clamp-2'"
+                >
                   {{ item.message }}
                 </p>
                 <p class="mt-1 text-[11px] text-primary-350">
@@ -478,6 +587,41 @@ function getFollowButtonClass(item: NotificationItem) {
                     class="inline-flex items-center rounded-full bg-box-secondary px-2.5 py-0.5 text-[11px] font-medium text-primary-400"
                   >
                     یادآوری‌های بعدی این مناسبت متوقف شد
+                  </span>
+                </div>
+
+                <!-- گزینه‌های پیگیری کادوی رزروشده -->
+                <div
+                  v-if="getReservationFollowUpConfig(item)"
+                  class="mt-2 flex flex-wrap items-center gap-2"
+                >
+                  <template v-if="!item.actionResponse">
+                    <button
+                      type="button"
+                      :disabled="busyMap[item.id]"
+                      class="rounded-full bg-accent-500 px-3 py-1 text-[11px] font-semibold text-white shadow-sm transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                      @click="handleRespondReservationFollowUp($event, item, 'yes')"
+                    >
+                      {{ getReservationFollowUpConfig(item)!.yesLabel }}
+                    </button>
+                    <button
+                      type="button"
+                      :disabled="busyMap[item.id]"
+                      class="rounded-full border border-box-300 bg-box-secondary px-3 py-1 text-[11px] font-medium text-primary-600 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+                      @click="handleRespondReservationFollowUp($event, item, 'no')"
+                    >
+                      {{ getReservationFollowUpConfig(item)!.noLabel }}
+                    </button>
+                  </template>
+                  <span
+                    v-else
+                    class="inline-flex items-center rounded-full bg-box-secondary px-2.5 py-0.5 text-[11px] font-medium text-primary-500"
+                  >
+                    {{
+                      item.actionResponse === 'yes'
+                        ? getReservationFollowUpConfig(item)!.answeredYesLabel
+                        : getReservationFollowUpConfig(item)!.answeredNoLabel
+                    }}
                   </span>
                 </div>
               </div>

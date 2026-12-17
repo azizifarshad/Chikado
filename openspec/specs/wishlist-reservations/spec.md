@@ -7,15 +7,19 @@
 ## Requirements
 
 ### Requirement: Server-Side Reserver Identity Privacy
-سرور MUST هنگام بازگرداندن پروفایل، لیست کادو یا جزئیات کادو به صاحب لیست، هم هویت رزروکننده (`reservedBy = null`, `reservedByMe = false`) و هم وضعیت رزروشدن (`isReserved = false`) را به‌صورت کامل در سمت سرور مخفی نگه دارد تا صاحب لیست نتواند بفهمد کدام کادویش رزرو شده است؛ و هم‌زمان برای بازدیدکنندگان غیرمالک مجاز، تنها وضعیت کلی رزروشدن (`isReserved`) و پرچم اختصاصی کاربر جاری (`reservedByMe`) را بدون افشای هویت رزروکننده (`reservedBy = null`) برگرداند.
+سرور MUST برای صاحب لیست همیشه `isReserved = false`، `reservedByMe = false`، `reservedBy = null` و `reservationDate = null` برگرداند؛ و برای بازدیدکنندگان غیرمالک مجاز، تنها وضعیت کلی `isReserved`، پرچم `reservedByMe` و مقدار `reservationDate` را (صرفاً وقتی `reservedByMe = true` است) بدون افشای هویت رزروکننده بازگرداند.
 
 #### Scenario: Wishlist owner fetches their own wishlist
 - **WHEN** صاحب لیست کادو درخواست `GET /api/v1/profile`، `GET /api/v1/users/{ownerId}`، `GET /api/v1/users/{ownerId}/wishlist` یا جزئیات یک آیتم رزروشده را ارسال می‌کند
-- **THEN** پاسخ سرور برای تمام آیتم‌های او `isReserved = false`، `reservedByMe = false` و `reservedBy = null` برمی‌گرداند و رابط کاربری هیچ برچسب «رزرو شده» نمایش نمی‌دهد
+- **THEN** پاسخ سرور برای تمام آیتم‌های او `isReserved = false`، `reservedByMe = false`، `reservedBy = null` و `reservationDate = null` برمی‌گرداند و رابط کاربری هیچ برچسب یا تاریخ رزرو نمایش نمی‌دهد
 
 #### Scenario: Third-party visitor views another user's reserved item
 - **WHEN** کاربر سوم (غیر از مالک و غیر از رزروکننده) پروفایل، لیست یا جزئیات یک آیتم رزروشده را مشاهده می‌کند
-- **THEN** پاسخ سرور `isReserved = true` را نشان می‌دهد اما `reservedBy` برابر `null` و `reservedByMe` برابر `false` است
+- **THEN** پاسخ سرور `isReserved = true` را نشان می‌دهد اما `reservedBy` برابر `null`، `reservedByMe` برابر `false` و `reservationDate` برابر `null` است
+
+#### Scenario: Reserver views their own reserved item
+- **WHEN** کاربری که خودش آیتم را رزرو کرده است لیست یا جزئیات آن کادو را مشاهده می‌کند
+- **THEN** پاسخ سرور `reservedByMe = true` و مقدار `reservationDate` ثبت‌شده را برمی‌گرداند
 
 ### Requirement: Single-Reserver Atomic Gift Reservation
 سیستم MUST اجازه دهد هر آیتم ویش‌لیست در یک زمان تنها توسط یک کاربر دیگر رزرو شود و رزرو توسط صاحب آیتم یا رزرو هم‌زمان توسط نفر دوم را رد کند.
@@ -51,8 +55,26 @@
 - **THEN** تغییرات دسترسی و عنوان در پایگاه داده ذخیره شده و در مشاهده لیست اعمال می‌شود
 
 ### Requirement: My Reserved Gifts List Navigation
-کاربر احرازشده SHALL بتواند فهرست کادوهایی را که خودش برای دیگران رزرو کرده است از مسیر `GET /api/v1/profile/reserved` دریافت کرده و از روی پیش‌نمایش هر کادو به صفحه جزئیات همان کادو در لیست کادوی دوستش هدایت شود.
+کاربر احرازشده SHALL بتواند فهرست کادوهای رزروشده توسط خودش را همراه با `ownerId`، `ownerName` و `targetDate` از مسیر `GET /api/v1/profile/reserved` و خلاصه پروفایل دریافت کرده و به صفحه جزئیات همان کادو هدایت شود.
 
 #### Scenario: User views reserved gifts summary
 - **WHEN** کاربر درخواست `GET /api/v1/profile/reserved` را ارسال می‌کند
-- **THEN** فهرست رزروهای فعال او همراه با `ownerId` و `ownerName` برای لینک مستقیم به جزئیات آیتم برگردانده می‌شود
+- **THEN** فهرست رزروهای فعال او همراه با `ownerId`، `ownerName` و `targetDate` برای نمایش تاریخ و لینک مستقیم به جزئیات آیتم برگردانده می‌شود
+
+### Requirement: Gift Reservation Target Date Selection and Update
+هنگام رزرو یک کادو، کاربر MUST یک تاریخ هدف از امروز (به وقت تهران) تا حداکثر یک سال آینده (`today + 1 year`) انتخاب کند و بتواند تا پیش از انقضای رزرو، آن تاریخ را در بازه مجاز ویرایش نماید.
+
+#### Scenario: Visitor reserves an item with an out-of-range or missing target date
+- **WHEN** کاربر بدون ارسال `targetDate` یا با تاریخی قبل از امروز یا بیش از یک سال آینده درخواست رزرو ارسال کند
+- **THEN** سرور درخواست را با کد `400 Bad Request` و پیام خطای فارسی رد می‌کند
+
+#### Scenario: Reserver updates the target date of their active reservation
+- **WHEN** رزروکننده فعال یک آیتم با تاریخ معتبر جدید درخواست به‌روزرسانی رزرو ارسال کند
+- **THEN** تاریخ `TargetDate` همان رزرو در پایگاه داده به‌روزرسانی شده و مقدار جدید `reservationDate` برگردانده می‌شود
+
+### Requirement: Single Active Reservation Per Target Profile
+هر کاربر احرازشده MUST در تمام ویش‌لیست‌های یک صاحب پروفایل (`followers` و `close_friends`) هم‌زمان حداکثر یک رزرو فعال داشته باشد.
+
+#### Scenario: Visitor already has an active reservation on the target profile
+- **WHEN** کاربر در لیست کادوی فرد B یک آیتم را رزرو کرده باشد و تلاش کند آیتم دومی از همان پروفایل فرد B (در همان لیست یا لیست دیگر او) رزرو کند
+- **THEN** سرور درخواست را با کد `409 Conflict` و پیام فارسی مبنی بر وجود رزرو فعال قبلی روی همین پروفایل رد می‌کند

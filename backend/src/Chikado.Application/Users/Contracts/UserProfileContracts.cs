@@ -21,7 +21,8 @@ public sealed record ReservedItemPreviewDto(
     string Status,
     string ReserverAvatar,
     Guid OwnerId = default,
-    string OwnerName = "");
+    string OwnerName = "",
+    DateOnly? TargetDate = null);
 
 public sealed record FollowUserDto(
     Guid Id,

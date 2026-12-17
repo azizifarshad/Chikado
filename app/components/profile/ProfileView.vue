@@ -12,6 +12,7 @@ import IconTrash from '~icons/mdi/delete-outline';
 import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
 import InviteProfileModal from '~/components/profile/InviteProfileModal.vue';
 import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
+import { formatIsoToJFull } from '~/utils/jalali';
 import type { HeaderUser, ReservedItem, UserWishlistSummary, WishlistItem, WishlistVisibility } from '~~/shared/types';
 
 const props = defineProps<{
@@ -689,7 +690,7 @@ const iconBtn =
             <div class="mt-2 flex items-center justify-between gap-1">
               <p class="truncate text-sm font-medium text-primary-500 transition group-hover:text-accent-500">{{ r.title }}</p>
               <span class="max-w-[55%] truncate rounded-full bg-box-secondary px-2 py-0.5 text-[10px] text-primary-400">
-                {{ r.status }}
+                {{ r.targetDate ? formatIsoToJFull(r.targetDate) : r.status }}
               </span>
             </div>
           </NuxtLink>

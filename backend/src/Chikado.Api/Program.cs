@@ -153,6 +153,10 @@ if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(post
         "daily-birthday-reminders",
         job => job.ExecuteAsync(null, CancellationToken.None),
         "*/5 * * * *");
+    recurringJobs.AddOrUpdate<ReservationFollowUpJob>(
+        "reservation-followup-reminders",
+        job => job.ExecuteAsync(null, CancellationToken.None),
+        "*/5 * * * *");
     recurringJobs.AddOrUpdate<CalendarOccasionSyncJob>(
         "monthly-calendar-occasion-sync",
         job => job.ExecuteAsync(CancellationToken.None),

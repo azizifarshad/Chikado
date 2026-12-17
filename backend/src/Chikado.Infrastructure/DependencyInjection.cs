@@ -76,6 +76,7 @@ public static class DependencyInjection
         });
         services.AddScoped<IWebPushService, WebPushService>();
         services.AddScoped<BirthdayReminderJob>();
+        services.AddScoped<ReservationFollowUpJob>();
 
         var smsProvider = configuration.GetValue<string>($"{SmsOptions.SectionName}:Provider");
         if (string.Equals(smsProvider, "Melipayamak", StringComparison.OrdinalIgnoreCase))

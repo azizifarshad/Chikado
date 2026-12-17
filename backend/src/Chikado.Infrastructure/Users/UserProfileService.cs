@@ -47,7 +47,8 @@ public sealed class UserProfileService(
                 r.WishlistItem.Wishlist.OwnerId,
                 OwnerName = r.WishlistItem.Wishlist.Owner.Name,
                 r.WishlistItem.ImageUrl,
-                r.WishlistItem.Title
+                r.WishlistItem.Title,
+                r.TargetDate
             })
             .ToListAsync(cancellationToken);
 
@@ -60,7 +61,8 @@ public sealed class UserProfileService(
                 "در حال رزرو",
                 myAvatar,
                 r.OwnerId,
-                r.OwnerName))
+                r.OwnerName,
+                r.TargetDate))
             .ToList();
 
         return new MyProfileResponse(

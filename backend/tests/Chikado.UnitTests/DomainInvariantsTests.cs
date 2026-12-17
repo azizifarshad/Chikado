@@ -91,4 +91,25 @@ public sealed class DomainInvariantsTests
         Assert.False(staleRotated.IsWithinRotationGrace(now, grace));
         Assert.False(loggedOut.IsWithinRotationGrace(now, grace));
     }
+
+    [Fact]
+    public void GiftReservation_DefaultsToActiveAndSupportsExpiredFollowUpTracking()
+    {
+        var reservation = new GiftReservation
+        {
+            WishlistItemId = Guid.NewGuid(),
+            OwnerId = Guid.NewGuid(),
+            ReserverId = Guid.NewGuid(),
+            TargetDate = new DateOnly(2027, 3, 21)
+        };
+
+        Assert.NotEqual(Guid.Empty, reservation.Id);
+        Assert.Equal(ReservationStatus.Active, reservation.Status);
+        Assert.Null(reservation.FollowUpSentAt);
+        Assert.Null(reservation.ReserverConfirmedPurchase);
+        Assert.Null(reservation.OwnerConfirmedReceipt);
+
+        reservation.Status = ReservationStatus.Expired;
+        Assert.Equal(ReservationStatus.Expired, reservation.Status);
+    }
 }

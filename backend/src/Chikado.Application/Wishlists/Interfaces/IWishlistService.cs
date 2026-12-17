@@ -53,6 +53,7 @@ public interface IWishlistService
         Guid targetUserId,
         Guid itemId,
         bool? reserve,
+        DateOnly? targetDate = null,
         CancellationToken cancellationToken = default);
     Task<(bool Succeeded, int StatusCode, string Message, FavoriteResultDto? Result)> SetFavoriteAsync(
         Guid requesterId,

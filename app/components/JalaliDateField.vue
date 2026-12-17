@@ -11,6 +11,8 @@ const props = withDefaults(
     defaultFocus?: { jy: number; jm: number };
     showToday?: boolean;
     disabled?: boolean;
+    minDate?: JDate | null;
+    maxDate?: JDate | null;
   }>(),
   {
     id: undefined,
@@ -18,6 +20,8 @@ const props = withDefaults(
     defaultFocus: () => ({ jy: 1375, jm: 1 }),
     showToday: false,
     disabled: false,
+    minDate: null,
+    maxDate: null,
   },
 );
 
@@ -65,6 +69,8 @@ function onSelect(day: JDate) {
       :selected="selectedJDate"
       :focus="pickerFocus"
       :show-today="showToday"
+      :min-date="minDate"
+      :max-date="maxDate"
       @select="onSelect"
     />
   </div>

@@ -105,7 +105,9 @@ public sealed class DatabaseSchemaTests : IAsyncLifetime
         db.GiftReservations.Add(new GiftReservation
         {
             WishlistItemId = item.Id,
+            OwnerId = owner.Id,
             ReserverId = reserver1.Id,
+            TargetDate = new DateOnly(2027, 1, 15),
             Status = ReservationStatus.Active
         });
         await db.SaveChangesAsync();
@@ -114,11 +116,53 @@ public sealed class DatabaseSchemaTests : IAsyncLifetime
         db2.GiftReservations.Add(new GiftReservation
         {
             WishlistItemId = item.Id,
+            OwnerId = owner.Id,
             ReserverId = reserver2.Id,
+            TargetDate = new DateOnly(2027, 1, 15),
             Status = ReservationStatus.Active
         });
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
         Assert.Equal("23505", Assert.IsType<PostgresException>(ex.InnerException).SqlState);
+    }
+
+    [Fact]
+    public async Task GiftReservations_OnlyOneActiveReservationAllowedPerOwnerAndReserver()
+    {
+        await using var db = CreateDbContext();
+        var owner = CreateUser("owner_2", "+989124444451");
+        var reserver = CreateUser("reserver_single", "+989124444452");
+        var wishlist = new Wishlist { OwnerId = owner.Id, Title = "Birthday" };
+        var item1 = new WishlistItem { WishlistId = wishlist.Id, Title = "Mug", Price = 200000 };
+        var item2 = new WishlistItem { WishlistId = wishlist.Id, Title = "Book", Price = 300000 };
+
+        db.Users.AddRange(owner, reserver);
+        db.Wishlists.Add(wishlist);
+        db.WishlistItems.AddRange(item1, item2);
+        await db.SaveChangesAsync();
+
+        db.GiftReservations.Add(new GiftReservation
+        {
+            WishlistItemId = item1.Id,
+            OwnerId = owner.Id,
+            ReserverId = reserver.Id,
+            TargetDate = new DateOnly(2027, 1, 20),
+            Status = ReservationStatus.Active
+        });
+        await db.SaveChangesAsync();
+
+        await using var db2 = CreateDbContext();
+        db2.GiftReservations.Add(new GiftReservation
+        {
+            WishlistItemId = item2.Id,
+            OwnerId = owner.Id,
+            ReserverId = reserver.Id,
+            TargetDate = new DateOnly(2027, 1, 20),
+            Status = ReservationStatus.Active
+        });
+        var ex = await Assert.ThrowsAsync<DbUpdateException>(() => db2.SaveChangesAsync());
+        var pgEx = Assert.IsType<PostgresException>(ex.InnerException);
+        Assert.Equal("23505", pgEx.SqlState);
+        Assert.Equal("ix_gift_reservations_owner_id_reserver_id", pgEx.ConstraintName);
     }
 
     private ChikadoDbContext CreateDbContext()

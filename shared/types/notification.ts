@@ -32,4 +32,6 @@ export interface NotificationItem {
   targetUrl?: string;
   reminderGroupKey?: string | null;
   isReminderMuted?: boolean;
+  actionKind?: string | null;
+  actionResponse?: 'yes' | 'no' | null;
 }

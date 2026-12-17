@@ -5,6 +5,7 @@ using Chikado.Application.Wishlists.Contracts;
 using Chikado.Application.Wishlists.Interfaces;
 using Chikado.Domain.Entities;
 using Chikado.Domain.Enums;
+using Chikado.Infrastructure.Jobs;
 using Chikado.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -452,6 +453,7 @@ public sealed class WishlistService(
         Guid targetUserId,
         Guid itemId,
         bool? reserve,
+        DateOnly? targetDate = null,
         CancellationToken cancellationToken = default)
     {
         if (requesterId == targetUserId)
@@ -483,37 +485,81 @@ public sealed class WishlistService(
         var activeReservation = await dbContext.GiftReservations
             .FirstOrDefaultAsync(r => r.WishlistItemId == itemId && r.Status == ReservationStatus.Active, cancellationToken);
 
-        var desiredReserve = reserve ?? (activeReservation is null || activeReservation.ReserverId != requesterId);
+        var desiredReserve = reserve ?? (targetDate.HasValue || activeReservation is null || activeReservation.ReserverId != requesterId);
 
         if (desiredReserve)
         {
-            if (activeReservation is not null)
+            if (activeReservation is not null && activeReservation.ReserverId != requesterId)
             {
-                if (activeReservation.ReserverId == requesterId)
-                {
-                    return (true, 200, "Already reserved by you.", new ReserveResultDto(true, true, null));
-                }
-
                 return (false, 409, "این کادو قبلاً توسط کاربر دیگری رزرو شده است.", null);
             }
 
-            dbContext.GiftReservations.Add(new GiftReservation
+            if (targetDate.HasValue)
+            {
+                var todayTehran = DateOnly.FromDateTime(ReminderScheduleSelector.ToTehranDateTime(DateTimeOffset.UtcNow));
+                var maxTargetDate = todayTehran.AddYears(1);
+                if (targetDate.Value < todayTehran || targetDate.Value > maxTargetDate)
+                {
+                    return (false, 400, "تاریخ انتخاب‌شده باید از امروز تا حداکثر یک سال آینده باشد.", null);
+                }
+            }
+            else if (activeReservation is null)
+            {
+                return (false, 400, "لطفاً تاریخ اهدای کادو را مشخص کنید.", null);
+            }
+
+            if (activeReservation is not null)
+            {
+                if (targetDate.HasValue && activeReservation.TargetDate != targetDate.Value)
+                {
+                    activeReservation.TargetDate = targetDate.Value;
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                }
+
+                return (true, 200, "Reservation updated.", new ReserveResultDto(true, true, null, activeReservation.TargetDate));
+            }
+
+            var hasOtherProfileReservation = await dbContext.GiftReservations
+                .AnyAsync(
+                    r => r.OwnerId == targetUserId
+                        && r.ReserverId == requesterId
+                        && r.Status == ReservationStatus.Active,
+                    cancellationToken);
+
+            if (hasOtherProfileReservation)
+            {
+                return (false, 409, "شما در این پروفایل قبلاً یک کادو رزرو کرده‌اید؛ برای رزرو این کادو ابتدا رزرو قبلی را لغو کنید.", null);
+            }
+
+            var createdReservation = new GiftReservation
             {
                 WishlistItemId = itemId,
+                OwnerId = targetUserId,
                 ReserverId = requesterId,
+                TargetDate = targetDate!.Value,
                 Status = ReservationStatus.Active
-            });
+            };
+            dbContext.GiftReservations.Add(createdReservation);
 
             try
             {
                 await dbContext.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" } pgEx)
             {
-                return (false, 409, "این کادو قبلاً توسط کاربر دیگری رزرو شده است.", null);
+                var isPerProfileConflict = string.Equals(
+                    pgEx.ConstraintName,
+                    "ix_gift_reservations_owner_id_reserver_id",
+                    StringComparison.OrdinalIgnoreCase);
+
+                var conflictMessage = isPerProfileConflict
+                    ? "شما در این پروفایل قبلاً یک کادو رزرو کرده‌اید؛ برای رزرو این کادو ابتدا رزرو قبلی را لغو کنید."
+                    : "این کادو قبلاً توسط کاربر دیگری رزرو شده است.";
+
+                return (false, 409, conflictMessage, null);
             }
 
-            return (true, 200, "Gift reserved.", new ReserveResultDto(true, true, null));
+            return (true, 200, "Gift reserved.", new ReserveResultDto(true, true, null, createdReservation.TargetDate));
         }
 
         if (activeReservation is null)
@@ -604,7 +650,8 @@ public sealed class WishlistService(
                 r.WishlistItem.Wishlist.OwnerId,
                 OwnerName = r.WishlistItem.Wishlist.Owner.Name,
                 r.WishlistItem.ImageUrl,
-                r.WishlistItem.Title
+                r.WishlistItem.Title,
+                r.TargetDate
             })
             .ToListAsync(cancellationToken);
 
@@ -617,7 +664,8 @@ public sealed class WishlistService(
                 r.Title,
                 r.Title,
                 "در حال رزرو",
-                avatar))
+                avatar,
+                r.TargetDate))
             .ToList();
     }
 
@@ -692,6 +740,8 @@ public sealed class WishlistService(
             && requesterId.HasValue
             && activeReservation.ReserverId == requesterId.Value;
 
+        DateOnly? reservationDate = reservedByMe ? activeReservation!.TargetDate : null;
+
         var isFavorite = requesterId.HasValue
             && item.Favorites.Any(f => f.UserId == requesterId.Value);
 
@@ -707,7 +757,8 @@ public sealed class WishlistService(
             isReserved,
             reservedBy,
             reservedByMe,
-            isFavorite);
+            isFavorite,
+            reservationDate);
     }
 
     private static bool IsSafeOptionalUrl(string? url)

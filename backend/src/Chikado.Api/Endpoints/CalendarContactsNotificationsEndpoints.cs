@@ -4,6 +4,7 @@ using Chikado.Application.Calendar.Contracts;
 using Chikado.Application.Calendar.Interfaces;
 using Chikado.Application.Contacts.Contracts;
 using Chikado.Application.Contacts.Interfaces;
+using Chikado.Application.Notifications.Contracts;
 using Chikado.Application.Notifications.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -221,6 +222,29 @@ public static class CalendarContactsNotificationsEndpoints
 
             var ok = await notificationService.MuteReminderAsync(userId, id, ct);
             return ok ? Results.Ok(new { success = true, isReminderMuted = true }) : Results.NotFound();
+        });
+
+        notificationsGroup.MapPost("/{id:guid}/reservation-response", async (
+            Guid id,
+            [FromBody] RespondReservationFollowUpRequest? request,
+            ClaimsPrincipal principal,
+            INotificationService notificationService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, notification) = await notificationService.RespondToReservationFollowUpAsync(
+                userId,
+                id,
+                request?.Answer ?? string.Empty,
+                ct);
+
+            return succeeded
+                ? Results.Ok(new { success = true, message, notification })
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
         });
 
         notificationsGroup.MapPost("/mark-all-read", async (

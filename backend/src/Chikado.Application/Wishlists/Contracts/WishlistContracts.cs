@@ -105,7 +105,8 @@ public sealed record WishlistEntryDto(
     bool IsReserved,
     IReadOnlyList<WishlistReserverDto>? ReservedBy,
     bool ReservedByMe,
-    bool IsFavorite);
+    bool IsFavorite,
+    DateOnly? ReservationDate = null);
 
 public sealed record WishlistDataDto(
     Guid Id,
@@ -154,11 +155,15 @@ public sealed record CloseFriendUserDto(
     string Username,
     string Avatar);
 
-public sealed record ReserveWishlistItemRequest(bool? Reserve = null);
+public sealed record ReserveWishlistItemRequest(bool? Reserve = null, DateOnly? TargetDate = null);
 
 public sealed record FavoriteWishlistItemRequest(bool? Fav = null);
 
-public sealed record ReserveResultDto(bool ReservedByMe, bool IsReserved, IReadOnlyList<WishlistReserverDto>? ReservedBy);
+public sealed record ReserveResultDto(
+    bool ReservedByMe,
+    bool IsReserved,
+    IReadOnlyList<WishlistReserverDto>? ReservedBy,
+    DateOnly? ReservationDate = null);
 
 public sealed record FavoriteResultDto(bool IsFavorite);
 
@@ -170,4 +175,5 @@ public sealed record ReservedByMeItemDto(
     string Alt,
     string Title,
     string Status,
-    string ReserverAvatar);
+    string ReserverAvatar,
+    DateOnly? TargetDate = null);

@@ -10,6 +10,12 @@ import type {
 } from '~~/shared/types';
 import { extractApiErrorMessage, IMAGE_UPLOAD_TIMEOUT_MS } from '~/utils/imageEditor';
 
+export interface ReserveMutationResult {
+  reservedByMe: boolean;
+  isReserved: boolean;
+  reservationDate?: string | null;
+}
+
 export function useWishlist() {
   const lastUploadError = ref<string | null>(null);
   const lastActionError = ref<string | null>(null);
@@ -152,16 +158,24 @@ export function useWishlist() {
   async function setReserve(
     userId: string,
     itemId: string | number,
-    reserve: boolean
-  ): Promise<boolean> {
+    reserve: boolean,
+    targetDate?: string
+  ): Promise<ReserveMutationResult | null> {
+    lastActionError.value = null;
     try {
-      await apiFetch(`/api/v1/users/${userId}/wishlist/${itemId}/reserve`, {
-        method: 'POST',
-        body: { reserve },
-      });
-      return true;
-    } catch {
-      return false;
+      return await apiFetch<ReserveMutationResult>(
+        `/api/v1/users/${userId}/wishlist/${itemId}/reserve`,
+        {
+          method: 'POST',
+          body: targetDate ? { reserve, targetDate } : { reserve },
+        }
+      );
+    } catch (err: unknown) {
+      lastActionError.value = extractApiErrorMessage(
+        err,
+        'تغییر وضعیت رزرو انجام نشد.'
+      );
+      return null;
     }
   }
 

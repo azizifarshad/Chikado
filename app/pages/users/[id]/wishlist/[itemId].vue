@@ -3,8 +3,9 @@ import type { WishlistEntry, WishlistItemDetailResponse } from '~~/shared/types'
 
 const route = useRoute();
 const auth = useAuth();
+const notify = useNotify();
 const { currentUserId } = useUsers();
-const { setReserve } = useWishlist();
+const { setReserve, lastActionError } = useWishlist();
 
 const id = route.params.id as string;
 const itemId = String(route.params.itemId);
@@ -31,21 +32,46 @@ if (error.value || !res.value) {
 }
 
 const item = ref<WishlistEntry>(structuredClone(res.value.item));
+const reserveBusy = ref(false);
 
-// رزرو (optimistic؛ با خطا برمی‌گردد)
-async function onToggleReserve() {
-  const it = item.value;
-  const prev = { isReserved: it.isReserved, by: it.reservedBy, me: it.reservedByMe };
-  const next = !it.reservedByMe;
-  it.reservedByMe = next;
-  it.isReserved = next;
-  it.reservedBy = undefined;
+async function onReserve(targetDate: string) {
+  if (reserveBusy.value) return;
+  reserveBusy.value = true;
+  try {
+    const result = await setReserve(id, item.value.id, true, targetDate);
+    if (!result) {
+      notify.error(lastActionError.value ?? 'رزرو کادو انجام نشد.');
+      return;
+    }
 
-  const success = await setReserve(id, it.id, next);
-  if (!success) {
-    it.isReserved = prev.isReserved;
-    it.reservedBy = prev.by;
-    it.reservedByMe = prev.me;
+    const wasAlreadyReservedByMe = Boolean(item.value.reservedByMe);
+    item.value.reservedByMe = result.reservedByMe;
+    item.value.isReserved = result.isReserved;
+    item.value.reservationDate = result.reservationDate ?? targetDate;
+    item.value.reservedBy = undefined;
+    notify.success(wasAlreadyReservedByMe ? 'تاریخ رزرو کادو ویرایش شد.' : 'کادو با موفقیت رزرو شد.');
+  } finally {
+    reserveBusy.value = false;
+  }
+}
+
+async function onCancelReserve() {
+  if (reserveBusy.value) return;
+  reserveBusy.value = true;
+  try {
+    const result = await setReserve(id, item.value.id, false);
+    if (!result) {
+      notify.error(lastActionError.value ?? 'لغو رزرو انجام نشد.');
+      return;
+    }
+
+    item.value.reservedByMe = result.reservedByMe;
+    item.value.isReserved = result.isReserved;
+    item.value.reservationDate = null;
+    item.value.reservedBy = undefined;
+    notify.info('رزرو کادو لغو شد.');
+  } finally {
+    reserveBusy.value = false;
   }
 }
 </script>
@@ -54,7 +80,9 @@ async function onToggleReserve() {
   <WishlistItemView
     :is-owner="false"
     :item="item"
+    :busy="reserveBusy"
     @back="goBack"
-    @toggle-reserve="onToggleReserve"
+    @reserve="onReserve"
+    @cancel-reserve="onCancelReserve"
   />
 </template>

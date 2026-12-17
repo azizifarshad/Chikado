@@ -7,6 +7,7 @@ using Chikado.Application.Wishlists.Contracts;
 using Chikado.Domain.Entities;
 using Chikado.Domain.Enums;
 using Chikado.Infrastructure.Auth;
+using Chikado.Infrastructure.Jobs;
 using Chikado.Infrastructure.Persistence;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
@@ -143,11 +144,13 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var createdJson = JsonDocument.Parse(await createRes.Content.ReadAsStringAsync());
         var itemId = createdJson.RootElement.GetProperty("id").GetGuid();
 
+        var validTargetDate = DateOnly.FromDateTime(ReminderScheduleSelector.ToTehranDateTime(DateTimeOffset.UtcNow)).AddDays(5);
+
         // 3. Non-followers cannot view or reserve followers wishlist (403)
         var nonFollowerGet = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}/wishlist");
         Assert.Equal(HttpStatusCode.Forbidden, nonFollowerGet.StatusCode);
 
-        var nonFollowerReserve = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
+        var nonFollowerReserve = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true, validTargetDate));
         Assert.Equal(HttpStatusCode.Forbidden, nonFollowerReserve.StatusCode);
 
         // Guest1 and Guest2 follow Owner and Owner accepts
@@ -162,19 +165,20 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, forbiddenEdit.StatusCode);
 
         // 5. Owner cannot reserve own item (400)
-        var selfReserve = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
+        var selfReserve = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true, validTargetDate));
         Assert.Equal(HttpStatusCode.BadRequest, selfReserve.StatusCode);
 
-        // 6. Guest1 (follower) reserves item (200) and response omits reserver identity
-        var g1Reserve = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
+        // 6. Guest1 (follower) reserves item (200) with targetDate and response omits reserver identity
+        var g1Reserve = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true, validTargetDate));
         Assert.Equal(HttpStatusCode.OK, g1Reserve.StatusCode);
         var g1ReserveJson = JsonDocument.Parse(await g1Reserve.Content.ReadAsStringAsync()).RootElement;
         Assert.True(g1ReserveJson.GetProperty("isReserved").GetBoolean());
         Assert.True(g1ReserveJson.GetProperty("reservedByMe").GetBoolean());
+        Assert.Equal(validTargetDate.ToString("yyyy-MM-dd"), g1ReserveJson.GetProperty("reservationDate").GetString());
         Assert.Equal(JsonValueKind.Null, g1ReserveJson.GetProperty("reservedBy").ValueKind);
 
         // 7. Guest2 cannot reserve same item (409 Conflict)
-        var g2Reserve = await guest2Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true));
+        var g2Reserve = await guest2Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve", new ReserveWishlistItemRequest(true, validTargetDate));
         Assert.Equal(HttpStatusCode.Conflict, g2Reserve.StatusCode);
 
         // 8. Owner sees isReserved=false, reservedByMe=false, and reservedBy=null across item, wishlist, and profile endpoints
@@ -269,7 +273,7 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         Assert.Equal("VIP List", cfAllowedJson.GetProperty("title").GetString());
         Assert.Equal(1, cfAllowedJson.GetProperty("items").GetArrayLength());
 
-        var cfReserveRes = await cfClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}/reserve", new ReserveWishlistItemRequest(true));
+        var cfReserveRes = await cfClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}/reserve", new ReserveWishlistItemRequest(true, validTargetDate));
         Assert.Equal(HttpStatusCode.OK, cfReserveRes.StatusCode);
 
         // Moving item from close_friends to followers updates visibility for both followers and close friends
@@ -341,5 +345,183 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var afterClear = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=followers");
         Assert.Equal(HttpStatusCode.OK, afterClear.StatusCode);
         Assert.Equal(0, JsonDocument.Parse(await afterClear.Content.ReadAsStringAsync()).RootElement.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task TimedPerProfileReservation_EnforcesBoundsSinglePerProfileAndTwoDayFollowUpWorkflow()
+    {
+        using var ownerClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var guest1Client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var guest2Client = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+
+        await ownerClient.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "wlowner", password = "Pass123!" });
+        await guest1Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest1", password = "Pass123!" });
+        await guest2Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest2", password = "Pass123!" });
+
+        // Establish follower access on both owner and guest2 profiles for guest1
+        await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/follow", new FollowRequest(true));
+        await guest1Client.PostAsJsonAsync($"/api/v1/users/{_guest2Id}/follow", new FollowRequest(true));
+        await ownerClient.PostAsync($"/api/v1/profile/follow-requests/{_guest1Id}/accept", null);
+        await guest2Client.PostAsync($"/api/v1/profile/follow-requests/{_guest1Id}/accept", null);
+
+        // Upload image for itemA so owner confirmation cleanup on disk can be verified
+        var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x09, 0x08 };
+        using var form = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(pngBytes);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "file", "followup-gift.png");
+        var uploadRes = await ownerClient.PostAsync("/api/v1/wishlist/upload-image", form);
+        Assert.Equal(HttpStatusCode.OK, uploadRes.StatusCode);
+        var giftImageUrl = JsonDocument.Parse(await uploadRes.Content.ReadAsStringAsync()).RootElement.GetProperty("url").GetString()!;
+        var giftImagePath = Path.Combine(
+            _uploadsDir,
+            giftImageUrl["/uploads/".Length..].Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(giftImagePath));
+
+        // Create two items for owner (one in followers, one in close_friends) and one for guest2
+        var itemARes = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist",
+            new CreateWishlistItemRequest("Watch", null, null, 2500000, giftImageUrl, Visibility: "followers"));
+        Assert.Equal(HttpStatusCode.Created, itemARes.StatusCode);
+        var itemAId = JsonDocument.Parse(await itemARes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        var itemBRes = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist",
+            new CreateWishlistItemRequest("Perfume", null, null, 1800000, null, Visibility: "close_friends"));
+        Assert.Equal(HttpStatusCode.Created, itemBRes.StatusCode);
+        var itemBId = JsonDocument.Parse(await itemBRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        await ownerClient.PostAsync($"/api/v1/profile/wishlists/close-friends/{_guest1Id}", null);
+
+        var g2ItemRes = await guest2Client.PostAsJsonAsync($"/api/v1/users/{_guest2Id}/wishlist",
+            new CreateWishlistItemRequest("Mug", null, null, 400000, null, Visibility: "followers"));
+        Assert.Equal(HttpStatusCode.Created, g2ItemRes.StatusCode);
+        var g2ItemId = JsonDocument.Parse(await g2ItemRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        var todayTehran = DateOnly.FromDateTime(ReminderScheduleSelector.ToTehranDateTime(DateTimeOffset.UtcNow));
+
+        // Date validation: missing, yesterday, and >1 year rejected with 400 BadRequest
+        var missingDate = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}/reserve",
+            new ReserveWishlistItemRequest(true, null));
+        Assert.Equal(HttpStatusCode.BadRequest, missingDate.StatusCode);
+
+        var pastDate = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}/reserve",
+            new ReserveWishlistItemRequest(true, todayTehran.AddDays(-1)));
+        Assert.Equal(HttpStatusCode.BadRequest, pastDate.StatusCode);
+
+        var tooFarDate = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}/reserve",
+            new ReserveWishlistItemRequest(true, todayTehran.AddYears(1).AddDays(1)));
+        Assert.Equal(HttpStatusCode.BadRequest, tooFarDate.StatusCode);
+
+        // Max boundary (+1 year) succeeds, then date update succeeds
+        var maxDate = todayTehran.AddYears(1);
+        var reserveA = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}/reserve",
+            new ReserveWishlistItemRequest(true, maxDate));
+        Assert.Equal(HttpStatusCode.OK, reserveA.StatusCode);
+
+        var editedDate = todayTehran.AddDays(3);
+        var editDateRes = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}/reserve",
+            new ReserveWishlistItemRequest(true, editedDate));
+        Assert.Equal(HttpStatusCode.OK, editDateRes.StatusCode);
+        var editDateJson = JsonDocument.Parse(await editDateRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(editedDate.ToString("yyyy-MM-dd"), editDateJson.GetProperty("reservationDate").GetString());
+
+        // Owner never sees reservationDate or isReserved
+        var ownerItemDetail = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}");
+        var ownerItemJson = JsonDocument.Parse(await ownerItemDetail.Content.ReadAsStringAsync()).RootElement.GetProperty("item");
+        Assert.False(ownerItemJson.GetProperty("isReserved").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, ownerItemJson.GetProperty("reservationDate").ValueKind);
+
+        // Guest1 sees targetDate on /profile/reserved
+        var reservedSummary = await guest1Client.GetAsync("/api/v1/profile/reserved");
+        var reservedArr = JsonDocument.Parse(await reservedSummary.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(editedDate.ToString("yyyy-MM-dd"), reservedArr[0].GetProperty("targetDate").GetString());
+
+        // Per-profile restriction: Guest1 cannot reserve second item on Owner (close_friends) -> 409 Conflict
+        var secondOnSameProfile = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemBId}/reserve",
+            new ReserveWishlistItemRequest(true, todayTehran.AddDays(2)));
+        Assert.Equal(HttpStatusCode.Conflict, secondOnSameProfile.StatusCode);
+
+        // Guest1 CAN still reserve an item on a different profile (Guest2)
+        var reserveOtherProfile = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_guest2Id}/wishlist/{g2ItemId}/reserve",
+            new ReserveWishlistItemRequest(true, todayTehran.AddDays(20)));
+        Assert.Equal(HttpStatusCode.OK, reserveOtherProfile.StatusCode);
+
+        // Before TargetDate + 2 days -> Hangfire job does NOT expire reservation
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var job = scope.ServiceProvider.GetRequiredService<ReservationFollowUpJob>();
+            var oneDayAfter = new DateTimeOffset(editedDate.AddDays(1).ToDateTime(new TimeOnly(18, 0)), TimeSpan.Zero);
+            await job.ExecuteAsync(oneDayAfter);
+        }
+
+        // Still active so second reservation on owner still conflicts
+        var stillBlocked = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemBId}/reserve",
+            new ReserveWishlistItemRequest(true, todayTehran.AddDays(10)));
+        Assert.Equal(HttpStatusCode.Conflict, stillBlocked.StatusCode);
+
+        // At TargetDate + 2 days after 21:00 Tehran (18:00 UTC) -> job expires reservation & notifies both parties
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var job = scope.ServiceProvider.GetRequiredService<ReservationFollowUpJob>();
+            var twoDaysAfter = new DateTimeOffset(editedDate.AddDays(2).ToDateTime(new TimeOnly(18, 0)), TimeSpan.Zero);
+            await job.ExecuteAsync(twoDaysAfter);
+            // Second execution at same timestamp is idempotent
+            await job.ExecuteAsync(twoDaysAfter);
+        }
+
+        // Per-profile slot is now free: Guest1 can reserve itemB on Owner!
+        var reserveBAfterExpiry = await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist/{itemBId}/reserve",
+            new ReserveWishlistItemRequest(true, todayTehran.AddDays(10)));
+        Assert.Equal(HttpStatusCode.OK, reserveBAfterExpiry.StatusCode);
+
+        // Reserver (Guest1) receives follow-up notification naming owner & gift
+        var g1NotifsRes = await guest1Client.GetAsync("/api/v1/notifications");
+        Assert.Equal(HttpStatusCode.OK, g1NotifsRes.StatusCode);
+        var g1FollowUp = JsonDocument.Parse(await g1NotifsRes.Content.ReadAsStringAsync()).RootElement
+            .EnumerateArray()
+            .FirstOrDefault(n => n.GetProperty("actionKind").GetString() == "reservation_reserver_followup");
+        Assert.NotEqual(JsonValueKind.Undefined, g1FollowUp.ValueKind);
+        var g1FollowUpId = g1FollowUp.GetProperty("id").GetGuid();
+        Assert.Equal(_ownerId, g1FollowUp.GetProperty("user").GetProperty("id").GetGuid());
+        Assert.Equal(itemAId, g1FollowUp.GetProperty("gift").GetProperty("id").GetGuid());
+
+        // Owner receives follow-up notification with complete anonymity (user == null!)
+        var ownerNotifsRes = await ownerClient.GetAsync("/api/v1/notifications");
+        Assert.Equal(HttpStatusCode.OK, ownerNotifsRes.StatusCode);
+        var ownerFollowUp = JsonDocument.Parse(await ownerNotifsRes.Content.ReadAsStringAsync()).RootElement
+            .EnumerateArray()
+            .FirstOrDefault(n => n.GetProperty("actionKind").GetString() == "reservation_owner_followup");
+        Assert.NotEqual(JsonValueKind.Undefined, ownerFollowUp.ValueKind);
+        var ownerFollowUpId = ownerFollowUp.GetProperty("id").GetGuid();
+        Assert.Equal(JsonValueKind.Null, ownerFollowUp.GetProperty("user").ValueKind);
+        Assert.Equal(itemAId, ownerFollowUp.GetProperty("gift").GetProperty("id").GetGuid());
+
+        // Reserver answers "no" -> recorded, idempotency check prevents second response (409), item remains in wishlist
+        var reserverNo = await guest1Client.PostAsJsonAsync($"/api/v1/notifications/{g1FollowUpId}/reservation-response", new { answer = "no" });
+        Assert.Equal(HttpStatusCode.OK, reserverNo.StatusCode);
+        var reserverRepeat = await guest1Client.PostAsJsonAsync($"/api/v1/notifications/{g1FollowUpId}/reservation-response", new { answer = "yes" });
+        Assert.Equal(HttpStatusCode.Conflict, reserverRepeat.StatusCode);
+
+        var stillExists = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}");
+        Assert.Equal(HttpStatusCode.OK, stillExists.StatusCode);
+
+        // Owner answers "yes" -> gift item is deleted from wishlist and orphaned uploaded image is removed from disk
+        var ownerYes = await ownerClient.PostAsJsonAsync($"/api/v1/notifications/{ownerFollowUpId}/reservation-response", new { answer = "yes" });
+        Assert.Equal(HttpStatusCode.OK, ownerYes.StatusCode);
+        var ownerYesJson = JsonDocument.Parse(await ownerYes.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("yes", ownerYesJson.GetProperty("notification").GetProperty("actionResponse").GetString());
+        Assert.True(ownerYesJson.GetProperty("notification").GetProperty("isRead").GetBoolean());
+
+        var afterDeleteItem = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemAId}");
+        Assert.Equal(HttpStatusCode.NotFound, afterDeleteItem.StatusCode);
+        Assert.False(File.Exists(giftImagePath));
+
+        // Notification remains in history with actionResponse="yes" and gift=null (SetNull)
+        var ownerNotifsAfterRes = await ownerClient.GetAsync("/api/v1/notifications");
+        Assert.Equal(HttpStatusCode.OK, ownerNotifsAfterRes.StatusCode);
+        var ownerFollowUpAfter = JsonDocument.Parse(await ownerNotifsAfterRes.Content.ReadAsStringAsync()).RootElement
+            .EnumerateArray()
+            .First(n => n.GetProperty("id").GetGuid() == ownerFollowUpId);
+        Assert.Equal("yes", ownerFollowUpAfter.GetProperty("actionResponse").GetString());
+        Assert.Equal(JsonValueKind.Null, ownerFollowUpAfter.GetProperty("gift").ValueKind);
     }
 }
