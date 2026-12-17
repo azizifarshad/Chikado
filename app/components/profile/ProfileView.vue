@@ -136,6 +136,55 @@ const displayedWishlists = computed<UserWishlistSummary[]>(() => {
   return [];
 });
 
+const showLockedFollowersWishlist = computed(() =>
+  !props.isOwner
+  && !!props.user.hasLockedWishlist
+  && !displayedWishlists.value.some((w) => w.visibility === 'followers'),
+);
+
+const lockedPlaceholderCards = [
+  {
+    id: 1,
+    base: '#f5efe6',
+    shape1: '#e07a5f',
+    shape2: '#3d405b',
+    shape3: '#d4a373',
+    label: 'هدیه انتخابی',
+  },
+  {
+    id: 2,
+    base: '#e9eef2',
+    shape1: '#355070',
+    shape2: '#84a59d',
+    shape3: '#b56576',
+    label: 'کادوی تولد',
+  },
+  {
+    id: 3,
+    base: '#efe9e1',
+    shape1: '#588157',
+    shape2: '#bc6c25',
+    shape3: '#a3b18a',
+    label: 'لیست هدیه',
+  },
+  {
+    id: 4,
+    base: '#ecebf3',
+    shape1: '#4a4e69',
+    shape2: '#c9ada7',
+    shape3: '#9a8c98',
+    label: 'هدیه ویژه',
+  },
+  {
+    id: 5,
+    base: '#f2ebe9',
+    shape1: '#8b6b45',
+    shape2: '#286970',
+    shape3: '#d8a47f',
+    label: 'آیتم رزروی',
+  },
+];
+
 const closeFriendsModalOpen = ref(false);
 const editingVisibility = ref<WishlistVisibility | null>(null);
 const editingTitleInput = ref('');
@@ -634,9 +683,90 @@ const iconBtn =
         <p v-else class="mt-6 text-center text-sm text-primary-350">هنوز کادویی به این لیست کادو اضافه نشده.</p>
       </section>
 
-      <!-- Visitor without access to any wishlist -->
+      <!-- Locked blurred followers wishlist preview matching the real carousel layout -->
       <section
-        v-if="!isOwner && !displayedWishlists.length"
+        v-if="showLockedFollowersWishlist"
+        class="mt-8 sm:mt-10 border-t border-box-300/60 pt-5"
+      >
+        <div class="flex items-center justify-between gap-2 px-4 sm:px-0">
+          <div class="inline-flex items-center gap-1.5 text-sm sm:text-base font-semibold text-primary-500 select-none">
+            <span>لیست کادو</span>
+            <IconLock class="h-4 w-4 text-primary-400" />
+          </div>
+          <span class="text-[11px] font-medium text-primary-400">
+            {{
+              effectiveFollowStatus === 'pending'
+                ? 'در انتظار تایید'
+                : 'فقط برای دنبال‌کننده‌ها'
+            }}
+          </span>
+        </div>
+
+        <div class="relative mt-3 px-4 sm:px-0">
+          <div
+            aria-hidden="true"
+            class="pointer-events-none flex select-none gap-3 sm:gap-4 overflow-hidden pb-1"
+          >
+            <div
+              v-for="card in lockedPlaceholderCards"
+              :key="card.id"
+              class="flex w-32 sm:w-40 flex-shrink-0 flex-col"
+            >
+              <div class="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-box-secondary shadow-sm">
+                <svg
+                  viewBox="0 0 120 160"
+                  preserveAspectRatio="xMidYMid slice"
+                  class="h-full w-full blur-[6px] scale-110"
+                >
+                  <defs>
+                    <filter :id="`locked-gift-blur-${card.id}`" x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur stdDeviation="12" />
+                    </filter>
+                  </defs>
+                  <rect width="120" height="160" :fill="card.base" />
+                  <g :filter="`url(#locked-gift-blur-${card.id})`">
+                    <circle cx="60" cy="64" r="34" :fill="card.shape1" opacity="0.88" />
+                    <rect x="26" y="92" width="68" height="44" rx="16" :fill="card.shape2" opacity="0.82" />
+                    <circle cx="90" cy="36" r="18" :fill="card.shape3" opacity="0.75" />
+                  </g>
+                </svg>
+                <div class="absolute inset-0 bg-white/10 dark:bg-black/15"></div>
+                <span class="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm">
+                  <IconLock class="h-3.5 w-3.5" />
+                </span>
+              </div>
+              <p class="mt-1.5 px-1 text-center text-xs sm:text-sm font-medium text-primary-600 blur-[4px]">
+                {{ card.label }}
+              </p>
+            </div>
+          </div>
+
+          <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-4">
+            <div class="pointer-events-auto flex max-w-xs flex-col items-center gap-1.5 rounded-2xl border border-box-300/80 bg-box-primary/85 px-4 py-3 text-center shadow-lg backdrop-blur-md">
+              <p class="text-xs font-medium leading-5 text-primary-600">
+                {{
+                  effectiveFollowStatus === 'pending'
+                    ? 'درخواست دنبال کردن شما در انتظار تایید است.'
+                    : 'برای مشاهده کادوها باید این کاربر را دنبال کنید.'
+                }}
+              </p>
+              <button
+                v-if="effectiveFollowStatus === 'none'"
+                type="button"
+                :disabled="followBusy"
+                class="rounded-full bg-accent-500 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-600 active:scale-95 disabled:opacity-50"
+                @click="emit('toggle-follow')"
+              >
+                دنبال کردن
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visitor without access to any wishlist (when target has no followers wishlist items) -->
+      <section
+        v-else-if="!isOwner && !displayedWishlists.length"
         class="mt-8 sm:mt-10 border-t border-box-300/60 px-4 pt-8 text-center sm:px-0"
       >
         <div class="mx-auto flex max-w-sm flex-col items-center gap-2 rounded-3xl border border-box-300 bg-box-primary p-6 shadow-sm">

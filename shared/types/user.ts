@@ -62,6 +62,7 @@ export interface ProfileUser {
   wishlistCount: number;
   wishlist: WishlistItem[];
   wishlists?: UserWishlistSummary[];
+  hasLockedWishlist?: boolean;
 }
 
 export interface HeaderUser {
@@ -82,6 +83,7 @@ export interface HeaderUser {
   pendingFollowRequestsCount?: number;
   sentFollowRequestsCount?: number;
   mutualAvatars?: string[];
+  hasLockedWishlist?: boolean;
 }
 
 export interface UserSummary {

@@ -352,7 +352,10 @@ public sealed class UserProfileService(
                 [],
                 [],
                 hasOut ? MapStatus(outStatus) : "none",
-                hasIn ? MapStatus(inStatus) : "none");
+                hasIn ? MapStatus(inStatus) : "none",
+                0,
+                0,
+                !isFollowing && wishlistCounts.GetValueOrDefault(u.Id) > 0);
         }).ToList();
     }
 
@@ -951,6 +954,7 @@ public sealed class UserProfileService(
 
         var primaryPreview = visibleWishlists.FirstOrDefault()?.Items ?? [];
         var totalVisibleCount = visibleWishlists.Sum(w => w.ItemCount);
+        var hasLockedWishlist = !isOwner && !isFollowing && (followersWishlist?.Items.Count ?? 0) > 0;
 
         return new UserProfileDto(
             user.Id,
@@ -971,7 +975,8 @@ public sealed class UserProfileService(
             MapStatus(outgoingStatus),
             MapStatus(incomingStatus),
             pendingFollowRequestsCount,
-            sentFollowRequestsCount);
+            sentFollowRequestsCount,
+            hasLockedWishlist);
     }
 
     private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist, bool isOwner) =>

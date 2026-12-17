@@ -54,7 +54,8 @@ public sealed record UserProfileDto(
     string FollowStatus = "none",
     string IncomingFollowStatus = "none",
     int PendingFollowRequestsCount = 0,
-    int SentFollowRequestsCount = 0);
+    int SentFollowRequestsCount = 0,
+    bool HasLockedWishlist = false);
 
 public sealed record MyProfileResponse(
     UserProfileDto User,

@@ -127,6 +127,11 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         await guest1Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest1", password = "Pass123!" });
         await guest2Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest2", password = "Pass123!" });
 
+        // 0. Non-follower sees hasLockedWishlist=false when owner has no followers items yet
+        var emptyProfileRes = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, emptyProfileRes.StatusCode);
+        Assert.False(JsonDocument.Parse(await emptyProfileRes.Content.ReadAsStringAsync()).RootElement.GetProperty("hasLockedWishlist").GetBoolean());
+
         // 1. Upload wishlist image
         var pngBytes = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00 };
         using var form = new MultipartFormDataContent();
@@ -147,6 +152,15 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var validTargetDate = DateOnly.FromDateTime(ReminderScheduleSelector.ToTehranDateTime(DateTimeOffset.UtcNow)).AddDays(5);
 
         // 3. Non-followers cannot view or reserve followers wishlist (403)
+        // Profile exposes only hasLockedWishlist=true without leaking item details/count
+        var nonFollowerProfileRes = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, nonFollowerProfileRes.StatusCode);
+        var nonFollowerProfileJson = JsonDocument.Parse(await nonFollowerProfileRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(nonFollowerProfileJson.GetProperty("hasLockedWishlist").GetBoolean());
+        Assert.Equal(0, nonFollowerProfileJson.GetProperty("wishlistCount").GetInt32());
+        Assert.Equal(0, nonFollowerProfileJson.GetProperty("wishlist").GetArrayLength());
+        Assert.Equal(0, nonFollowerProfileJson.GetProperty("wishlists").GetArrayLength());
+
         var nonFollowerGet = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}/wishlist");
         Assert.Equal(HttpStatusCode.Forbidden, nonFollowerGet.StatusCode);
 
@@ -158,6 +172,12 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         await guest2Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/follow", new FollowRequest(true));
         await ownerClient.PostAsync($"/api/v1/profile/follow-requests/{_guest1Id}/accept", null);
         await ownerClient.PostAsync($"/api/v1/profile/follow-requests/{_guest2Id}/accept", null);
+
+        var followerProfileRes = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, followerProfileRes.StatusCode);
+        var followerProfileJson = JsonDocument.Parse(await followerProfileRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.False(followerProfileJson.GetProperty("hasLockedWishlist").GetBoolean());
+        Assert.Equal(1, followerProfileJson.GetProperty("wishlistCount").GetInt32());
 
         // 4. Unauthorized edit returns 403
         var forbiddenEdit = await guest1Client.PatchAsJsonAsync($"/api/v1/wishlist/items/{itemId}",
@@ -206,7 +226,9 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
 
         var ownerPublicProfile = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}");
         Assert.Equal(HttpStatusCode.OK, ownerPublicProfile.StatusCode);
-        var ownerPublicPreview = JsonDocument.Parse(await ownerPublicProfile.Content.ReadAsStringAsync()).RootElement.GetProperty("wishlist")[0];
+        var ownerPublicJson = JsonDocument.Parse(await ownerPublicProfile.Content.ReadAsStringAsync()).RootElement;
+        Assert.False(ownerPublicJson.GetProperty("hasLockedWishlist").GetBoolean());
+        var ownerPublicPreview = ownerPublicJson.GetProperty("wishlist")[0];
         Assert.False(ownerPublicPreview.GetProperty("isReserved").GetBoolean());
 
         // 8b. Third-party visitor (Guest2) sees isReserved=true, reservedByMe=false, and reservedBy=null (anonymous reserver!)
@@ -345,6 +367,16 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var afterClear = await ownerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=followers");
         Assert.Equal(HttpStatusCode.OK, afterClear.StatusCode);
         Assert.Equal(0, JsonDocument.Parse(await afterClear.Content.ReadAsStringAsync()).RootElement.GetProperty("items").GetArrayLength());
+
+        // Creating a close_friends-only item while unfollowing does NOT expose hasLockedWishlist to non-allowed visitors
+        var cfOnlyRes = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist",
+            new CreateWishlistItemRequest("Secret Gift", null, null, 900000, null, Visibility: "close_friends"));
+        Assert.Equal(HttpStatusCode.Created, cfOnlyRes.StatusCode);
+        await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/follow", new FollowRequest(false));
+
+        var guest1AfterUnfollow = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, guest1AfterUnfollow.StatusCode);
+        Assert.False(JsonDocument.Parse(await guest1AfterUnfollow.Content.ReadAsStringAsync()).RootElement.GetProperty("hasLockedWishlist").GetBoolean());
     }
 
     [Fact]
@@ -357,6 +389,11 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         await ownerClient.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "wlowner", password = "Pass123!" });
         await guest1Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest1", password = "Pass123!" });
         await guest2Client.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest2", password = "Pass123!" });
+
+        // 0. Non-follower sees hasLockedWishlist=false when owner has no followers items yet
+        var emptyProfileRes = await guest1Client.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, emptyProfileRes.StatusCode);
+        Assert.False(JsonDocument.Parse(await emptyProfileRes.Content.ReadAsStringAsync()).RootElement.GetProperty("hasLockedWishlist").GetBoolean());
 
         // Establish follower access on both owner and guest2 profiles for guest1
         await guest1Client.PostAsJsonAsync($"/api/v1/users/{_ownerId}/follow", new FollowRequest(true));
