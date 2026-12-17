@@ -64,7 +64,7 @@ function handleInput(event: Event) {
         autocomplete="username"
         :placeholder="placeholder"
         :required="required"
-        class="min-w-0 flex-1 bg-transparent py-3 pl-1.5 text-left text-sm text-primary-500 outline-none placeholder:text-primary-350"
+        class="min-w-0 flex-1 bg-transparent py-3 pl-1.5 text-left text-sm text-primary-500 outline-none placeholder:text-right placeholder:text-primary-350"
         @input="handleInput"
         @blur="touched = true"
       />

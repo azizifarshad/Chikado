@@ -232,6 +232,7 @@ const { onInput: handlePhoneInput, onPaste: handlePhonePaste } =
           <UsernameInput
             id="username"
             v-model="username"
+            placeholder="با حروف انگلیسی"
             :force-validate="submitAttempted"
             required
           />
