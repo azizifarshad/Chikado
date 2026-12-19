@@ -561,4 +561,21 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         Assert.Equal("yes", ownerFollowUpAfter.GetProperty("actionResponse").GetString());
         Assert.Equal(JsonValueKind.Null, ownerFollowUpAfter.GetProperty("gift").ValueKind);
     }
+
+    [Fact]
+    public async Task PreviewWishlistLink_RequiresAuthAndBlocksUnsafeUrls()
+    {
+        using var anonClient = _factory.CreateClient();
+        var anonRes = await anonClient.PostAsJsonAsync("/api/v1/wishlist/preview-link", new PreviewWishlistLinkRequest("https://example.com"));
+        Assert.Equal(HttpStatusCode.Unauthorized, anonRes.StatusCode);
+
+        using var authClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        await authClient.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "wlowner", password = "Pass123!" });
+
+        var loopbackRes = await authClient.PostAsJsonAsync("/api/v1/wishlist/preview-link", new PreviewWishlistLinkRequest("http://127.0.0.1:8080/health"));
+        Assert.Equal(HttpStatusCode.BadRequest, loopbackRes.StatusCode);
+
+        var badSchemeRes = await authClient.PostAsJsonAsync("/api/v1/wishlist/preview-link", new PreviewWishlistLinkRequest("ftp://example.com/file"));
+        Assert.Equal(HttpStatusCode.BadRequest, badSchemeRes.StatusCode);
+    }
 }

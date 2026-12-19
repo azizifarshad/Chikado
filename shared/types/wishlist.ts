@@ -68,3 +68,14 @@ export interface CloseFriendUser {
   username: string;
   avatar: string;
 }
+
+export interface WishlistLinkPreview {
+  foundAny: boolean;
+  normalizedUrl: string;
+  title?: string | null;
+  imageUrl?: string | null;
+  priceTomans?: number | null;
+  sourceType: string;
+  siteName?: string | null;
+  message?: string | null;
+}

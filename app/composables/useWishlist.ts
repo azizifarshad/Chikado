@@ -6,6 +6,7 @@ import type {
   WishlistData,
   WishlistEntry,
   WishlistItemDetailResponse,
+  WishlistLinkPreview,
   WishlistVisibility,
 } from '~~/shared/types';
 import { extractApiErrorMessage, IMAGE_UPLOAD_TIMEOUT_MS } from '~/utils/imageEditor';
@@ -195,10 +196,23 @@ export function useWishlist() {
     }
   }
 
+  async function previewLink(url: string): Promise<WishlistLinkPreview | null> {
+    try {
+      return await apiFetch<WishlistLinkPreview>('/api/v1/wishlist/preview-link', {
+        method: 'POST',
+        body: { url },
+        timeout: 25_000,
+      });
+    } catch {
+      return null;
+    }
+  }
+
   return {
     lastUploadError,
     lastActionError,
     uploadImage,
+    previewLink,
     getWishlist,
     getItem,
     addItem,

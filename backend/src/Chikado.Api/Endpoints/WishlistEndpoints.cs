@@ -204,6 +204,20 @@ public static class WishlistEndpoints
             }
         }).WithTags("Wishlist").RequireAuthorization().DisableAntiforgery();
 
+        endpoints.MapPost("/api/v1/wishlist/preview-link", async (
+            [FromBody] PreviewWishlistLinkRequest request,
+            IWishlistLinkPreviewService previewService,
+            CancellationToken ct) =>
+        {
+            var (succeeded, statusCode, result, errorMessage) = await previewService.PreviewAsync(request.Url, ct);
+            if (!succeeded)
+            {
+                return Results.Json(new { success = false, message = errorMessage }, statusCode: statusCode);
+            }
+
+            return Results.Ok(result);
+        }).WithTags("Wishlist").RequireAuthorization();
+
         endpoints.MapPost("/api/v1/users/{id:guid}/wishlist/{itemId:guid}/reserve", async (
             Guid id,
             Guid itemId,

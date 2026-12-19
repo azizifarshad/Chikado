@@ -1,3 +1,4 @@
+using System.Net;
 using Chikado.Application.Admin.Interfaces;
 using Chikado.Application.Auth.Interfaces;
 using Chikado.Application.Calendar.Interfaces;
@@ -61,6 +62,15 @@ public static class DependencyInjection
         services.AddScoped<IUserProfileService, UserProfileService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<IWishlistService, WishlistService>();
+        services.AddHttpClient(WishlistLinkPreviewService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+        }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            AutomaticDecompression = DecompressionMethods.All
+        });
+        services.AddScoped<IWishlistLinkPreviewService, WishlistLinkPreviewService>();
         services.AddScoped<ICalendarService, CalendarService>();
         services.AddHttpClient<ICalendarOccasionSyncService, CalendarOccasionSyncService>(client =>
         {

@@ -177,3 +177,15 @@ public sealed record ReservedByMeItemDto(
     string Status,
     string ReserverAvatar,
     DateOnly? TargetDate = null);
+
+public sealed record PreviewWishlistLinkRequest(string Url);
+
+public sealed record WishlistLinkPreviewDto(
+    bool FoundAny,
+    string NormalizedUrl,
+    string? Title,
+    string? ImageUrl,
+    decimal? PriceTomans,
+    string SourceType,
+    string? SiteName,
+    string? Message = null);
