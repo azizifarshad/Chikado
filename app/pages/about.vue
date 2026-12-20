@@ -1,30 +1,18 @@
 <script lang="ts" setup>
-import type { Component } from 'vue';
-import IconAccountGroup from '~icons/mdi/account-group-outline';
 import IconAndroid from '~icons/mdi/android';
 import IconApple from '~icons/mdi/apple';
 import IconArrowLeft from '~icons/mdi/arrow-left';
-import IconCalendar from '~icons/mdi/calendar-blank-outline';
 import IconCheckCircle from '~icons/mdi/check-circle-outline';
-import IconContacts from '~icons/mdi/contacts-outline';
 import IconDownload from '~icons/mdi/download-outline';
-import IconGift from '~icons/mdi/gift-outline';
-import IconHeart from '~icons/mdi/heart-outline';
-import IconLink from '~icons/mdi/link-variant';
-import IconPalette from '~icons/mdi/palette-outline';
 import IconShareIos from '~icons/mdi/export-variant';
-import IconShieldLock from '~icons/mdi/shield-lock-outline';
-import IconSparkles from '~icons/mdi/star-four-points-outline';
 import IconWeb from '~icons/mdi/cellphone-link';
-import type { AboutFeatureIconName, AboutPageData } from '~~/shared/types';
 
 useHead({
-  title: 'چیکادو | پلتفرم هوشمند لیست کادو، تولد و مناسبت‌ها',
+  title: 'چیکادو | دانلود اپلیکیشن و شروع سریع',
   meta: [
     {
       name: 'description',
-      content:
-        'فهرست هدیه‌های دلخواهت رو بساز، دوستات رو دنبال کن، یادآوری تولدها رو بگیر و کادوها رو مخفیانه رزرو کن.',
+      content: 'ساخت لیست کادو، یادآوری تولدها و دانلود یا نصب نسخه وب اپلیکیشن چیکادو (PWA).',
     },
   ],
 });
@@ -32,94 +20,6 @@ useHead({
 const auth = useAuth();
 const notify = useNotify();
 const { canPromptNative, isIos, isInstalled, promptInstall } = usePwaInstall();
-
-const { data: fetchedAbout } = await useFetch<AboutPageData>('/api/about');
-
-const fallbackAbout: AboutPageData = {
-  badge: '✦ پلتفرم هوشمند لیست کادو، تولد و مناسبت‌ها',
-  title: 'دیگه نپرس «چی کادو بخرم؟»',
-  highlight: 'همونی رو هدیه بده که واقعاً خوشحالش می‌کنه',
-  subtitle:
-    'چیکادو کمک می‌کنه فهرست کادوهای دلخواهت رو بسازی، برای تولدها و سالگردهای دوستانت به‌موقع یادآوری بگیری و هدیه‌ها رو مخفیانه رزرو کنی تا هم کادوی تکراری خریده نشه و هم هیجان سورپرایز حفظ بشه.',
-  steps: [
-    {
-      id: 's1',
-      number: '۱',
-      title: 'لیست کادوهات رو بساز',
-      desc: 'نام، قیمت و تصویر هدیه رو بنویس یا فقط لینک فروشگاه رو وارد کن تا عنوان، عکس و قیمت حدودی خودکار تکمیل بشن.',
-    },
-    {
-      id: 's2',
-      number: '۲',
-      title: 'حریم خصوصی رو خودت انتخاب کن',
-      desc: 'می‌تونی لیستت رو فقط برای دنبال‌کننده‌ها بذاری، آیتم‌های ویژه رو برای «دوستای خاص» جدا کنی یا لیست اصلی رو با یک لینک عمومی کنی.',
-    },
-    {
-      id: 's3',
-      number: '۳',
-      title: 'مخفیانه رزرو کن و هدیه بده',
-      desc: 'دوستانت هدیه‌ای که می‌خوان بخرن رو با تاریخ اهدای مشخص رزرو می‌کنن تا تکراری نشه، ولی تو اصلاً متوجه نمی‌شی چی رزرو شده!',
-    },
-  ],
-  features: [
-    {
-      id: 'f1',
-      title: 'دریافت هوشمند مشخصات از لینک',
-      desc: 'لینک کادو رو از دیجی‌کالا، سایت‌های فروشگاهی یا صفحات دیگر وارد کن تا عکس، عنوان و قیمت خودکار پیشنهاد داده بشه.',
-      iconName: 'link',
-    },
-    {
-      id: 'f2',
-      title: 'رزرو تک‌نفره و کاملاً مخفی',
-      desc: 'وقتی کسی هدیه‌ای رو رزرو می‌کنه، بقیه می‌بینن که رزرو شده اما صاحب لیست تا روز هدیه هیچ سرنخی نمی‌بینه.',
-      iconName: 'shield-lock',
-    },
-    {
-      id: 'f3',
-      title: 'لیست عمومی و «دوستای خاص»',
-      desc: 'در کنار لیست خصوصی دنبال‌کننده‌ها، لیست جداگانه دوستای خاص بساز یا در صورت تمایل لیست اصلی رو عمومی کن.',
-      iconName: 'account-group',
-    },
-    {
-      id: 'f4',
-      title: 'تقویم شمسی و یادآور خودکار',
-      desc: 'تاریخ تولد دوستان و مناسبت‌های شخصی رو نگه دار و ۱۰ روز، یک هفته، یک روز قبل و همان روز با اعلان باخبر شو.',
-      iconName: 'calendar',
-    },
-    {
-      id: 'f5',
-      title: 'پیدا کردن دوستان و دعوت پیامکی',
-      desc: 'دوستانت رو با نام کاربری پیدا کن یا از لیست مخاطبین گوشی دوستانی که هنوز عضو نیستن رو به چیکادو دعوت کن.',
-      iconName: 'contacts',
-    },
-    {
-      id: 'f6',
-      title: 'تجربه سریع روی موبایل و دسکتاپ',
-      desc: 'طراحی فارسی با تم روشن و تاریک، قیمت‌گذاری شفاف به هزار تومان و قابلیت نصب فوری به‌صورت وب‌اپلیکیشن (PWA).',
-      iconName: 'palette',
-    },
-  ],
-  visionTitle: 'هدیه دادن بدون حدس و استرس، با لذت واقعی سورپرایز',
-  visionDesc:
-    'چیکادو ساخته شده تا لحظه‌های تولد، سالگرد و قدردانی بین خانواده و دوستان خاطره‌انگیزتر، دقیق‌تر و صمیمی‌تر بشن.',
-};
-
-const about = computed(() => fetchedAbout.value ?? fallbackAbout);
-
-const iconMap: Record<AboutFeatureIconName, Component> = {
-  gift: IconGift,
-  calendar: IconCalendar,
-  heart: IconHeart,
-  'account-group': IconAccountGroup,
-  link: IconLink,
-  'shield-lock': IconShieldLock,
-  contacts: IconContacts,
-  palette: IconPalette,
-};
-
-function getIcon(name: AboutFeatureIconName) {
-  return iconMap[name] ?? IconGift;
-}
 
 const comingSoonTarget = ref<'android' | 'ios' | null>(null);
 const pwaGuideOpen = ref(false);
@@ -154,10 +54,10 @@ function scrollToDownloads() {
 
 <template>
   <div class="flex min-h-screen flex-col bg-background-secondary pb-28 pt-6 sm:pt-10">
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-12 px-4 sm:gap-16 sm:px-6 lg:px-8">
-      <!-- Hero Section -->
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 sm:gap-10 sm:px-6 lg:px-8">
+      <!-- Compact Hero Header -->
       <section
-        class="relative overflow-hidden rounded-[2rem] border border-box-300 bg-box-primary p-6 shadow-sm sm:p-10 md:p-12"
+        class="relative overflow-hidden rounded-[2rem] border border-box-300 bg-box-primary p-6 shadow-sm sm:p-10"
       >
         <div
           class="pointer-events-none absolute -top-24 -left-24 h-64 w-64 rounded-full bg-accent-500/10 blur-3xl"
@@ -171,22 +71,14 @@ function scrollToDownloads() {
             <BrandLogo variant="stacked" />
           </div>
 
-          <span
-            class="inline-flex items-center gap-1.5 rounded-full bg-accent-100 px-4 py-1.5 text-xs font-semibold text-accent-600 dark:bg-accent-950 dark:text-accent-400"
+          <h1
+            class="max-w-3xl text-2xl font-extrabold leading-tight text-primary-700 sm:text-4xl sm:leading-tight"
           >
-            {{ about.badge }}
-          </span>
-
-          <h1 class="mt-5 max-w-3xl text-2xl font-extrabold leading-tight text-primary-700 sm:text-4xl sm:leading-tight">
-            {{ about.title }}
+            دیگه نپرس «چی کادو بخرم؟»
             <span class="mt-1.5 block text-accent-500">
-              {{ about.highlight }}
+              همونی رو هدیه بده که واقعاً خوشحالش می‌کنه
             </span>
           </h1>
-
-          <p class="mt-4 max-w-2xl text-sm leading-7 text-primary-400 sm:text-base sm:leading-8">
-            {{ about.subtitle }}
-          </p>
 
           <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
             <NuxtLink
@@ -213,83 +105,6 @@ function scrollToDownloads() {
             >
               ورود به حساب
             </NuxtLink>
-          </div>
-
-          <!-- Highlights Strip -->
-          <div class="mt-8 flex flex-wrap items-center justify-center gap-2.5 text-xs text-primary-500">
-            <span
-              class="inline-flex items-center gap-1.5 rounded-full border border-box-300 bg-box-secondary/80 px-3.5 py-1.5"
-            >
-              <IconShieldLock class="h-4 w-4 text-[#286970] dark:text-[#5eb9c2]" />
-              رزرو مخفیانه ۱۰۰٪ بدون اسپویل
-            </span>
-            <span
-              class="inline-flex items-center gap-1.5 rounded-full border border-box-300 bg-box-secondary/80 px-3.5 py-1.5"
-            >
-              <IconCalendar class="h-4 w-4 text-accent-500" />
-              یادآور هوشمند تولد و مناسبت
-            </span>
-            <span
-              class="inline-flex items-center gap-1.5 rounded-full border border-box-300 bg-box-secondary/80 px-3.5 py-1.5"
-            >
-              <IconSparkles class="h-4 w-4 text-amber-500" />
-              لیست خصوصی، دوستای خاص یا عمومی
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <!-- How It Works -->
-      <section>
-        <div class="text-center">
-          <h2 class="text-lg font-bold text-primary-700 sm:text-2xl">چیکادو چطور کار می‌کنه؟</h2>
-          <p class="mt-1.5 text-xs text-primary-400 sm:text-sm">
-            در کمتر از یک دقیقه فهرست کادو بساز و با عزیزانت به اشتراک بذار
-          </p>
-        </div>
-
-        <div class="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
-          <div
-            v-for="step in about.steps"
-            :key="step.id"
-            class="flex flex-col rounded-3xl border border-box-300 bg-box-primary p-6 shadow-sm"
-          >
-            <div
-              class="flex h-10 w-10 items-center justify-center rounded-2xl bg-accent-500/15 text-base font-extrabold text-accent-500"
-            >
-              {{ step.number }}
-            </div>
-            <h3 class="mt-4 text-base font-bold text-primary-700">{{ step.title }}</h3>
-            <p class="mt-2 text-xs leading-6 text-primary-400 sm:text-sm">{{ step.desc }}</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Features Grid -->
-      <section>
-        <div class="text-center">
-          <h2 class="text-lg font-bold text-primary-700 sm:text-2xl">چرا چیکادو؟</h2>
-          <p class="mt-1.5 text-xs text-primary-400 sm:text-sm">
-            همه ابزارهایی که برای کادو دادنِ دقیق و بی‌دردسر لازم داری
-          </p>
-        </div>
-
-        <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:gap-5">
-          <div
-            v-for="f in about.features"
-            :key="f.id"
-            class="flex flex-col gap-3 rounded-3xl border border-box-300 bg-box-primary p-5 shadow-sm transition hover:shadow-md sm:p-6"
-          >
-            <div
-              class="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-100 text-accent-500 dark:bg-accent-950"
-            >
-              <component :is="getIcon(f.iconName)" class="h-6 w-6" />
-            </div>
-
-            <div>
-              <h3 class="text-base font-bold text-primary-700">{{ f.title }}</h3>
-              <p class="mt-1.5 text-xs leading-6 text-primary-400 sm:text-sm">{{ f.desc }}</p>
-            </div>
           </div>
         </div>
       </section>
@@ -507,41 +322,6 @@ function scrollToDownloads() {
             </NuxtLink>
           </div>
         </Transition>
-      </section>
-
-      <!-- Bottom Vision CTA Card -->
-      <section
-        class="rounded-[2rem] border border-box-300 bg-box-primary p-6 text-center shadow-sm sm:p-10"
-      >
-        <h2 class="text-lg font-bold text-primary-700 sm:text-2xl">
-          {{ about.visionTitle }}
-        </h2>
-        <p class="mx-auto mt-2 max-w-xl text-xs leading-6 text-primary-400 sm:text-sm">
-          {{ about.visionDesc }}
-        </p>
-
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <NuxtLink
-            :to="auth.isAuthenticated.value ? '/' : '/register'"
-            class="rounded-full bg-accent-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-600 active:scale-95"
-          >
-            {{ auth.isAuthenticated.value ? 'مشاهده پروفایل من' : 'ساخت حساب چیکادو' }}
-          </NuxtLink>
-          <NuxtLink
-            v-if="auth.isAuthenticated.value"
-            to="/calendar"
-            class="rounded-full border border-box-300 bg-box-secondary px-6 py-2.5 text-sm font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95"
-          >
-            تقویم مناسبت‌ها
-          </NuxtLink>
-          <NuxtLink
-            v-else
-            to="/login"
-            class="rounded-full border border-box-300 bg-box-secondary px-6 py-2.5 text-sm font-medium text-primary-500 transition hover:bg-box-tertiary active:scale-95"
-          >
-            ورود به حساب
-          </NuxtLink>
-        </div>
       </section>
     </div>
 
