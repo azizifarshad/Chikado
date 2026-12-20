@@ -78,3 +78,10 @@
 #### Scenario: Visitor already has an active reservation on the target profile
 - **WHEN** کاربر در لیست کادوی فرد B یک آیتم را رزرو کرده باشد و تلاش کند آیتم دومی از همان پروفایل فرد B (در همان لیست یا لیست دیگر او) رزرو کند
 - **THEN** سرور درخواست را با کد `409 Conflict` و پیام فارسی مبنی بر وجود رزرو فعال قبلی روی همین پروفایل رد می‌کند
+
+### Requirement: Public Main Wishlist Opt-In with Private Close Friends
+مالک حساب SHALL بتواند از طریق `PATCH /api/v1/profile/wishlists/followers/privacy` تنها لیست کادوی اصلی (`followers`) را بین حالت خصوصی (`isPublic = false`، پیش‌فرض) و عمومی (`isPublic = true`) تغییر دهد، در حالی که لیست `close_friends` همیشه خصوصی می‌ماند (`400 Bad Request` در صورت تلاش برای عمومی کردن).
+
+#### Scenario: Guest or non-follower views a public main wishlist
+- **WHEN** لیست اصلی مالک `isPublic = true` باشد و مهمان بدون لاگین یا کاربر غیرفالوئر `/users/{id}`، `/users/{id}/wishlist` یا `/users/{id}/wishlist/{itemId}` را باز کند
+- **THEN** مشاهده لیست و جزئیات کادو مجاز است (`200 OK`)؛ کاربران غیرفالوئر لاگین‌شده می‌توانند هدایا را رزرو کنند، اما برای مهمان بدون ورود وضعیت `isReserved` مخفی (`false`) می‌ماند و با زدن «رزرو» به صفحه ورود (`/login?redirect=...`) هدایت می‌شوند

@@ -18,6 +18,9 @@ public sealed class WishlistConfiguration : IEntityTypeConfiguration<Wishlist>
             .HasMaxLength(24)
             .IsRequired()
             .HasDefaultValue(WishlistVisibility.Followers);
+        builder.Property(w => w.IsPublic)
+            .IsRequired()
+            .HasDefaultValue(false);
 
         builder.HasOne(w => w.Owner)
             .WithMany(u => u.Wishlists)

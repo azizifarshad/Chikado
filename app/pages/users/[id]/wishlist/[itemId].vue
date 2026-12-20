@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { WishlistEntry, WishlistItemDetailResponse } from '~~/shared/types';
+import { buildAuthRoute } from '~/utils/authRedirect';
 
 const route = useRoute();
 const auth = useAuth();
@@ -21,17 +22,21 @@ const { data: res, error } = await useApiFetch<WishlistItemDetailResponse>(
 
 if (error.value || !res.value) {
   const status = (error.value as { statusCode?: number } | null)?.statusCode;
-  throw createError({
-    statusCode: status === 403 ? 403 : 404,
-    statusMessage:
-      status === 403
-        ? 'شما به این کادو دسترسی ندارید'
-        : 'کادو پیدا نشد',
-    fatal: true,
-  });
+  if (!auth.isAuthenticated.value && status === 401) {
+    await navigateTo(buildAuthRoute('/login', route.fullPath), { replace: true });
+  } else {
+    throw createError({
+      statusCode: status === 403 ? 403 : 404,
+      statusMessage:
+        status === 403
+          ? 'شما به این کادو دسترسی ندارید'
+          : 'کادو پیدا نشد',
+      fatal: true,
+    });
+  }
 }
 
-const item = ref<WishlistEntry>(structuredClone(res.value.item));
+const item = ref<WishlistEntry>(structuredClone(res.value?.item ?? ({} as WishlistEntry)));
 const reserveBusy = ref(false);
 
 async function onReserve(targetDate: string) {
@@ -78,11 +83,14 @@ async function onCancelReserve() {
 
 <template>
   <WishlistItemView
+    v-if="res"
     :is-owner="false"
+    :is-guest="!auth.isAuthenticated.value"
     :item="item"
     :busy="reserveBusy"
     @back="goBack"
     @reserve="onReserve"
     @cancel-reserve="onCancelReserve"
+    @require-auth="navigateTo(buildAuthRoute('/login', route.fullPath))"
   />
 </template>

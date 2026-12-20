@@ -135,7 +135,7 @@ Chikado/
 - `POST /api/v1/wishlist/upload-image` — آپلود تصویر هدیه
 - `POST /api/v1/users/{id}/wishlist/{itemId}/reserve` و `.../favorite` — رزرو تک‌نفره و علاقه‌مندی
 - `GET /api/v1/profile/reserved` — کادوهای رزروشده توسط کاربر جاری
-- `PATCH` / `DELETE /api/v1/profile/wishlists/{visibility}` و `GET`/`POST`/`DELETE /api/v1/profile/wishlists/close-friends`
+- `PATCH` / `DELETE /api/v1/profile/wishlists/{visibility}`، `PATCH /api/v1/profile/wishlists/{visibility}/privacy` و `GET`/`POST`/`DELETE /api/v1/profile/wishlists/close-friends`
 
 ### تقویم، مخاطبین، اعلان‌ها، Push، Realtime و سلامت
 - `GET` / `POST` `/api/v1/calendar/events`، `PUT` / `DELETE /api/v1/calendar/events/{id}` و `POST /api/v1/admin/calendar/events`

@@ -33,6 +33,11 @@ public interface IWishlistService
         string visibility,
         string title,
         CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, int StatusCode, string Message, WishlistSummaryDto? Summary)> UpdateWishlistPrivacyAsync(
+        Guid ownerId,
+        string visibility,
+        bool isPublic,
+        CancellationToken cancellationToken = default);
     Task<(bool Succeeded, int StatusCode, string Message)> DeleteWishlistAsync(
         Guid ownerId,
         string visibility,

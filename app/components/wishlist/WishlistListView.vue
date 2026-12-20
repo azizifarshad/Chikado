@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import IconChevronRight from '~icons/mdi/chevron-right';
 import IconStar from '~icons/mdi/star';
-import IconAccountGroup from '~icons/mdi/account-group-outline';
+import IconEarth from '~icons/mdi/earth';
+import IconLock from '~icons/mdi/lock-outline';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconTrash from '~icons/mdi/delete-outline';
 import CloseFriendsModal from '~/components/wishlist/CloseFriendsModal.vue';
@@ -12,22 +13,25 @@ const props = defineProps<{
   title: string;
   items: WishlistEntry[];
   visibility?: WishlistVisibility;
+  isPublic?: boolean;
   /** true = لیست خودم (بدون وضعیت رزرو) */
   isOwner: boolean;
 }>();
 const emit = defineEmits<{
   (e: 'back'): void;
   (e: 'title-updated', title: string): void;
+  (e: 'privacy-updated', isPublic: boolean): void;
   (e: 'changed'): void;
 }>();
 
-const { updateWishlistTitle, deleteItem, deleteWishlist } = useWishlist();
+const { updateWishlistTitle, updateWishlistPrivacy, deleteItem, deleteWishlist } = useWishlist();
 const notify = useNotify();
 
 const closeFriendsOpen = ref(false);
 const editingTitle = ref(false);
 const titleDraft = ref(props.title);
 const savingTitle = ref(false);
+const privacyBusy = ref(false);
 const editingItem = ref<WishlistEntry | null>(null);
 const deletingItem = ref<WishlistEntry | null>(null);
 const confirmClearList = ref(false);
@@ -100,6 +104,28 @@ async function saveTitle() {
   }
 }
 
+async function togglePrivacy() {
+  if (props.visibility !== 'followers' || privacyBusy.value) return;
+  privacyBusy.value = true;
+  const nextPublic = !props.isPublic;
+  try {
+    const updated = await updateWishlistPrivacy(props.visibility, nextPublic);
+    if (updated) {
+      emit('privacy-updated', updated.isPublic ?? nextPublic);
+      await refreshNuxtData();
+      notify.success(
+        updated.isPublic
+          ? 'لیست کادو شما عمومی شد و با لینک قابل مشاهده است'
+          : 'لیست کادو شما خصوصی شد (فقط دنبال‌کننده‌ها می‌بینند)'
+      );
+    }
+  } catch {
+    notify.error('تغییر وضعیت لیست کادو انجام نشد');
+  } finally {
+    privacyBusy.value = false;
+  }
+}
+
 const base = computed(() =>
   props.isOwner ? '/profile/wishlist' : `/users/${props.owner.id}/wishlist`
 );
@@ -124,6 +150,24 @@ const iconBtn =
           <IconChevronRight class="h-5 w-5" />
         </button>
         <div v-if="isOwner && visibility" class="flex items-center gap-2">
+          <button
+            v-if="visibility === 'followers'"
+            type="button"
+            :disabled="privacyBusy"
+            class="inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition active:scale-95 disabled:opacity-50"
+            :class="
+              isPublic
+                ? 'border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
+                : 'border-box-300 bg-box-secondary text-primary-500 hover:bg-box-tertiary'
+            "
+            :aria-label="isPublic ? 'خصوصی کردن لیست' : 'عمومی کردن لیست'"
+            :title="isPublic ? 'عمومی است — برای خصوصی کردن بزنید' : 'خصوصی است — برای عمومی کردن بزنید'"
+            @click="togglePrivacy"
+          >
+            <IconEarth v-if="isPublic" class="h-4 w-4" />
+            <IconLock v-else class="h-4 w-4" />
+            <span>{{ isPublic ? 'عمومی' : 'خصوصی' }}</span>
+          </button>
           <button
             type="button"
             class="flex h-10 w-10 items-center justify-center rounded-full bg-red-500/10 text-red-500 transition active:scale-90 hover:bg-red-500/20"
@@ -187,12 +231,21 @@ const iconBtn =
             :class="
               visibility === 'close_friends'
                 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                : 'bg-box-secondary text-primary-400'
+                : isPublic
+                  ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                  : 'bg-box-secondary text-primary-400'
             "
           >
             <IconStar v-if="visibility === 'close_friends'" class="h-3 w-3" />
-            <IconAccountGroup v-else class="h-3 w-3" />
-            {{ visibility === 'close_friends' ? 'دوستای خاص' : 'دنبال‌کننده‌ها' }}
+            <IconEarth v-else-if="isPublic" class="h-3 w-3" />
+            <IconLock v-else class="h-3 w-3" />
+            {{
+              visibility === 'close_friends'
+                ? 'دوستای خاص'
+                : isPublic
+                  ? 'عمومی'
+                  : 'خصوصی · فقط دنبال‌کننده‌ها'
+            }}
           </span>
         </div>
 

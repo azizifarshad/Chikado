@@ -35,6 +35,7 @@ export interface WishlistData {
   owner: WishlistOwner;
   title: string;
   items: WishlistEntry[];
+  isPublic?: boolean;
 }
 
 export interface WishlistItemDetailResponse {
@@ -42,6 +43,7 @@ export interface WishlistItemDetailResponse {
   item: WishlistEntry;
   visibility?: WishlistVisibility;
   wishlistTitle?: string;
+  isPublic?: boolean;
 }
 
 export interface CreateWishlistItemInput {

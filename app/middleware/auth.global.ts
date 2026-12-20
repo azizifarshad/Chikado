@@ -1,6 +1,7 @@
 import { buildAuthRoute, resolvePostAuthRedirect } from '~/utils/authRedirect';
 
 const PUBLIC_ROUTES = new Set(['/login', '/register', '/forget', '/about']);
+const GUEST_ACCESSIBLE_USER_ROUTE_RE = /^\/users\/[^/]+(?:\/wishlist(?:\/[^/]+)?)?$/;
 
 export default defineNuxtRouteMiddleware(async (to) => {
   const isAdminApp = useRuntimeConfig().public.appTarget === 'admin';
@@ -29,7 +30,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return;
   }
 
-  const isPublic = PUBLIC_ROUTES.has(to.path);
+  const isPublic = PUBLIC_ROUTES.has(to.path) || GUEST_ACCESSIBLE_USER_ROUTE_RE.test(to.path);
   if (!auth.isAuthenticated.value && !isPublic) {
     // Keep PWA start_url ('/') returning 200 OK during unauthenticated SSR, and
     // let initial SSR hydration mount '/' cleanly before index.vue redirects to /login

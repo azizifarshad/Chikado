@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import type { WishlistData, WishlistVisibility } from '~~/shared/types';
+import { buildAuthRoute } from '~/utils/authRedirect';
 
 const route = useRoute();
+const auth = useAuth();
 const { currentUserId } = useUsers();
 
 const id = route.params.id as string;
@@ -23,14 +25,18 @@ const { data, error } = await useApiFetch<WishlistData>(
 );
 if (error.value || !data.value) {
   const status = (error.value as { statusCode?: number } | null)?.statusCode;
-  throw createError({
-    statusCode: status === 403 ? 403 : 404,
-    statusMessage:
-      status === 403
-        ? 'شما به این لیست کادو دسترسی ندارید'
-        : 'لیست پیدا نشد',
-    fatal: true,
-  });
+  if (!auth.isAuthenticated.value && status === 401) {
+    await navigateTo(buildAuthRoute('/login', route.fullPath), { replace: true });
+  } else {
+    throw createError({
+      statusCode: status === 403 ? 403 : 404,
+      statusMessage:
+        status === 403
+          ? 'شما به این لیست کادو دسترسی ندارید'
+          : 'لیست پیدا نشد',
+      fatal: true,
+    });
+  }
 }
 </script>
 
@@ -41,6 +47,7 @@ if (error.value || !data.value) {
     :owner="data.owner"
     :title="data.title"
     :visibility="data.visibility"
+    :is-public="data.isPublic"
     :items="data.items"
     @back="goBack"
   />

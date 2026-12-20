@@ -38,8 +38,10 @@ if (error.value || !data.value) {
     :owner="data.owner"
     :title="data.title"
     :visibility="data.visibility"
+    :is-public="data.isPublic"
     :items="data.items"
     @title-updated="(t) => { if (data) data = { ...data, title: t }; }"
+    @privacy-updated="(p) => { if (data) data = { ...data, isPublic: p }; }"
     @changed="() => refresh()"
     @back="goBack"
   />

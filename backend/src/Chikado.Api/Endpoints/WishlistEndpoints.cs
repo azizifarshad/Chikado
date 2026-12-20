@@ -29,7 +29,9 @@ public static class WishlistEndpoints
             }
             if (forbidden)
             {
-                return Results.Json(new { success = false, message = "شما به این لیست کادو دسترسی ندارید." }, statusCode: 403);
+                return requesterId.HasValue
+                    ? Results.Json(new { success = false, message = "شما به این لیست کادو دسترسی ندارید." }, statusCode: 403)
+                    : Results.Unauthorized();
             }
             return Results.Ok(data);
         }).WithTags("Wishlist");
@@ -67,7 +69,9 @@ public static class WishlistEndpoints
             }
             if (forbidden)
             {
-                return Results.Json(new { success = false, message = "شما به این لیست کادو دسترسی ندارید." }, statusCode: 403);
+                return requesterId.HasValue
+                    ? Results.Json(new { success = false, message = "شما به این لیست کادو دسترسی ندارید." }, statusCode: 403)
+                    : Results.Unauthorized();
             }
             return Results.Ok(detail);
         }).WithTags("Wishlist");
@@ -85,6 +89,24 @@ public static class WishlistEndpoints
             }
 
             var (succeeded, statusCode, message, summary) = await wishlistService.UpdateWishlistTitleAsync(requesterId, visibility, request.Title, ct);
+            return succeeded
+                ? Results.Ok(summary)
+                : Results.Json(new { success = false, message }, statusCode: statusCode);
+        }).WithTags("Wishlist").RequireAuthorization();
+
+        endpoints.MapPatch("/api/v1/profile/wishlists/{visibility}/privacy", async (
+            string visibility,
+            [FromBody] UpdateWishlistPrivacyRequest request,
+            ClaimsPrincipal principal,
+            IWishlistService wishlistService,
+            CancellationToken ct) =>
+        {
+            if (!ProfileAndUsersEndpoints.TryGetUserId(principal, out var requesterId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var (succeeded, statusCode, message, summary) = await wishlistService.UpdateWishlistPrivacyAsync(requesterId, visibility, request.IsPublic, ct);
             return succeeded
                 ? Results.Ok(summary)
                 : Results.Json(new { success = false, message }, statusCode: statusCode);

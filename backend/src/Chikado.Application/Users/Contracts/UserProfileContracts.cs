@@ -11,7 +11,8 @@ public sealed record UserWishlistSummaryDto(
     string Title,
     string Visibility,
     int ItemCount,
-    IReadOnlyList<WishlistPreviewDto> Items);
+    IReadOnlyList<WishlistPreviewDto> Items,
+    bool IsPublic = false);
 
 public sealed record ReservedItemPreviewDto(
     Guid Id,

@@ -113,13 +113,15 @@ public sealed record WishlistDataDto(
     string Visibility,
     WishlistOwnerDto Owner,
     string Title,
-    IReadOnlyList<WishlistEntryDto> Items);
+    IReadOnlyList<WishlistEntryDto> Items,
+    bool IsPublic = false);
 
 public sealed record WishlistItemDetailDto(
     WishlistOwnerDto Owner,
     WishlistEntryDto Item,
     string Visibility,
-    string WishlistTitle);
+    string WishlistTitle,
+    bool IsPublic = false);
 
 public sealed record CreateWishlistItemRequest(
     string Title,
@@ -143,11 +145,14 @@ public sealed record UpdateWishlistItemRequest(
 
 public sealed record UpdateWishlistTitleRequest(string Title);
 
+public sealed record UpdateWishlistPrivacyRequest(bool IsPublic);
+
 public sealed record WishlistSummaryDto(
     Guid Id,
     string Title,
     string Visibility,
-    int ItemCount);
+    int ItemCount,
+    bool IsPublic = false);
 
 public sealed record CloseFriendUserDto(
     Guid Id,

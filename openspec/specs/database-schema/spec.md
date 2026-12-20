@@ -49,6 +49,10 @@
 - **WHEN** برای یک کاربر و یک سطح دسترسی (`Followers` یا `CloseFriends`) بیش از یک لیست کادو درج شود
 - **THEN** قید یکتایی مرکب `(OwnerId, Visibility)` در پایگاه داده از ثبت لیست تکراری جلوگیری می‌کند
 
+#### Scenario: Main wishlist optional public visibility flag
+- **WHEN** لیست کادوی کاربر در جدول `wishlists` ذخیره می‌شود
+- **THEN** ستون `is_public` (بولی با مقدار پیش‌فرض `false`) وضعیت عمومی/خصوصی بودن لیست را نگهداری می‌کند
+
 ### Requirement: Web Push Subscriptions and Deduplicated Reminder Persistence
 پایگاه داده MUST جداول `PushSubscriptions` (با یکتایی روی `Endpoint`) و `SentReminders` (با یکتایی روی `(RecipientUserId, DedupeKey)`) و فیلدهای `ReminderGroupKey` و `IsReminderMuted` در جدول `Notifications` را برای جلوگیری از ارسال یادآوری تکراری و پشتیبانی از سکوت کردن یادآوری‌ها نگهداری کند.
 

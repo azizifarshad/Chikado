@@ -112,4 +112,17 @@ public sealed class DomainInvariantsTests
         reservation.Status = ReservationStatus.Expired;
         Assert.Equal(ReservationStatus.Expired, reservation.Status);
     }
+
+    [Fact]
+    public void Wishlist_DefaultsToPrivateFollowersVisibility()
+    {
+        var wishlist = new Wishlist
+        {
+            OwnerId = Guid.NewGuid(),
+            Title = "لیست کادو من"
+        };
+
+        Assert.Equal(WishlistVisibility.Followers, wishlist.Visibility);
+        Assert.False(wishlist.IsPublic);
+    }
 }

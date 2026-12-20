@@ -54,11 +54,15 @@
 - **THEN** سیستم پس از اتمام احراز هویت، کاربر را به مسیر پروفایل اولیه برمی‌گرداند
 
 ### Requirement: Blurred Locked Wishlist Preview for Non-Followers
-هنگامی که کاربر احرازشده پروفایل کاربر دیگری را بدون رابطه دنبال‌کردن تاییدشده (`isFollowing = false`) مشاهده می‌کند و مالک دست‌کم یک کادو در لیست کادوی دنبال‌کنندگان دارد، سرور MUST پرچم `hasLockedWishlist = true` را بدون افشای عنوان، تصویر، شناسه یا تعداد کادوها برگرداند و رابط کاربری MUST بخش «لیست کادو» را به‌صورت تماماً بلر، مات و کلیک‌ناپذیر با کارت‌های ساختگی و پیام قفل نمایش دهد.
+هنگامی که کاربر احرازشده پروفایل کاربر دیگری را بدون رابطه دنبال‌کردن تاییدشده (`isFollowing = false`) مشاهده می‌کند و لیست اصلی (`followers`) عمومی نباشد (`isPublic = false`) و مالک دست‌کم یک کادو در لیست کادوی دنبال‌کنندگان دارد، سرور MUST پرچم `hasLockedWishlist = true` را بدون افشای عنوان، تصویر، شناسه یا تعداد کادوها برگرداند و رابط کاربری MUST بخش «لیست کادو» را به‌صورت تماماً بلر، مات و کلیک‌ناپذیر با کارت‌های ساختگی و پیام قفل نمایش دهد.
 
-#### Scenario: Non-follower visits a profile that has followers wishlist items
-- **WHEN** کاربر غیرفالوئر پروفایل مالکی با حداقل یک آیتم در لیست `followers` را درخواست می‌کند
+#### Scenario: Non-follower visits a profile that has private followers wishlist items
+- **WHEN** کاربر غیرفالوئر پروفایل مالکی با حداقل یک آیتم در لیست `followers` خصوصی را درخواست می‌کند
 - **THEN** پاسخ `GET /api/v1/users/{id}` مقدار `hasLockedWishlist = true` و آرایه‌های خالی `wishlist = []` و `wishlists = []` برمی‌گرداند و رابط کاربری کارت‌های مات و کلیک‌ناپذیر زیر عنوان کلی «لیست کادو» با پیام قفل نمایش می‌دهد
+
+#### Scenario: Non-follower or guest visits a profile whose main wishlist is public
+- **WHEN** کاربر غیرفالوئر یا مهمان بدون ورود پروفایل مالکی را درخواست می‌کند که لیست اصلی (`followers`) او `isPublic = true` است
+- **THEN** سرور لیست `followers` را با `isPublic = true` و `hasLockedWishlist = false` بازمی‌گرداند (در حالی که پروفایل همچنان بدون دنبال‌کننده‌ها/دنبال‌شوندگان باز باقی می‌ماند) و اگر بازدیدکننده مهمان بدون لاگین باشد مقدار `isReserved` همیشه `false` برگردانده می‌شود
 
 #### Scenario: Non-follower visits a profile with no followers wishlist items
 - **WHEN** کاربر غیرفالوئر پروفایل مالکی بدون هیچ آیتم در لیست `followers` را درخواست می‌کند

@@ -15,6 +15,7 @@ const props = defineProps<{
   item: WishlistEntry;
   /** true = کادوی خودم (بدون رزرو) */
   isOwner: boolean;
+  isGuest?: boolean;
   visibility?: WishlistVisibility;
   wishlistTitle?: string;
   busy?: boolean;
@@ -23,12 +24,21 @@ const emit = defineEmits<{
   (e: 'back'): void;
   (e: 'reserve', targetDate: string): void;
   (e: 'cancel-reserve'): void;
+  (e: 'require-auth'): void;
   (e: 'edit'): void;
   (e: 'delete'): void;
   (e: 'move', target: WishlistVisibility): void;
 }>();
 
 const datePickerOpen = ref(false);
+
+function onReserveButtonClick() {
+  if (props.isGuest) {
+    emit('require-auth');
+    return;
+  }
+  datePickerOpen.value = true;
+}
 const minTargetDate = computed<JDate>(() => tehranTodayJ());
 const maxTargetDate = computed<JDate>(
   () => isoToJ(addYearsIso(tehranTodayIso(), 1)) ?? tehranTodayJ()
@@ -210,10 +220,14 @@ const topBtn =
                   type="button"
                   class="rounded-full px-6 py-2.5 text-sm font-medium transition active:scale-95 disabled:opacity-50 bg-[#8b6b45] text-white hover:bg-[#785b39]"
                   :disabled="reservedByOther || busy"
-                  @click="datePickerOpen = true"
+                  @click="onReserveButtonClick"
                 >
                   {{ reservedByOther ? 'رزرو شده' : 'رزرو' }}
                 </button>
+
+                <span v-if="isGuest" class="text-[11px] text-primary-400">
+                  برای رزرو، ابتدا وارد شوید
+                </span>
 
                 <span
                   v-if="item.reservedByMe && formattedReservationDate"

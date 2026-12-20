@@ -137,6 +137,16 @@ export function useWishlist() {
     });
   }
 
+  async function updateWishlistPrivacy(
+    visibility: WishlistVisibility,
+    isPublic: boolean
+  ): Promise<UserWishlistSummary | null> {
+    return await apiFetch<UserWishlistSummary>(`/api/v1/profile/wishlists/${visibility}/privacy`, {
+      method: 'PATCH',
+      body: { isPublic },
+    });
+  }
+
   async function getCloseFriends(): Promise<CloseFriendUser[]> {
     return await apiFetch<CloseFriendUser[]>('/api/v1/profile/wishlists/close-friends');
   }
@@ -220,6 +230,7 @@ export function useWishlist() {
     deleteItem,
     deleteWishlist,
     updateWishlistTitle,
+    updateWishlistPrivacy,
     getCloseFriends,
     addCloseFriend,
     removeCloseFriend,

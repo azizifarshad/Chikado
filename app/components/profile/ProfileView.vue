@@ -8,6 +8,7 @@ import IconChevronRight from '~icons/mdi/chevron-right';
 import IconCheck from '~icons/mdi/check';
 import IconStar from '~icons/mdi/star';
 import IconLock from '~icons/mdi/lock-outline';
+import IconEarth from '~icons/mdi/earth';
 import IconTrash from '~icons/mdi/delete-outline';
 import FollowListModal, { type FollowListTab } from '~/components/profile/FollowListModal.vue';
 import InviteProfileModal from '~/components/profile/InviteProfileModal.vue';
@@ -36,7 +37,7 @@ const emit = defineEmits<{
 }>();
 
 const { pendingFollowRequestCount } = useNotifications();
-const { updateWishlistTitle, deleteWishlist } = useWishlist();
+const { updateWishlistTitle, updateWishlistPrivacy, deleteWishlist } = useWishlist();
 const notify = useNotify();
 
 const fa = (n: number) => n.toLocaleString('fa-IR');
@@ -130,6 +131,7 @@ const displayedWishlists = computed<UserWishlistSummary[]>(() => {
         visibility: 'followers',
         itemCount: props.wishlistCount,
         items: props.wishlist,
+        isPublic: false,
       },
     ];
   }
@@ -189,6 +191,7 @@ const closeFriendsModalOpen = ref(false);
 const editingVisibility = ref<WishlistVisibility | null>(null);
 const editingTitleInput = ref('');
 const renamingBusy = ref(false);
+const privacyBusy = ref(false);
 const deletingWishlistTarget = ref<UserWishlistSummary | null>(null);
 const deletingWishlistBusy = ref(false);
 const openMenuVisibility = ref<WishlistVisibility | null>(null);
@@ -210,6 +213,29 @@ function handleOpenCloseFriends() {
 function handleOpenDeleteWishlist(w: UserWishlistSummary) {
   openMenuVisibility.value = null;
   deletingWishlistTarget.value = w;
+}
+
+async function handleTogglePrivacy(w: UserWishlistSummary) {
+  if (w.visibility !== 'followers' || privacyBusy.value) return;
+  openMenuVisibility.value = null;
+  privacyBusy.value = true;
+  const nextPublic = !w.isPublic;
+  try {
+    const updated = await updateWishlistPrivacy(w.visibility, nextPublic);
+    if (updated) {
+      w.isPublic = updated.isPublic;
+      await refreshNuxtData();
+      notify.success(
+        updated.isPublic
+          ? 'لیست کادو شما عمومی شد و با لینک قابل مشاهده است'
+          : 'لیست کادو شما خصوصی شد (فقط دنبال‌کننده‌ها می‌بینند)'
+      );
+    }
+  } catch {
+    notify.error('تغییر وضعیت لیست کادو انجام نشد');
+  } finally {
+    privacyBusy.value = false;
+  }
 }
 
 const carouselRefs = ref<Partial<Record<WishlistVisibility, HTMLElement>>>({});
@@ -553,9 +579,30 @@ const iconBtn =
             <NuxtLink
               v-else
               :to="`${wishlistBase}?list=${w.visibility}`"
-              class="group inline-flex min-w-0 items-center gap-1 text-sm sm:text-base font-semibold text-primary-500 transition hover:text-accent-500"
+              class="group inline-flex min-w-0 items-center gap-1.5 text-sm sm:text-base font-semibold text-primary-500 transition hover:text-accent-500"
             >
               <span class="truncate">{{ w.title }}</span>
+              <span
+                class="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                :class="
+                  w.visibility === 'close_friends'
+                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                    : w.isPublic
+                      ? 'bg-sky-500/15 text-sky-600 dark:text-sky-400'
+                      : 'bg-box-secondary text-primary-400'
+                "
+              >
+                <IconStar v-if="w.visibility === 'close_friends'" class="h-3 w-3" />
+                <IconEarth v-else-if="w.isPublic" class="h-3 w-3" />
+                <IconLock v-else class="h-3 w-3" />
+                {{
+                  w.visibility === 'close_friends'
+                    ? 'دوستای خاص'
+                    : w.isPublic
+                      ? 'عمومی'
+                      : 'خصوصی'
+                }}
+              </span>
               <IconChevronLeft class="h-4 w-4 flex-shrink-0 text-primary-350 transition group-hover:-translate-x-0.5 group-hover:text-accent-500" />
             </NuxtLink>
           </div>
@@ -597,6 +644,20 @@ const iconBtn =
                 >
                   <IconPencil class="h-4 w-4 text-primary-400" />
                   <span>ویرایش عنوان</span>
+                </button>
+
+                <button
+                  v-if="w.visibility === 'followers'"
+                  type="button"
+                  role="menuitem"
+                  :disabled="privacyBusy"
+                  class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right text-xs font-medium transition hover:bg-box-secondary disabled:opacity-50"
+                  :class="w.isPublic ? 'text-amber-600 dark:text-amber-400' : 'text-sky-600 dark:text-sky-400'"
+                  @click="handleTogglePrivacy(w)"
+                >
+                  <IconLock v-if="w.isPublic" class="h-4 w-4" />
+                  <IconEarth v-else class="h-4 w-4" />
+                  <span>{{ w.isPublic ? 'خصوصی کردن لیست' : 'عمومی کردن لیست' }}</span>
                 </button>
 
                 <button

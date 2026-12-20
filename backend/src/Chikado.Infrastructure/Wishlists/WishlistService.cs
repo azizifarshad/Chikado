@@ -47,7 +47,8 @@ public sealed class WishlistService(
                 .ThenInclude(i => i.Favorites)
             .FirstOrDefaultAsync(w => w.OwnerId == targetUserId && w.Visibility == parsedVisibility, cancellationToken);
 
-        var hasAccess = await CanAccessWishlistAsync(targetUserId, parsedVisibility, wishlist?.Id, requesterId, cancellationToken);
+        var isPublic = parsedVisibility == WishlistVisibility.Followers && (wishlist?.IsPublic ?? false);
+        var hasAccess = await CanAccessWishlistAsync(targetUserId, parsedVisibility, wishlist?.Id, requesterId, isPublic, cancellationToken);
         if (!hasAccess)
         {
             return (true, true, false, null);
@@ -63,7 +64,8 @@ public sealed class WishlistService(
             WishlistVisibilityMapper.ToApiString(parsedVisibility),
             new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
             WishlistVisibilityMapper.ResolveTitle(wishlist?.Title, parsedVisibility, isOwner, owner.Name, owner.Username),
-            items);
+            items,
+            isPublic);
 
         return (true, false, false, data);
     }
@@ -96,11 +98,13 @@ public sealed class WishlistService(
             return (false, false, null);
         }
 
+        var isPublic = item.Wishlist.Visibility == WishlistVisibility.Followers && item.Wishlist.IsPublic;
         var hasAccess = await CanAccessWishlistAsync(
             targetUserId,
             item.Wishlist.Visibility,
             item.Wishlist.Id,
             requesterId,
+            isPublic,
             cancellationToken);
 
         if (!hasAccess)
@@ -112,7 +116,8 @@ public sealed class WishlistService(
             new WishlistOwnerDto(owner.Id, owner.Name, owner.Username, DefaultAvatars.Resolve(owner.AvatarUrl, owner.Gender)),
             MapItem(item, isOwner, requesterId),
             WishlistVisibilityMapper.ToApiString(item.Wishlist.Visibility),
-            WishlistVisibilityMapper.ResolveTitle(item.Wishlist.Title, item.Wishlist.Visibility, isOwner, owner.Name, owner.Username));
+            WishlistVisibilityMapper.ResolveTitle(item.Wishlist.Title, item.Wishlist.Visibility, isOwner, owner.Name, owner.Username),
+            isPublic);
 
         return (true, false, detail);
     }
@@ -324,7 +329,43 @@ public sealed class WishlistService(
             wishlist.Id,
             wishlist.Title,
             WishlistVisibilityMapper.ToApiString(wishlist.Visibility),
-            count));
+            count,
+            wishlist.IsPublic));
+    }
+
+    public async Task<(bool Succeeded, int StatusCode, string Message, WishlistSummaryDto? Summary)> UpdateWishlistPrivacyAsync(
+        Guid ownerId,
+        string visibility,
+        bool isPublic,
+        CancellationToken cancellationToken = default)
+    {
+        if (!WishlistVisibilityMapper.TryParseApiString(visibility, out var parsedVisibility))
+        {
+            return (false, 400, "نوع دسترسی لیست کادو نامعتبر است.", null);
+        }
+
+        if (parsedVisibility != WishlistVisibility.Followers)
+        {
+            return (false, 400, "فقط لیست کادو اصلی می‌تواند عمومی شود؛ لیست دوستای خاص همیشه خصوصی می‌ماند.", null);
+        }
+
+        var owner = await dbContext.Users.FirstOrDefaultAsync(u => u.Id == ownerId, cancellationToken);
+        if (owner is null)
+        {
+            return (false, 404, "کاربر یافت نشد.", null);
+        }
+
+        var wishlist = await GetOrCreateWishlistAsync(owner, parsedVisibility, cancellationToken);
+        wishlist.IsPublic = isPublic;
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var count = await dbContext.WishlistItems.CountAsync(i => i.WishlistId == wishlist.Id, cancellationToken);
+        return (true, 200, "Wishlist privacy updated.", new WishlistSummaryDto(
+            wishlist.Id,
+            wishlist.Title,
+            WishlistVisibilityMapper.ToApiString(wishlist.Visibility),
+            count,
+            wishlist.IsPublic));
     }
 
     public async Task<(bool Succeeded, int StatusCode, string Message)> DeleteWishlistAsync(
@@ -475,6 +516,7 @@ public sealed class WishlistService(
             item.Wishlist.Visibility,
             item.Wishlist.Id,
             requesterId,
+            item.Wishlist.Visibility == WishlistVisibility.Followers && item.Wishlist.IsPublic,
             cancellationToken);
 
         if (!hasAccess)
@@ -598,6 +640,7 @@ public sealed class WishlistService(
             item.Wishlist.Visibility,
             item.Wishlist.Id,
             requesterId,
+            item.Wishlist.Visibility == WishlistVisibility.Followers && item.Wishlist.IsPublic,
             cancellationToken);
 
         if (!hasAccess)
@@ -696,9 +739,15 @@ public sealed class WishlistService(
         WishlistVisibility visibility,
         Guid? wishlistId,
         Guid? requesterId,
+        bool isWishlistPublic,
         CancellationToken cancellationToken)
     {
         if (requesterId.HasValue && requesterId.Value == ownerId)
+        {
+            return true;
+        }
+
+        if (visibility == WishlistVisibility.Followers && isWishlistPublic)
         {
             return true;
         }
@@ -731,9 +780,11 @@ public sealed class WishlistService(
     {
         var activeReservation = item.Reservations.FirstOrDefault(r => r.Status == ReservationStatus.Active);
 
-        // Server-side privacy enforcement: hide both reservation status and reserver identity from the owner,
-        // and always omit reserver identity for third-party visitors.
-        var isReserved = !isOwner && activeReservation is not null;
+        // Server-side privacy enforcement: hide reservation status and reserver identity from the owner,
+        // hide reservation status from unauthenticated visitors on public wishlists so an incognito owner
+        // never gets spoiled, and always omit reserver identity for third-party visitors.
+        var canSeeReservationStatus = !isOwner && requesterId.HasValue;
+        var isReserved = canSeeReservationStatus && activeReservation is not null;
         IReadOnlyList<WishlistReserverDto>? reservedBy = null;
         var reservedByMe = !isOwner
             && activeReservation is not null

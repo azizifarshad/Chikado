@@ -1,4 +1,5 @@
 import type { UseFetchOptions } from 'nuxt/app';
+import { buildAuthRoute } from '~/utils/authRedirect';
 
 const PUBLIC_AUTH_ROUTES = new Set(['/login', '/register', '/forget', '/about']);
 
@@ -84,8 +85,10 @@ function createBoundApiFetch(
       const refreshed = await auth.refreshSession();
       if (!refreshed) {
         if (import.meta.client && !auth.isAuthenticated.value) {
-          if (!PUBLIC_AUTH_ROUTES.has(window.location.pathname)) {
-            void navigateTo('/login', { replace: true });
+          const currentPath = window.location.pathname;
+          if (!PUBLIC_AUTH_ROUTES.has(currentPath)) {
+            const fullPath = `${currentPath}${window.location.search}${window.location.hash}`;
+            void navigateTo(buildAuthRoute('/login', fullPath), { replace: true });
           }
         }
         throw err;

@@ -1,11 +1,13 @@
 <script lang="ts" setup>
 import type { ProfileUser } from '~~/shared/types';
+import { buildAuthRoute } from '~/utils/authRedirect';
 
 const route = useRoute();
+const auth = useAuth();
 const { currentUserId, setFollow, acceptFollowRequest, rejectFollowRequest } = useUsers();
 const { fetchNotifications } = useNotifications();
 const notify = useNotify();
-const goBack = useGoBack('/contacts');
+const goBack = useGoBack(auth.isAuthenticated.value ? '/contacts' : '/login');
 
 const id = route.params.id as string;
 const isSelf = computed(() => !!currentUserId.value && id === currentUserId.value);
@@ -19,12 +21,20 @@ const { data: user, error: userError, refresh } = await useApiFetch<ProfileUser>
   `/api/v1/users/${id}`,
   { deep: true }
 );
+const hasPublicWishlist = computed(() =>
+  Boolean(user.value?.wishlists?.some((w) => w.isPublic))
+);
+
 if (!isSelf.value && (userError.value || !user.value)) {
   throw createError({
     statusCode: 404,
     statusMessage: 'کاربر پیدا نشد',
     fatal: true,
   });
+}
+
+if (!auth.isAuthenticated.value && !hasPublicWishlist.value) {
+  await navigateTo(buildAuthRoute('/login', route.fullPath), { replace: true });
 }
 
 const { lastFollowEvent, followEventSeq } = useRealtime();
@@ -44,6 +54,11 @@ const preview = computed(() =>
 );
 
 async function onToggleFollow() {
+  if (!auth.isAuthenticated.value) {
+    await navigateTo(buildAuthRoute('/login', route.fullPath));
+    return;
+  }
+
   const u = user.value;
   if (!u || followBusy.value) return;
 
@@ -157,7 +172,7 @@ async function onRespondIncoming(accept: boolean) {
 
 <template>
   <ProfileView
-    v-if="user"
+    v-if="user && (auth.isAuthenticated.value || hasPublicWishlist)"
     :is-owner="false"
     :user="user"
     :wishlist="preview"

@@ -918,9 +918,11 @@ public sealed class UserProfileService(
 
         var visibleWishlists = new List<UserWishlistSummaryDto>();
 
-        if (isOwner || isFollowing)
+        var isFollowersListPublic = followersWishlist?.IsPublic ?? false;
+
+        if (isOwner || isFollowing || isFollowersListPublic)
         {
-            var items = BuildWishlistPreviewItems(followersWishlist, isOwner);
+            var items = BuildWishlistPreviewItems(followersWishlist, isOwner, requesterId);
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 followersWishlist?.Id ?? Guid.Empty,
@@ -932,12 +934,13 @@ public sealed class UserProfileService(
                     user.Username),
                 WishlistVisibilityMapper.ToApiString(WishlistVisibility.Followers),
                 items.Count,
-                items));
+                items,
+                isFollowersListPublic));
         }
 
         if (isOwner || canViewCloseFriends)
         {
-            var items = BuildWishlistPreviewItems(closeFriendsWishlist, isOwner);
+            var items = BuildWishlistPreviewItems(closeFriendsWishlist, isOwner, requesterId);
 
             visibleWishlists.Add(new UserWishlistSummaryDto(
                 closeFriendsWishlist?.Id ?? Guid.Empty,
@@ -949,12 +952,13 @@ public sealed class UserProfileService(
                     user.Username),
                 WishlistVisibilityMapper.ToApiString(WishlistVisibility.CloseFriends),
                 items.Count,
-                items));
+                items,
+                false));
         }
 
         var primaryPreview = visibleWishlists.FirstOrDefault()?.Items ?? [];
         var totalVisibleCount = visibleWishlists.Sum(w => w.ItemCount);
-        var hasLockedWishlist = !isOwner && !isFollowing && (followersWishlist?.Items.Count ?? 0) > 0;
+        var hasLockedWishlist = !isOwner && !isFollowing && !isFollowersListPublic && (followersWishlist?.Items.Count ?? 0) > 0;
 
         return new UserProfileDto(
             user.Id,
@@ -979,15 +983,18 @@ public sealed class UserProfileService(
             hasLockedWishlist);
     }
 
-    private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist, bool isOwner) =>
-        wishlist?.Items
+    private static List<WishlistPreviewDto> BuildWishlistPreviewItems(Wishlist? wishlist, bool isOwner, Guid? requesterId)
+    {
+        var canSeeReservationStatus = !isOwner && requesterId.HasValue;
+        return wishlist?.Items
             .OrderByDescending(wi => wi.CreatedAt)
             .Select(wi => new WishlistPreviewDto(
                 wi.Id,
                 WishlistImages.Resolve(wi.ImageUrl),
                 wi.Title,
-                !isOwner && wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
+                canSeeReservationStatus && wi.Reservations.Any(r => r.Status == ReservationStatus.Active)))
             .ToList() ?? [];
+    }
 
     private static string MapStatus(FollowStatus? status) => FollowStatusMapper.ToApiString(status);
 }

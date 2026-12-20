@@ -578,4 +578,105 @@ public sealed class WishlistIntegrationTests : IAsyncLifetime
         var badSchemeRes = await authClient.PostAsJsonAsync("/api/v1/wishlist/preview-link", new PreviewWishlistLinkRequest("ftp://example.com/file"));
         Assert.Equal(HttpStatusCode.BadRequest, badSchemeRes.StatusCode);
     }
+
+    [Fact]
+    public async Task PublicMainWishlist_AllowsGuestAndNonFollowerView_HidesReservationFromGuest_BlocksCloseFriendsPublic()
+    {
+        using var ownerClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var nonFollowerClient = _factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = true });
+        using var anonClient = _factory.CreateClient();
+
+        await ownerClient.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "wlowner", password = "Pass123!" });
+        await nonFollowerClient.PostAsJsonAsync("/api/v1/auth/login", new { identifier = "guest2", password = "Pass123!" });
+
+        // CloseFriends wishlist cannot be made public
+        var cfPublicAttempt = await ownerClient.PatchAsJsonAsync("/api/v1/profile/wishlists/close_friends/privacy",
+            new UpdateWishlistPrivacyRequest(true));
+        Assert.Equal(HttpStatusCode.BadRequest, cfPublicAttempt.StatusCode);
+
+        // Create one item in main (followers) list and one item in close_friends list
+        var itemRes = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist",
+            new CreateWishlistItemRequest("Public Lamp", null, null, 750000, null, Visibility: "followers"));
+        Assert.Equal(HttpStatusCode.Created, itemRes.StatusCode);
+        var itemId = JsonDocument.Parse(await itemRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        var cfItemRes = await ownerClient.PostAsJsonAsync($"/api/v1/users/{_ownerId}/wishlist",
+            new CreateWishlistItemRequest("Private Diary", null, null, 350000, null, Visibility: "close_friends"));
+        Assert.Equal(HttpStatusCode.Created, cfItemRes.StatusCode);
+        var cfItemId = JsonDocument.Parse(await cfItemRes.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        // Private by default: anon gets 401 on list/item and hasLockedWishlist=true on profile; non-follower gets 403
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonFollowerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonFollowerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}")).StatusCode);
+
+        var lockedProfile = JsonDocument.Parse(await (await anonClient.GetAsync($"/api/v1/users/{_ownerId}")).Content.ReadAsStringAsync()).RootElement;
+        Assert.True(lockedProfile.GetProperty("hasLockedWishlist").GetBoolean());
+        Assert.Equal(0, lockedProfile.GetProperty("wishlists").GetArrayLength());
+
+        // Owner toggles main wishlist to public
+        var makePublicRes = await ownerClient.PatchAsJsonAsync("/api/v1/profile/wishlists/followers/privacy",
+            new UpdateWishlistPrivacyRequest(true));
+        Assert.Equal(HttpStatusCode.OK, makePublicRes.StatusCode);
+        Assert.True(JsonDocument.Parse(await makePublicRes.Content.ReadAsStringAsync()).RootElement.GetProperty("isPublic").GetBoolean());
+
+        // Non-follower can view AND reserve item on public wishlist
+        var nfListRes = await nonFollowerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist");
+        Assert.Equal(HttpStatusCode.OK, nfListRes.StatusCode);
+        Assert.True(JsonDocument.Parse(await nfListRes.Content.ReadAsStringAsync()).RootElement.GetProperty("isPublic").GetBoolean());
+
+        var targetDate = DateOnly.FromDateTime(ReminderScheduleSelector.ToTehranDateTime(DateTimeOffset.UtcNow)).AddDays(5);
+        var nfReserveRes = await nonFollowerClient.PostAsJsonAsync(
+            $"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve",
+            new ReserveWishlistItemRequest(true, targetDate));
+        Assert.Equal(HttpStatusCode.OK, nfReserveRes.StatusCode);
+        var nfReserveJson = JsonDocument.Parse(await nfReserveRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(nfReserveJson.GetProperty("isReserved").GetBoolean());
+        Assert.True(nfReserveJson.GetProperty("reservedByMe").GetBoolean());
+
+        // Unauthenticated guest can view profile, list, and item, and MUST NOT see reservation status (no incognito spoiler)
+        var anonProfileRes = await anonClient.GetAsync($"/api/v1/users/{_ownerId}");
+        Assert.Equal(HttpStatusCode.OK, anonProfileRes.StatusCode);
+        var anonProfileJson = JsonDocument.Parse(await anonProfileRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.False(anonProfileJson.GetProperty("hasLockedWishlist").GetBoolean());
+        Assert.Equal(1, anonProfileJson.GetProperty("wishlists").GetArrayLength());
+        Assert.True(anonProfileJson.GetProperty("wishlists")[0].GetProperty("isPublic").GetBoolean());
+        Assert.False(anonProfileJson.GetProperty("wishlists")[0].GetProperty("items")[0].GetProperty("isReserved").GetBoolean());
+
+        var anonListRes = await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist");
+        Assert.Equal(HttpStatusCode.OK, anonListRes.StatusCode);
+        var anonListJson = JsonDocument.Parse(await anonListRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(anonListJson.GetProperty("isPublic").GetBoolean());
+        Assert.False(anonListJson.GetProperty("items")[0].GetProperty("isReserved").GetBoolean());
+
+        var anonItemRes = await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{itemId}");
+        Assert.Equal(HttpStatusCode.OK, anonItemRes.StatusCode);
+        var anonItemJson = JsonDocument.Parse(await anonItemRes.Content.ReadAsStringAsync()).RootElement;
+        Assert.True(anonItemJson.GetProperty("isPublic").GetBoolean());
+        Assert.False(anonItemJson.GetProperty("item").GetProperty("isReserved").GetBoolean());
+
+        // Unauthenticated guest attempting to reserve gets 401
+        var anonReserveRes = await anonClient.PostAsJsonAsync(
+            $"/api/v1/users/{_ownerId}/wishlist/{itemId}/reserve",
+            new ReserveWishlistItemRequest(true, targetDate));
+        Assert.Equal(HttpStatusCode.Unauthorized, anonReserveRes.StatusCode);
+
+        // CloseFriends remains private even when followers list is public
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonFollowerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist?visibility=close_friends")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonFollowerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist/{cfItemId}")).StatusCode);
+
+        // Owner toggles main wishlist back to private
+        var makePrivateRes = await ownerClient.PatchAsJsonAsync("/api/v1/profile/wishlists/followers/privacy",
+            new UpdateWishlistPrivacyRequest(false));
+        Assert.Equal(HttpStatusCode.OK, makePrivateRes.StatusCode);
+        Assert.False(JsonDocument.Parse(await makePrivateRes.Content.ReadAsStringAsync()).RootElement.GetProperty("isPublic").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await nonFollowerClient.GetAsync($"/api/v1/users/{_ownerId}/wishlist")).StatusCode);
+        var relockedProfile = JsonDocument.Parse(await (await anonClient.GetAsync($"/api/v1/users/{_ownerId}")).Content.ReadAsStringAsync()).RootElement;
+        Assert.True(relockedProfile.GetProperty("hasLockedWishlist").GetBoolean());
+    }
 }

@@ -15,6 +15,7 @@ export interface UserWishlistSummary {
   visibility: WishlistVisibility;
   itemCount: number;
   items: WishlistItem[];
+  isPublic?: boolean;
 }
 
 export interface ReservedItem {
