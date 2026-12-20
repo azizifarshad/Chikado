@@ -365,6 +365,15 @@ async function handleOtpLogin() {
           ثبت‌نام کنید
         </NuxtLink>
       </p>
+
+      <div class="text-center">
+        <NuxtLink
+          to="/about"
+          class="inline-flex items-center gap-1 text-xs font-medium text-primary-400 transition hover:text-accent-500"
+        >
+          <span>آشنایی با چیکادو و دانلود اپلیکیشن</span>
+        </NuxtLink>
+      </div>
     </div>
   </div>
 </template>
