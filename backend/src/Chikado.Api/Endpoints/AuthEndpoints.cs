@@ -1,7 +1,10 @@
+using System.Net;
 using System.Security.Claims;
 using Chikado.Application.Auth.Contracts;
 using Chikado.Application.Auth.Interfaces;
+using Chikado.Infrastructure.Auth.Options;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Chikado.Api.Endpoints;
 
@@ -170,9 +173,51 @@ public static class AuthEndpoints
         };
     }
 
+    public static string? NormalizeCookieDomain(string? rawDomain)
+    {
+        if (string.IsNullOrWhiteSpace(rawDomain))
+        {
+            return null;
+        }
+
+        var trimmed = rawDomain.Trim();
+        var bare = trimmed.TrimStart('.');
+        if (string.IsNullOrWhiteSpace(bare)
+            || string.Equals(bare, "localhost", StringComparison.OrdinalIgnoreCase)
+            || IPAddress.TryParse(bare, out _)
+            || !bare.Contains('.', StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return $".{bare}";
+    }
+
+    internal static string? ResolveCookieDomain(HttpContext context)
+    {
+        var configured = context.RequestServices
+            .GetService<IOptions<JwtOptions>>()?
+            .Value
+            .CookieDomain;
+
+        return NormalizeCookieDomain(configured);
+    }
+
     internal static void SetAuthCookies(HttpContext context, SessionTokens tokens, IHostEnvironment environment)
     {
         var isSecure = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
+        var cookieDomain = ResolveCookieDomain(context);
+
+        // Expire any legacy host-only or narrow-path cookies BEFORE setting the current cookies
+        // so stale host-only cookies from earlier logins cannot shadow shared subdomain cookies.
+        if (!string.IsNullOrEmpty(cookieDomain))
+        {
+            AppendExpiredCookieHeader(context.Response, AccessTokenCookieName, "/", isSecure);
+            AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, "/", isSecure);
+            AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure, cookieDomain);
+        }
+
+        AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure);
 
         context.Response.Cookies.Append(AccessTokenCookieName, tokens.AccessToken, new CookieOptions
         {
@@ -181,7 +226,8 @@ public static class AuthEndpoints
             SameSite = SameSiteMode.Lax,
             IsEssential = true,
             Expires = tokens.AccessTokenExpiresAt,
-            Path = "/"
+            Path = "/",
+            Domain = cookieDomain
         });
 
         context.Response.Cookies.Append(RefreshTokenCookieName, tokens.RefreshToken, new CookieOptions
@@ -191,16 +237,15 @@ public static class AuthEndpoints
             SameSite = SameSiteMode.Lax,
             IsEssential = true,
             Expires = tokens.RefreshTokenExpiresAt,
-            Path = "/"
+            Path = "/",
+            Domain = cookieDomain
         });
-
-        // Expire any legacy cookie scoped to /api/v1/auth so it cannot shadow the root-scoped cookie.
-        AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure);
     }
 
     private static void ClearAuthCookies(HttpContext context, IHostEnvironment environment)
     {
         var isSecure = !environment.IsDevelopment() && !environment.IsEnvironment("Testing");
+        var cookieDomain = ResolveCookieDomain(context);
 
         context.Response.Cookies.Delete(AccessTokenCookieName, new CookieOptions
         {
@@ -218,15 +263,44 @@ public static class AuthEndpoints
             Path = "/"
         });
 
+        if (!string.IsNullOrEmpty(cookieDomain))
+        {
+            context.Response.Cookies.Delete(AccessTokenCookieName, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = isSecure,
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
+                Domain = cookieDomain
+            });
+
+            context.Response.Cookies.Delete(RefreshTokenCookieName, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = isSecure,
+                SameSite = SameSiteMode.Lax,
+                Path = "/",
+                Domain = cookieDomain
+            });
+
+            AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure, cookieDomain);
+        }
+
         AppendExpiredCookieHeader(context.Response, RefreshTokenCookieName, LegacyRefreshCookiePath, isSecure);
     }
 
-    private static void AppendExpiredCookieHeader(HttpResponse response, string cookieName, string path, bool isSecure)
+    private static void AppendExpiredCookieHeader(
+        HttpResponse response,
+        string cookieName,
+        string path,
+        bool isSecure,
+        string? domain = null)
     {
         var secureFlag = isSecure ? "; Secure" : string.Empty;
+        var domainFlag = string.IsNullOrEmpty(domain) ? string.Empty : $"; Domain={domain}";
         response.Headers.Append(
             "Set-Cookie",
-            $"{cookieName}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path={path}; SameSite=Lax; HttpOnly{secureFlag}");
+            $"{cookieName}=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path={path}{domainFlag}; SameSite=Lax; HttpOnly{secureFlag}");
     }
 
     private static List<string> ExtractRefreshTokenCandidates(HttpRequest request)

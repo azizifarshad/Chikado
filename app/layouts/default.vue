@@ -7,6 +7,19 @@ import { useNotifications } from '~/composables/useNotifications'
 const { unreadCount } = useNotifications()
 const auth = useAuth()
 const adminUrl = useRuntimeConfig().public.adminUrl
+const openingAdmin = ref(false)
+
+async function handleOpenAdmin() {
+  if (openingAdmin.value) return
+  openingAdmin.value = true
+  try {
+    // Migrate/refresh session cookies onto shared domain (.chikado.fun) so admin opens already authenticated.
+    await auth.refreshSession().catch(() => null)
+  } finally {
+    openingAdmin.value = false
+    window.location.assign(adminUrl)
+  }
+}
 </script>
 
 <template>
@@ -94,13 +107,13 @@ const adminUrl = useRuntimeConfig().public.adminUrl
             <a
               v-if="auth.isAdmin.value"
               :href="adminUrl"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-accent-500/40 bg-accent-500/10 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-accent-500 shadow-sm transition-all duration-200 hover:bg-accent-500/20 active:scale-95"
+              class="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-accent-500/40 bg-accent-500/10 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-accent-500 shadow-sm transition-all duration-200 hover:bg-accent-500/20 active:scale-95"
+              :class="{ 'pointer-events-none opacity-60': openingAdmin }"
               title="مدیریت"
+              @click.prevent="handleOpenAdmin"
             >
               <IconShield class="h-4 w-4 shrink-0" />
-              <span>مدیریت</span>
+              <span>{{ openingAdmin ? 'در حال ورود...' : 'مدیریت' }}</span>
             </a>
             <NuxtLink
               v-else

@@ -43,6 +43,7 @@ services:
       Jwt__Issuer: ${Jwt__Issuer:-Chikado.Api}
       Jwt__Audience: ${Jwt__Audience:-Chikado.Web}
       Jwt__SigningKey: ${Jwt__SigningKey:?Jwt__SigningKey is required}
+      Jwt__CookieDomain: ${Jwt__CookieDomain:-.${DOMAIN:-chikado.fun}}
       Cors__AllowedOrigins__0: https://${DOMAIN:-chikado.fun}
       Cors__AllowedOrigins__1: https://admin.${DOMAIN:-chikado.fun}
       Sms__Provider: ${Sms__Provider:-Melipayamak}

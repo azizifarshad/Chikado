@@ -56,7 +56,7 @@
 - **THEN** سیستم درخواست را با کد وضعیت `429 Too Many Requests` رد می‌کند
 
 ### Requirement: Secure Session Refresh and Logout
-سیستم SHALL امکان تمدید نشست لغزنده تا ۳۶۵ روز را با چرخش Refresh Token (Token Rotation) و کوکی‌های `HttpOnly` با مسیر `/` (همراه با پاک‌سازی کوکی‌های قدیمی مسیر `/api/v1/auth`)، تمدید خودکار و همگام‌شده هنگام خطای `401` در SSR و کلاینت، و ابطال نشست هنگام خروج (`logout`) فراهم کند.
+سیستم SHALL امکان تمدید نشست لغزنده تا ۳۶۵ روز را با چرخش Refresh Token (Token Rotation)، تنظیم دامنه مشترک کوکی (`Jwt:CookieDomain` مثلاً `.chikado.fun` همراه با پاک‌سازی کوکی‌های قدیمی host-only و مسیر `/api/v1/auth`) برای ورود یکپارچه میان دامنه اصلی و پنل مدیریت (`admin.*`)، تمدید خودکار و همگام‌شده هنگام خطای `401` در SSR و کلاینت، و ابطال نشست هنگام خروج (`logout`) فراهم کند.
 
 #### Scenario: Refreshing an active session
 - **WHEN** کلاینت یا لایه SSR با داشتن Refresh Token معتبر درخواست `/api/v1/auth/refresh` ارسال می‌کند

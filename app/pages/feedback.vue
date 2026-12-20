@@ -46,6 +46,18 @@ const replyBusyId = ref<string | null>(null);
 const deleteBusyId = ref<string | null>(null);
 const deletingItem = ref<FeedbackItem | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const openingAdmin = ref(false);
+
+async function handleOpenAdminFeedback() {
+  if (openingAdmin.value) return;
+  openingAdmin.value = true;
+  try {
+    await auth.refreshSession().catch(() => null);
+  } finally {
+    openingAdmin.value = false;
+    window.location.assign(`${adminUrl}/?tab=feedback`);
+  }
+}
 
 const canSubmit = computed(
   () =>
@@ -202,11 +214,11 @@ async function confirmDelete() {
         </div>
         <a
           :href="`${adminUrl}/?tab=feedback`"
-          target="_blank"
-          rel="noopener noreferrer"
           class="rounded-full bg-accent-500 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition hover:bg-accent-600"
+          :class="{ 'pointer-events-none opacity-60': openingAdmin }"
+          @click.prevent="handleOpenAdminFeedback"
         >
-          باز کردن پنل مدیریت
+          {{ openingAdmin ? 'در حال انتقال...' : 'باز کردن پنل مدیریت' }}
         </a>
       </div>
 

@@ -1,13 +1,10 @@
 <script lang="ts" setup>
 import IconShield from '~icons/mdi/shield-account-outline';
+import IconHome from '~icons/mdi/home-outline';
 
 const auth = useAuth();
+const webUrl = useRuntimeConfig().public.webUrl;
 const isAdminSession = computed(() => auth.isAuthenticated.value && auth.isAdmin.value);
-
-async function handleLogout() {
-  await auth.logout();
-  await navigateTo('/login', { replace: true });
-}
 </script>
 
 <template>
@@ -54,13 +51,13 @@ async function handleLogout() {
               </span>
             </div>
 
-            <button
-              type="button"
-              class="cursor-pointer rounded-xl border border-box-300 bg-box-secondary px-3 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"
-              @click="handleLogout"
+            <a
+              :href="webUrl"
+              class="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-box-300 bg-box-secondary px-3 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"
             >
-              خروج
-            </button>
+              <IconHome class="h-4 w-4 shrink-0 text-accent-500" />
+              <span>برو به چیکادو</span>
+            </a>
           </template>
         </div>
       </div>

@@ -157,6 +157,23 @@ export function useAuth() {
     if (!ssrEvent || !nodeRes) return;
 
     const cookieMap = parseCookieHeaderMap(getSsrCookieHeader());
+    const setNames = new Set<string>();
+
+    for (const rawCookie of setCookies) {
+      const firstSegment = rawCookie.split(';', 1)[0]?.trim();
+      if (!firstSegment) continue;
+      const eqIndex = firstSegment.indexOf('=');
+      if (eqIndex <= 0) continue;
+
+      const name = firstSegment.slice(0, eqIndex).trim();
+      const value = firstSegment.slice(eqIndex + 1).trim();
+      const isDeletion =
+        value === '' || /max-age=0/i.test(rawCookie) || /expires=thu, 01 jan 1970/i.test(rawCookie);
+
+      if (!isDeletion) {
+        setNames.add(name);
+      }
+    }
 
     for (const rawCookie of setCookies) {
       nodeRes.appendHeader('set-cookie', rawCookie);
@@ -172,7 +189,7 @@ export function useAuth() {
         value === '' || /max-age=0/i.test(rawCookie) || /expires=thu, 01 jan 1970/i.test(rawCookie);
 
       if (isDeletion) {
-        if (!/path=\/api\/v1\/auth/i.test(rawCookie)) {
+        if (!setNames.has(name) && !/path=\/api\/v1\/auth/i.test(rawCookie)) {
           cookieMap.delete(name);
         }
       } else {

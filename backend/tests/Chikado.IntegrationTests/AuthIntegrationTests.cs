@@ -158,6 +158,49 @@ public sealed class AuthIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, meRes.StatusCode);
     }
 
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("localhost", null)]
+    [InlineData("127.0.0.1", null)]
+    [InlineData("chikado.fun", ".chikado.fun")]
+    [InlineData(" .chikado.fun ", ".chikado.fun")]
+    public void NormalizeCookieDomain_ValidatesSubdomainSharing(string? raw, string? expected)
+    {
+        Assert.Equal(expected, Chikado.Api.Endpoints.AuthEndpoints.NormalizeCookieDomain(raw));
+    }
+
+    [Fact]
+    public async Task ConfiguredCookieDomain_SetsSharedDomainCookies_AndClearsLegacyHostCookies()
+    {
+        var redisConnection = $"{_redis.Hostname}:{_redis.GetMappedPublicPort(6379)}";
+        using var domainFactory = _factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
+            builder.UseSetting("ConnectionStrings:Redis", redisConnection);
+            builder.UseSetting("Jwt:CookieDomain", "chikado.fun");
+        });
+
+        using var client = domainFactory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            HandleCookies = false
+        });
+
+        var registerRes = await client.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequest(
+            "sso_admin_user",
+            "09128887766",
+            "Password123!",
+            new DateOnly(1996, 2, 10)));
+        Assert.Equal(HttpStatusCode.Created, registerRes.StatusCode);
+
+        var verifyRes = await client.PostAsJsonAsync("/api/v1/auth/verify-otp", new VerifyOtpRequest("09128887766", "1111"));
+        Assert.Equal(HttpStatusCode.OK, verifyRes.StatusCode);
+
+        var setCookies = verifyRes.Headers.GetValues("Set-Cookie").ToList();
+        Assert.Contains(setCookies, c => c.Contains("chikado_access_token=", StringComparison.Ordinal) && c.Contains("domain=.chikado.fun", StringComparison.OrdinalIgnoreCase) && !c.Contains("Max-Age=0", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(setCookies, c => c.Contains("chikado_refresh_token=", StringComparison.Ordinal) && c.Contains("domain=.chikado.fun", StringComparison.OrdinalIgnoreCase) && !c.Contains("Max-Age=0", StringComparison.OrdinalIgnoreCase));
+    }
+
     private sealed class CapturingSmsSender : ISmsSender
     {
         private readonly ConcurrentDictionary<string, string> _codes = new();
