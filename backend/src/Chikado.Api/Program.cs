@@ -137,6 +137,7 @@ app.MapCalendarContactsNotificationsEndpoints();
 app.MapPushEndpoints();
 app.MapRealtimeEndpoints();
 app.MapAdminEndpoints();
+app.MapFeedbackEndpoints();
 
 if (!app.Environment.IsEnvironment("Testing") && !string.IsNullOrWhiteSpace(postgresConnection))
 {

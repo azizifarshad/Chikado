@@ -3,6 +3,7 @@ import { onBeforeUnmount } from 'vue';
 import IconChevronRight from '~icons/mdi/chevron-right';
 import IconCamera from '~icons/mdi/camera-outline';
 import IconTrash from '~icons/mdi/delete-outline';
+import IconLogout from '~icons/mdi/logout';
 import type { ProfileResponse, UserGender } from '~~/shared/types';
 import { normalizeUsername, validateInstagramUsername } from '~/utils/username';
 import {
@@ -212,6 +213,22 @@ async function handleResetMedia(type: 'avatar' | 'cover') {
 onBeforeUnmount(() => {
   closeCropSession();
 });
+
+const logoutDialogOpen = ref(false);
+const loggingOut = ref(false);
+
+async function confirmLogout() {
+  if (loggingOut.value) return;
+  loggingOut.value = true;
+  try {
+    const auth = useAuth();
+    await auth.logout();
+    logoutDialogOpen.value = false;
+    await navigateTo('/login', { replace: true });
+  } finally {
+    loggingOut.value = false;
+  }
+}
 </script>
 
 <template>
@@ -385,7 +402,29 @@ onBeforeUnmount(() => {
             {{ isSaving ? 'در حال ذخیره...' : 'ذخیره تغییرات' }}
           </button>
         </form>
+
+        <div class="border-t border-box-300/70 pt-4">
+          <button
+            type="button"
+            class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 py-3 text-sm font-semibold text-red-500 transition hover:bg-red-500/15 active:scale-95"
+            @click="logoutDialogOpen = true"
+          >
+            <IconLogout class="h-4.5 w-4.5" />
+            <span>خروج از حساب کاربری</span>
+          </button>
+        </div>
       </div>
+
+      <ConfirmDialog
+        :open="logoutDialogOpen"
+        title="خروج از حساب کاربری"
+        message="آیا از خروج از حساب کاربری مطمئن هستید؟"
+        confirm-text="خروج از حساب"
+        cancel-text="انصراف"
+        :busy="loggingOut"
+        @confirm="confirmLogout"
+        @cancel="logoutDialogOpen = false"
+      />
     </div>
 
     <ImageCropModal

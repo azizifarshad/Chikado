@@ -514,3 +514,43 @@ export async function exportCanvasToImageFile(
 
   throw new Error('حجم تصویر نهایی پس از برش نباید بیشتر از ۱۰ مگابایت باشد.');
 }
+
+/**
+ * Prepares any user-selected image (including HEIC/HEIF or oversized photos) for
+ * direct upload without requiring a square/aspect crop modal (e.g. feedback screenshots).
+ */
+export async function prepareDirectImageUploadFile(file: File): Promise<File> {
+  const prepared = await prepareImageFileForEditor(file);
+
+  try {
+    if (prepared.isGif) {
+      const gifError = validateRawImageForDirectUpload(prepared.originalFile);
+      if (gifError) {
+        throw new Error(gifError);
+      }
+      return prepared.originalFile;
+    }
+
+    const res = await fetch(prepared.src);
+    const blob = await res.blob();
+    if (blob.size <= 0 || blob.size > MAX_UPLOAD_IMAGE_BYTES) {
+      throw new Error('حجم تصویر نباید بیشتر از ۱۰ مگابایت باشد.');
+    }
+
+    const mime = blob.type || prepared.originalFile.type || 'image/jpeg';
+    const ext =
+      mime === 'image/png'
+        ? '.png'
+        : mime === 'image/webp'
+          ? '.webp'
+          : '.jpg';
+
+    return new File([blob], replaceFileExtension(prepared.fileName, ext), {
+      type: mime,
+    });
+  } finally {
+    if (prepared.ownsBlobUrl) {
+      revokeObjectUrlSafely(prepared.src);
+    }
+  }
+}

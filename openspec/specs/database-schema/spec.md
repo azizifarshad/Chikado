@@ -73,3 +73,10 @@
 #### Scenario: Deleting a gift item preserves follow-up notification history
 - **WHEN** یک آیتم ویش‌لیست پس از ثبت اعلان پیگیری حذف شود
 - **THEN** ردیف رزرو آبشاری حذف شده و فیلدهای `GiftItemId` و `ReservationId` در جدول اعلان‌ها به‌صورت `NULL` تنظیم می‌شوند بدون آن‌که رکورد اعلان حذف شود
+
+### Requirement: Private User Feedback and Admin Reply Persistence
+پایگاه داده SHALL جداول `feedbacks` (متن بازخورد، آرایه تصاویر `text[]` و ارجاع آبشاری به `users`) و `feedback_replies` (پاسخ‌های مدیر با ارجاع آبشاری به `feedbacks` و رفتار `SetNull` برای `admin_user_id`) را نگهداری کند.
+
+#### Scenario: Deleting a feedback cascades to replies
+- **WHEN** یک ردیف از جدول `feedbacks` حذف می‌شود
+- **THEN** تمامی پاسخ‌های مرتبط در جدول `feedback_replies` به‌صورت آبشاری حذف می‌شوند

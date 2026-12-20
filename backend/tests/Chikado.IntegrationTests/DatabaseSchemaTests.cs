@@ -165,6 +165,42 @@ public sealed class DatabaseSchemaTests : IAsyncLifetime
         Assert.Equal("ix_gift_reservations_owner_id_reserver_id", pgEx.ConstraintName);
     }
 
+    [Fact]
+    public async Task Model_HasNoPendingMigrations_AndFeedbackRepliesCascadeOnDelete()
+    {
+        await using var db = CreateDbContext();
+        Assert.False(db.Database.HasPendingModelChanges());
+
+        var author = CreateUser("fb_author", "+989124444461");
+        var admin = CreateUser("fb_admin", "+989124444462");
+        admin.Role = UserRole.Admin;
+        db.Users.AddRange(author, admin);
+        await db.SaveChangesAsync();
+
+        var feedback = new Feedback
+        {
+            UserId = author.Id,
+            Message = "پیشنهاد تست",
+            ImageUrls = ["/uploads/feedback/sample.png"]
+        };
+        db.Feedbacks.Add(feedback);
+        db.FeedbackReplies.Add(new FeedbackReply
+        {
+            FeedbackId = feedback.Id,
+            AdminUserId = admin.Id,
+            Message = "پاسخ تست"
+        });
+        await db.SaveChangesAsync();
+
+        Assert.Equal(1, await db.Feedbacks.CountAsync(f => f.Id == feedback.Id));
+        Assert.Equal(1, await db.FeedbackReplies.CountAsync(r => r.FeedbackId == feedback.Id));
+
+        db.Feedbacks.Remove(feedback);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(0, await db.FeedbackReplies.CountAsync(r => r.FeedbackId == feedback.Id));
+    }
+
     private ChikadoDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<ChikadoDbContext>()

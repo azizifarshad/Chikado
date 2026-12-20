@@ -17,6 +17,7 @@ Chikado/
 │   ├── components/                     # کامپوننت‌های رابط کاربری (Auto-imported)
 │   │   ├── admin/                      # مودال‌های ویرایش و روابط کاربر در پنل ادمین
 │   │   ├── contacts/                   # مدیریت مخاطبین و تطبیق دفترچه تلفن
+│   │   ├── feedback/                   # لیست خصوصی بازخوردها و پاسخ‌های مدیریت
 │   │   ├── profile/                    # پروفایل، لیست دنبال‌کنندگان و مودال دعوت
 │   │   └── wishlist/                   # لیست‌های کادو، دوستان ویژه و جزئیات آیتم
 │   ├── composables/                    # منطق واکنش‌گرا سمت کلاینت و SSR
@@ -24,6 +25,7 @@ Chikado/
 │   │   ├── useApiFetch.ts              # کلاینت API با رفرش خودکار نشست روی 401
 │   │   ├── useAuth.ts                  # مدیریت نشست HttpOnly Cookie در SSR و کلاینت
 │   │   ├── useContacts.ts
+│   │   ├── useFeedback.ts
 │   │   ├── useGoBack.ts
 │   │   ├── useNotifications.ts
 │   │   ├── useNotify.ts
@@ -56,6 +58,7 @@ Chikado/
 │   ├── auth.ts
 │   ├── calendar.ts
 │   ├── contact.ts
+│   ├── feedback.ts
 │   ├── index.ts
 │   ├── notification.ts
 │   ├── user.ts
@@ -97,6 +100,7 @@ Chikado/
 - **`Contact`**: مخاطبین ذخیره‌شده کاربر با نام نمایشی سفارشی.
 - **`CalendarEvent`**: مناسبت‌های تقویم شمسی از منابع `System`، `Admin` و `User` با تکرار سالانه و `ExcludedYears`.
 - **`Notification` / `PushSubscription` / `SentReminder`**: اعلان‌های سیستم، اشتراک‌های Web Push مرورگر و رکوردهای جلوگیری از ارسال مجدد یادآوری همراه با پشتیبانی از `ReminderGroupKey` و `IsReminderMuted`.
+- **`Feedback` / `FeedbackReply`**: بازخوردهای خصوصی کاربران (همراه با حداکثر ۴ تصویر آپلودی در `/uploads/feedback/`) و پاسخ‌های مدیریت همراه با ارسال اعلان `System` به `/feedback`.
 
 ### پردازش پس‌زمینه و ارتباطات
 - **Hangfire (با ذخیره‌سازی PostgreSQL):**
@@ -144,7 +148,9 @@ Chikado/
 - `GET /api/v1/push/vapid-public-key`، `POST /api/v1/push/subscribe`، `POST /api/v1/push/unsubscribe`
 - `GET /api/v1/realtime/events` (SSE) و `GET /health`
 
-### پنل مدیریت (`/api/v1/admin`)
+### پنل مدیریت و بازخورد (`/api/v1/admin` و `/api/v1/feedback`)
+- `GET /api/v1/feedback` و `POST /api/v1/feedback` و `POST /api/v1/feedback/upload-image` — ثبت و مشاهده بازخوردهای خصوصی کاربر (و مشاهده کامل توسط مدیر)
+- `POST /api/v1/feedback/{id}/replies` و `DELETE /api/v1/feedback/{id}` (همراه با مسیرهای معادل `/api/v1/admin/feedback`) — پاسخ مدیر (با اعلان، Realtime و Push) و حذف بازخورد همراه با پاک‌سازی تصاویر
 - `GET /api/v1/admin/users` — فهرست کاربران و آمار روابط
 - `GET /api/v1/admin/users/{id}/relations` — مشاهده مخاطبین، دنبال‌کنندگان و دنبال‌شوندگان کاربر
 - `PATCH` / `DELETE /api/v1/admin/users/{id}` — ویرایش یا حذف کاربر با حفاظت از مدیر جاری، مدیران اصلی (`AdminIdentity`) و آخرین مدیر سیستم

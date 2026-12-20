@@ -1,15 +1,12 @@
 <script lang="ts" setup>
 import IconBell from '~icons/mdi/bell-outline'
+import IconFeedback from '~icons/mdi/message-text-outline'
+import IconShield from '~icons/mdi/shield-account-outline'
 import { useNotifications } from '~/composables/useNotifications'
 
 const { unreadCount } = useNotifications()
 const auth = useAuth()
 const adminUrl = useRuntimeConfig().public.adminUrl
-
-async function handleLogout() {
-  await auth.logout()
-  await navigateTo('/login', { replace: true })
-}
 </script>
 
 <template>
@@ -61,7 +58,7 @@ async function handleLogout() {
 
             <NuxtLink
               to="/about"
-              class="rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
+              class="whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
               active-class="!bg-box-secondary !text-accent-500 !font-semibold"
             >
               درباره ما
@@ -91,7 +88,7 @@ async function handleLogout() {
           <ThemeToggle />
 
           <template v-if="auth.isAuthenticated.value">
-            <span class="hidden sm:inline text-xs font-medium text-primary-500">
+            <span class="hidden whitespace-nowrap sm:inline text-xs font-medium text-primary-500">
               {{ auth.user.value?.name }}
             </span>
             <a
@@ -99,17 +96,22 @@ async function handleLogout() {
               :href="adminUrl"
               target="_blank"
               rel="noopener noreferrer"
-              class="rounded-xl border border-accent-500/40 bg-accent-500/10 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-accent-500 shadow-sm transition-all duration-200 hover:bg-accent-500/20 active:scale-95"
+              class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-accent-500/40 bg-accent-500/10 px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-accent-500 shadow-sm transition-all duration-200 hover:bg-accent-500/20 active:scale-95"
+              title="مدیریت"
             >
-              مدیریت
+              <IconShield class="h-4 w-4 shrink-0" />
+              <span>مدیریت</span>
             </a>
-            <button
-              type="button"
-              class="rounded-xl border border-box-300 bg-box-secondary px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"
-              @click="handleLogout"
+            <NuxtLink
+              v-else
+              to="/feedback"
+              class="inline-flex items-center gap-1.5 rounded-xl border border-box-300 bg-box-secondary px-2.5 sm:px-3.5 py-2 text-[11px] sm:text-xs font-semibold text-primary-600 shadow-sm transition-all duration-200 hover:bg-box-tertiary active:scale-95"
+              active-class="!border-accent-500/40 !bg-accent-500/10 !text-accent-500"
+              title="بازخورد و نظرات"
             >
-              خروج
-            </button>
+              <IconFeedback class="h-4 w-4 shrink-0" />
+              <span class="whitespace-nowrap">بازخورد و نظرات</span>
+            </NuxtLink>
           </template>
           <NuxtLink
             v-else

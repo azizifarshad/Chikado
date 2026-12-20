@@ -6,3 +6,4 @@ export * from './notification';
 export * from './about';
 export * from './admin';
 export * from './auth';
+export * from './feedback';

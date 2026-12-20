@@ -3,6 +3,7 @@ using Chikado.Application.Admin.Interfaces;
 using Chikado.Application.Auth.Interfaces;
 using Chikado.Application.Calendar.Interfaces;
 using Chikado.Application.Contacts.Interfaces;
+using Chikado.Application.Feedback.Interfaces;
 using Chikado.Application.Notifications.Interfaces;
 using Chikado.Application.Realtime;
 using Chikado.Application.Storage;
@@ -13,6 +14,7 @@ using Chikado.Infrastructure.Auth;
 using Chikado.Infrastructure.Auth.Options;
 using Chikado.Infrastructure.Calendar;
 using Chikado.Infrastructure.Contacts;
+using Chikado.Infrastructure.Feedbacks;
 using Chikado.Infrastructure.Jobs;
 using Chikado.Infrastructure.Notifications;
 using Chikado.Infrastructure.Persistence;
@@ -80,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<CalendarOccasionSyncJob>();
         services.AddScoped<IContactService, ContactService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IFeedbackService, FeedbackService>();
         services.AddHttpClient<WebPushService>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(10);

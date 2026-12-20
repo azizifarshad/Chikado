@@ -393,10 +393,20 @@ public sealed class AdminService(
             .Select(wi => wi.ImageUrl!)
             .ToListAsync(cancellationToken);
 
-        var uploadUrlsToDelete = new List<string>(wishlistImageUrls.Count + 2);
+        var feedbackImageUrls = (await dbContext.Feedbacks
+            .AsNoTracking()
+            .Where(f => f.UserId == targetUserId)
+            .Select(f => f.ImageUrls)
+            .ToListAsync(cancellationToken))
+            .SelectMany(urls => urls)
+            .Where(url => !string.IsNullOrWhiteSpace(url))
+            .ToList();
+
+        var uploadUrlsToDelete = new List<string>(wishlistImageUrls.Count + feedbackImageUrls.Count + 2);
         if (!string.IsNullOrWhiteSpace(user.AvatarUrl)) uploadUrlsToDelete.Add(user.AvatarUrl);
         if (!string.IsNullOrWhiteSpace(user.CoverUrl)) uploadUrlsToDelete.Add(user.CoverUrl);
         uploadUrlsToDelete.AddRange(wishlistImageUrls);
+        uploadUrlsToDelete.AddRange(feedbackImageUrls);
 
         dbContext.Users.Remove(user);
         await dbContext.SaveChangesAsync(cancellationToken);

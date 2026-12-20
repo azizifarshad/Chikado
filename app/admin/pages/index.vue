@@ -6,32 +6,60 @@ import IconAccountGroup from '~icons/mdi/account-group-outline';
 import IconPencil from '~icons/mdi/pencil-outline';
 import IconTrash from '~icons/mdi/delete-outline';
 import IconShield from '~icons/mdi/shield-account-outline';
+import IconFeedback from '~icons/mdi/message-text-outline';
 import AdminUserRelationsModal from '~/components/admin/AdminUserRelationsModal.vue';
 import AdminEditUserModal from '~/components/admin/AdminEditUserModal.vue';
-import type { AdminUserSummary, UserGender } from '~~/shared/types';
+import FeedbackList from '~/components/feedback/FeedbackList.vue';
+import type { AdminUserSummary, FeedbackItem, UserGender } from '~~/shared/types';
 import { faNum, formatIranPhoneForDisplay } from '~/utils/format';
+import { extractApiErrorMessage } from '~/utils/imageEditor';
 import { formatJFull, isoToJ } from '~/utils/jalali';
 import { toEnglishDigits } from '~/utils/username';
 
+type AdminSectionTab = 'users' | 'feedback';
 type UserFilter = 'all' | 'admins' | 'unverified';
+type FeedbackFilter = 'all' | 'unreplied' | 'replied';
 
 definePageMeta({
   layout: 'admin',
 });
 
 const auth = useAuth();
+const route = useRoute();
+const router = useRouter();
 const notify = useNotify();
 const { getUsers, deleteUser } = useAdmin();
+const {
+  getFeedbacks: getAdminFeedbacks,
+  replyToFeedback: replyToAdminFeedback,
+  deleteFeedback: deleteAdminFeedback,
+} = useFeedback({ adminScope: true });
 
 if (!auth.isAdmin.value) {
   await navigateTo('/login', { replace: true });
 }
+
+const activeSection = computed<AdminSectionTab>({
+  get: () => (route.query.tab === 'feedback' ? 'feedback' : 'users'),
+  set: (tab) => {
+    void router.replace({
+      query: tab === 'feedback' ? { ...route.query, tab: 'feedback' } : { ...route.query, tab: undefined },
+    });
+  },
+});
 
 const {
   data: initialUsers,
   status,
   error: fetchError,
 } = await useApiFetch<AdminUserSummary[]>('/api/v1/admin/users', {
+  immediate: auth.isAdmin.value,
+});
+
+const {
+  data: initialFeedbacks,
+  status: feedbackStatus,
+} = await useApiFetch<FeedbackItem[]>('/api/v1/admin/feedback', {
   immediate: auth.isAdmin.value,
 });
 
@@ -42,10 +70,25 @@ watch(initialUsers, (val) => {
   }
 });
 
+const feedbacks = ref<FeedbackItem[]>((initialFeedbacks.value as FeedbackItem[] | null) ?? []);
+watch(initialFeedbacks, (val) => {
+  if (Array.isArray(val)) {
+    feedbacks.value = val as FeedbackItem[];
+  }
+});
+
 const refreshing = ref(false);
 const loadError = ref('');
 const searchQuery = ref('');
 const activeFilter = ref<UserFilter>('all');
+
+const feedbackRefreshing = ref(false);
+const feedbackLoadError = ref('');
+const feedbackSearchQuery = ref('');
+const feedbackFilter = ref<FeedbackFilter>('all');
+const feedbackReplyBusyId = ref<string | null>(null);
+const feedbackDeleteBusyId = ref<string | null>(null);
+const deletingFeedback = ref<FeedbackItem | null>(null);
 
 const relationsUser = ref<AdminUserSummary | null>(null);
 const relationsModalOpen = ref(false);
@@ -70,13 +113,84 @@ async function refreshUsers() {
   }
 }
 
+async function refreshFeedbacks() {
+  if (!auth.isAdmin.value || feedbackRefreshing.value) return;
+  feedbackRefreshing.value = true;
+  feedbackLoadError.value = '';
+  try {
+    feedbacks.value = await getAdminFeedbacks();
+  } catch {
+    feedbackLoadError.value = 'خطا در دریافت لیست بازخوردها.';
+  } finally {
+    feedbackRefreshing.value = false;
+  }
+}
+
 onMounted(() => {
   if (!auth.isAdmin.value) {
     void navigateTo('/login', { replace: true });
     return;
   }
   void refreshUsers();
+  void refreshFeedbacks();
 });
+
+const feedbackStats = computed(() => {
+  const total = feedbacks.value.length;
+  const replied = feedbacks.value.filter((f) => f.replies.length > 0).length;
+  const unreplied = total - replied;
+  return { total, replied, unreplied };
+});
+
+const feedbackFilterTabs = computed(() => [
+  { key: 'all' as const, label: 'همه بازخوردها', count: feedbackStats.value.total },
+  { key: 'unreplied' as const, label: 'در انتظار پاسخ', count: feedbackStats.value.unreplied },
+  { key: 'replied' as const, label: 'پاسخ داده شده', count: feedbackStats.value.replied },
+]);
+
+const filteredFeedbacks = computed(() => {
+  const q = feedbackSearchQuery.value.trim().toLowerCase().replace(/^@/, '');
+  return feedbacks.value.filter((f) => {
+    if (feedbackFilter.value === 'unreplied' && f.replies.length > 0) return false;
+    if (feedbackFilter.value === 'replied' && f.replies.length === 0) return false;
+    if (!q) return true;
+    return (
+      f.message.toLowerCase().includes(q) ||
+      f.author.name.toLowerCase().includes(q) ||
+      f.author.username.toLowerCase().includes(q)
+    );
+  });
+});
+
+async function handleAdminReplyFeedback(feedbackId: string, replyText: string) {
+  if (feedbackReplyBusyId.value) return;
+  feedbackReplyBusyId.value = feedbackId;
+  try {
+    const updated = await replyToAdminFeedback(feedbackId, { message: replyText });
+    feedbacks.value = feedbacks.value.map((item) => (item.id === feedbackId ? updated : item));
+    notify.success('پاسخ برای کاربر ثبت شد');
+  } catch (err: unknown) {
+    notify.error(extractApiErrorMessage(err, 'ثبت پاسخ انجام نشد.'));
+  } finally {
+    feedbackReplyBusyId.value = null;
+  }
+}
+
+async function confirmDeleteFeedback() {
+  const target = deletingFeedback.value;
+  if (!target || feedbackDeleteBusyId.value) return;
+  feedbackDeleteBusyId.value = target.id;
+  try {
+    const res = await deleteAdminFeedback(target.id);
+    feedbacks.value = feedbacks.value.filter((f) => f.id !== target.id);
+    deletingFeedback.value = null;
+    notify.success(res.message || 'بازخورد با موفقیت حذف شد.');
+  } catch (err: unknown) {
+    notify.error(extractApiErrorMessage(err, 'حذف بازخورد انجام نشد.'));
+  } finally {
+    feedbackDeleteBusyId.value = null;
+  }
+}
 
 const stats = computed(() => {
   const total = users.value.length;
@@ -179,6 +293,53 @@ async function confirmDeleteUser() {
     dir="rtl"
     class="mx-auto w-full max-w-7xl px-4 py-6 pb-16 sm:px-6 lg:px-8"
   >
+    <!-- Section Switcher -->
+    <div class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-box-300 bg-box-primary p-1.5 shadow-sm sm:inline-flex">
+      <button
+        type="button"
+        class="inline-flex flex-1 sm:flex-initial cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition"
+        :class="
+          activeSection === 'users'
+            ? 'bg-accent-500 text-white shadow-sm'
+            : 'text-primary-500 hover:bg-box-secondary'
+        "
+        @click="activeSection = 'users'"
+      >
+        <IconAccountGroup class="h-4 w-4" />
+        <span>مدیریت کاربران</span>
+        <span class="rounded-full bg-black/15 px-2 py-0.5 text-[11px]">
+          {{ faNum(stats.total) }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="inline-flex flex-1 sm:flex-initial cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition"
+        :class="
+          activeSection === 'feedback'
+            ? 'bg-accent-500 text-white shadow-sm'
+            : 'text-primary-500 hover:bg-box-secondary'
+        "
+        @click="activeSection = 'feedback'"
+      >
+        <IconFeedback class="h-4 w-4" />
+        <span>بازخورد و نظرات</span>
+        <span
+          class="rounded-full px-2 py-0.5 text-[11px]"
+          :class="
+            activeSection === 'feedback'
+              ? 'bg-black/15'
+              : feedbackStats.unreplied > 0
+                ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                : 'bg-box-secondary text-primary-500'
+          "
+        >
+          {{ faNum(feedbackStats.unreplied > 0 ? feedbackStats.unreplied : feedbackStats.total) }}
+        </span>
+      </button>
+    </div>
+
+    <template v-if="activeSection === 'users'">
     <!-- Summary Stats -->
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
       <div class="rounded-2xl border border-box-300 bg-box-primary p-4 shadow-sm">
@@ -507,6 +668,136 @@ async function confirmDeleteUser() {
         </div>
       </div>
     </template>
+    </template>
+
+    <!-- Feedback Management Section -->
+    <template v-else>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="rounded-2xl border border-box-300 bg-box-primary p-4 shadow-sm">
+          <span class="text-xs font-medium text-primary-400">کل بازخوردها</span>
+          <p class="mt-1 text-2xl font-extrabold text-primary-700">{{ faNum(feedbackStats.total) }}</p>
+        </div>
+        <div class="rounded-2xl border border-box-300 bg-box-primary p-4 shadow-sm">
+          <span class="text-xs font-medium text-primary-400">در انتظار پاسخ</span>
+          <p class="mt-1 text-2xl font-extrabold text-amber-500">{{ faNum(feedbackStats.unreplied) }}</p>
+        </div>
+        <div class="rounded-2xl border border-box-300 bg-box-primary p-4 shadow-sm">
+          <span class="text-xs font-medium text-primary-400">پاسخ داده شده</span>
+          <p class="mt-1 text-2xl font-extrabold text-emerald-500">{{ faNum(feedbackStats.replied) }}</p>
+        </div>
+      </div>
+
+      <div class="mt-4 rounded-3xl border border-box-300 bg-box-primary p-5 shadow-sm sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <IconFeedback class="h-5 w-5 text-accent-500" />
+              <h1 class="text-lg font-extrabold text-primary-700 sm:text-xl">مدیریت بازخورد و نظرات</h1>
+              <span class="rounded-full border border-box-300 bg-box-secondary px-2.5 py-0.5 text-xs font-semibold text-primary-500">
+                {{ faNum(filteredFeedbacks.length) }} مورد
+              </span>
+            </div>
+            <p class="mt-0.5 text-xs text-primary-400">
+              مشاهده نظرات و تصاویر ارسالی کاربران، ثبت پاسخ و حذف بازخوردها
+            </p>
+          </div>
+
+          <button
+            type="button"
+            :disabled="feedbackRefreshing"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-box-300 bg-box-secondary px-3.5 py-2 text-xs font-semibold text-primary-600 transition hover:bg-box-tertiary active:scale-95 disabled:opacity-50"
+            @click="refreshFeedbacks"
+          >
+            <IconRefresh class="h-4 w-4" :class="feedbackRefreshing ? 'animate-spin' : ''" />
+            <span>به‌روزرسانی</span>
+          </button>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div class="relative flex-1">
+            <IconSearch class="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-primary-350" />
+            <input
+              v-model="feedbackSearchQuery"
+              type="text"
+              placeholder="جستجو در متن بازخورد، نام یا نام کاربری..."
+              class="w-full rounded-2xl border border-box-300 bg-box-secondary py-2.5 pr-10 pl-9 text-sm text-primary-700 placeholder-primary-350 outline-none transition focus:border-accent-500"
+            />
+            <button
+              v-if="feedbackSearchQuery"
+              type="button"
+              class="absolute left-3 top-1/2 -translate-y-1/2 cursor-pointer text-primary-400 hover:text-primary-600"
+              aria-label="پاک کردن جستجو"
+              @click="feedbackSearchQuery = ''"
+            >
+              <IconClose class="h-4 w-4" />
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 rounded-2xl bg-box-secondary p-1">
+            <button
+              v-for="tab in feedbackFilterTabs"
+              :key="tab.key"
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition"
+              :class="
+                feedbackFilter === tab.key
+                  ? 'bg-accent-500 text-white shadow-sm'
+                  : 'text-primary-500 hover:bg-box-primary/60'
+              "
+              @click="feedbackFilter = tab.key"
+            >
+              <span>{{ tab.label }}</span>
+              <span class="opacity-80">({{ faNum(tab.count) }})</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-if="feedbackLoadError && feedbacks.length === 0"
+        class="mt-5 rounded-3xl border border-box-300 bg-box-primary p-8 text-center shadow-sm"
+      >
+        <p class="text-sm font-semibold text-red-500">{{ feedbackLoadError }}</p>
+        <button
+          type="button"
+          class="mt-4 cursor-pointer rounded-full bg-accent-500 px-5 py-2 text-xs font-semibold text-white transition active:scale-95"
+          @click="refreshFeedbacks"
+        >
+          تلاش مجدد
+        </button>
+      </div>
+
+      <div v-else class="mt-5">
+        <FeedbackList
+          :items="filteredFeedbacks"
+          :is-admin="true"
+          :loading="feedbackStatus === 'pending'"
+          :reply-busy-id="feedbackReplyBusyId"
+          :delete-busy-id="feedbackDeleteBusyId"
+          :empty-text="
+            feedbackSearchQuery.trim() || feedbackFilter !== 'all'
+              ? 'بازخوردی با این فیلتر پیدا نشد.'
+              : 'هنوز بازخوردی از کاربران ثبت نشده است.'
+          "
+          @reply="handleAdminReplyFeedback"
+          @delete="deletingFeedback = $event"
+        />
+      </div>
+    </template>
+
+    <ConfirmDialog
+      :open="deletingFeedback !== null"
+      title="حذف بازخورد"
+      :message="
+        deletingFeedback
+          ? `آیا از حذف بازخورد «${deletingFeedback.author.name}» (@${deletingFeedback.author.username}) مطمئن هستید؟`
+          : ''
+      "
+      confirm-text="حذف بازخورد"
+      :busy="feedbackDeleteBusyId !== null"
+      @confirm="confirmDeleteFeedback"
+      @cancel="deletingFeedback = null"
+    />
 
     <AdminEditUserModal
       :open="editModalOpen"

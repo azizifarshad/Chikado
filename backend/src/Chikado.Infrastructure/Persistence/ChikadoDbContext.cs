@@ -18,6 +18,8 @@ public sealed class ChikadoDbContext(DbContextOptions<ChikadoDbContext> options)
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<SentReminder> SentReminders => Set<SentReminder>();
+    public DbSet<Feedback> Feedbacks => Set<Feedback>();
+    public DbSet<FeedbackReply> FeedbackReplies => Set<FeedbackReply>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

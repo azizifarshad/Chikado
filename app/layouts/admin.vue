@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import IconShield from '~icons/mdi/shield-account-outline';
-import IconUsers from '~icons/mdi/account-group-outline';
 
 const auth = useAuth();
 const isAdminSession = computed(() => auth.isAuthenticated.value && auth.isAdmin.value);
@@ -29,23 +28,12 @@ async function handleLogout() {
           >
             <BrandLogo />
             <span
-              class="inline-flex items-center gap-1 rounded-full border border-accent-500/30 bg-accent-500/10 px-2.5 py-0.5 text-[11px] font-bold text-accent-500"
+              class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-accent-500/30 bg-accent-500/10 px-2.5 py-0.5 text-[11px] font-bold text-accent-500"
             >
-              <IconShield class="h-3.5 w-3.5" />
+              <IconShield class="h-3.5 w-3.5 shrink-0" />
               <span>پنل مدیریت</span>
             </span>
           </NuxtLink>
-
-          <nav v-if="isAdminSession" class="hidden items-center gap-1.5 md:flex">
-            <NuxtLink
-              to="/"
-              class="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium text-primary-400 transition-colors hover:bg-box-secondary hover:text-primary-600"
-              active-class="!bg-box-secondary !text-accent-500 !font-semibold"
-            >
-              <IconUsers class="h-4 w-4" />
-              <span>مدیریت کاربران</span>
-            </NuxtLink>
-          </nav>
         </div>
 
         <div class="flex items-center gap-2 sm:gap-3">
@@ -61,7 +49,7 @@ async function handleLogout() {
                 :alt="auth.user.value.name"
                 class="h-6 w-6 rounded-full border border-box-300 object-cover"
               />
-              <span class="text-xs font-semibold text-primary-600">
+              <span class="whitespace-nowrap text-xs font-semibold text-primary-600">
                 {{ auth.user.value?.name }}
               </span>
             </div>

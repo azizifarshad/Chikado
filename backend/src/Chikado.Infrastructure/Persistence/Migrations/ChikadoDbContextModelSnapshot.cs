@@ -133,6 +133,85 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                     b.ToTable("contacts", (string)null);
                 });
 
+            modelBuilder.Entity("Chikado.Domain.Entities.Feedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.PrimitiveCollection<string[]>("ImageUrls")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("image_urls");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("message");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedbacks");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_feedbacks_created_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .HasDatabaseName("ix_feedbacks_user_id_created_at");
+
+                    b.ToTable("feedbacks", (string)null);
+                });
+
+            modelBuilder.Entity("Chikado.Domain.Entities.FeedbackReply", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AdminUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("admin_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FeedbackId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("feedback_id");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("message");
+
+                    b.HasKey("Id")
+                        .HasName("pk_feedback_replies");
+
+                    b.HasIndex("AdminUserId")
+                        .HasDatabaseName("ix_feedback_replies_admin_user_id");
+
+                    b.HasIndex("FeedbackId", "CreatedAt")
+                        .HasDatabaseName("ix_feedback_replies_feedback_id_created_at");
+
+                    b.ToTable("feedback_replies", (string)null);
+                });
+
             modelBuilder.Entity("Chikado.Domain.Entities.GiftReservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -741,6 +820,38 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                     b.Navigation("TargetUser");
                 });
 
+            modelBuilder.Entity("Chikado.Domain.Entities.Feedback", b =>
+                {
+                    b.HasOne("Chikado.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedbacks_users_user_id");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Chikado.Domain.Entities.FeedbackReply", b =>
+                {
+                    b.HasOne("Chikado.Domain.Entities.User", "AdminUser")
+                        .WithMany()
+                        .HasForeignKey("AdminUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_feedback_replies_users_admin_user_id");
+
+                    b.HasOne("Chikado.Domain.Entities.Feedback", "Feedback")
+                        .WithMany("Replies")
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_feedback_replies_feedbacks_feedback_id");
+
+                    b.Navigation("AdminUser");
+
+                    b.Navigation("Feedback");
+                });
+
             modelBuilder.Entity("Chikado.Domain.Entities.GiftReservation", b =>
                 {
                     b.HasOne("Chikado.Domain.Entities.User", "Owner")
@@ -959,6 +1070,11 @@ namespace Chikado.Infrastructure.Persistence.Migrations
                     b.Navigation("Favorites");
 
                     b.Navigation("Reservations");
+                });
+
+            modelBuilder.Entity("Chikado.Domain.Entities.Feedback", b =>
+                {
+                    b.Navigation("Replies");
                 });
 #pragma warning restore 612, 618
         }
